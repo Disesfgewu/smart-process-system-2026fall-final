@@ -38,7 +38,7 @@ from evoskill.domain import (
 from evoskill.embedding import Embedder
 from evoskill.errors import BackendError, NotFoundError, ValidationError
 from evoskill.repository import Repository
-from evoskill.skills import cp_score, render_skill_md, skill_uri
+from evoskill.skills import make_skill
 
 logger = logging.getLogger(__name__)
 
@@ -1069,15 +1069,7 @@ def build_base_skill(created_at: datetime | None = None) -> Skill:
         "2. Retrieve relevant NIST manufacturing quality guidelines for the inspection context.\n"
         "3. Combine findings with defect-specific visual skills when available.\n"
     )
-    full_md = render_skill_md(spec, body)
-    return Skill(
-        skill_id=uuid4(),
-        spec=spec,
-        mcp_uri=skill_uri(spec.name),
-        body_md=full_md,
-        cp_score=cp_score(spec, full_md),
-        created_at=created_at or datetime.now(UTC),
-    )
+    return make_skill(spec, body, created_at=created_at)
 
 
 # --- Manifest & seeding entry point -----------------------------------------

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
@@ -393,6 +393,20 @@ class Repository:
             logger.error("Database operation failed: %s", exc)
             raise BackendError(f"Database error: {exc}") from exc
 
+    def _fetch_one[T](
+        self,
+        sql: str,
+        params: Sequence[Any],
+        mapper: Callable[[dict[str, Any]], T],
+        not_found: str,
+    ) -> T:
+        with self._cursor() as cur:
+            cur.execute(sql, params)
+            row = cur.fetchone()
+        if row is None:
+            raise NotFoundError(not_found)
+        return mapper(row)
+
     # --- inspection_sessions ------------------------------------------------
 
     @staticmethod
@@ -452,12 +466,12 @@ class Repository:
         return created
 
     def get_session(self, session_id: UUID) -> InspectionSession:
-        with self._cursor() as cur:
-            cur.execute(_SQL_GET_SESSION, (session_id,))
-            row = cur.fetchone()
-        if row is None:
-            raise NotFoundError(f"Session not found: {session_id}")
-        return _row_to_session(row)
+        return self._fetch_one(
+            _SQL_GET_SESSION,
+            (session_id,),
+            _row_to_session,
+            f"Session not found: {session_id}",
+        )
 
     def list_sessions(self) -> list[InspectionSession]:
         with self._cursor() as cur:
@@ -472,12 +486,12 @@ class Repository:
         return _row_to_session(row) if row is not None else None
 
     def set_session_status(self, session_id: UUID, status: SessionStatus) -> InspectionSession:
-        with self._cursor() as cur:
-            cur.execute(_SQL_SET_SESSION_STATUS, (status.value, session_id))
-            row = cur.fetchone()
-        if row is None:
-            raise NotFoundError(f"Session not found: {session_id}")
-        return _row_to_session(row)
+        return self._fetch_one(
+            _SQL_SET_SESSION_STATUS,
+            (status.value, session_id),
+            _row_to_session,
+            f"Session not found: {session_id}",
+        )
 
     # --- sensor_telemetry ---------------------------------------------------
 
@@ -529,12 +543,12 @@ class Repository:
         return _row_to_exemplar(row)
 
     def get_exemplar(self, exemplar_id: UUID) -> Exemplar:
-        with self._cursor() as cur:
-            cur.execute(_SQL_GET_EXEMPLAR, (exemplar_id,))
-            row = cur.fetchone()
-        if row is None:
-            raise NotFoundError(f"Exemplar not found: {exemplar_id}")
-        return _row_to_exemplar(row)
+        return self._fetch_one(
+            _SQL_GET_EXEMPLAR,
+            (exemplar_id,),
+            _row_to_exemplar,
+            f"Exemplar not found: {exemplar_id}",
+        )
 
     # --- anomaly_detections -------------------------------------------------
 
@@ -660,12 +674,12 @@ class Repository:
         return _row_to_skill(row)
 
     def get_skill(self, name: str) -> Skill:
-        with self._cursor() as cur:
-            cur.execute(_SQL_GET_LATEST_SKILL, (name,))
-            row = cur.fetchone()
-        if row is None:
-            raise NotFoundError(f"Skill not found: {name}")
-        return _row_to_skill(row)
+        return self._fetch_one(
+            _SQL_GET_LATEST_SKILL,
+            (name,),
+            _row_to_skill,
+            f"Skill not found: {name}",
+        )
 
     def list_skills(self) -> list[Skill]:
         with self._cursor() as cur:

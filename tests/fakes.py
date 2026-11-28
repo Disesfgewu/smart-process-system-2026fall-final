@@ -1,0 +1,186 @@
+"""Shared in-memory test doubles for offline EvoSkill unit and integration tests."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+from uuid import UUID
+
+import numpy as np
+
+from evoskill.domain import (
+    AuditLog,
+    Detection,
+    Exemplar,
+    InspectionSession,
+    Metric,
+    RagChunk,
+    RagHit,
+    SensorReading,
+    SessionStatus,
+    Skill,
+)
+from evoskill.embedding import EmbedRole, HashEmbedder
+from evoskill.errors import NotFoundError
+
+
+def _dot(a: Sequence[float], b: Sequence[float]) -> float:
+    return float(np.dot(np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)))
+
+
+class RecordingEmbedder:
+    """Fake Embedder delegating to HashEmbedder while recording (text, role) calls."""
+
+    def __init__(self) -> None:
+        self._inner = HashEmbedder()
+        self.text_calls: list[tuple[str, EmbedRole]] = []
+
+    def embed_text(self, text: str, role: EmbedRole = "query") -> list[float]:
+        vec = self._inner.embed_text(text, role=role)
+        self.text_calls.append((text, role))
+        return vec
+
+    def embed_image(self, path: Path) -> list[float]:
+        return self._inner.embed_image(path)
+
+
+class InMemoryRepository:
+    """In-memory Repository double for offline seed, MCP, Harness, and evaluation tests."""
+
+    def __init__(self) -> None:
+        self.sessions: dict[UUID, InspectionSession] = {}
+        self.readings: dict[UUID, list[SensorReading]] = {}
+        self.exemplars: dict[UUID, Exemplar] = {}
+        self.detections: dict[UUID, list[Detection]] = {}
+        self.chunks: list[tuple[RagChunk, list[float]]] = []
+        self.skills: dict[str, tuple[Skill, list[float]]] = {}
+        self.audit_logs: list[AuditLog] = []
+
+    def reset(self) -> None:
+        self.sessions.clear()
+        self.readings.clear()
+        self.exemplars.clear()
+        self.detections.clear()
+        self.chunks.clear()
+        self.skills.clear()
+        self.audit_logs.clear()
+
+    def create_session(self, session: InspectionSession) -> InspectionSession:
+        self.sessions[session.session_id] = session
+        return session
+
+    def get_session(self, session_id: UUID) -> InspectionSession:
+        if session_id not in self.sessions:
+            raise NotFoundError(f"Session not found: {session_id}")
+        return self.sessions[session_id]
+
+    def list_sessions(self) -> list[InspectionSession]:
+        return list(self.sessions.values())
+
+    def find_session_by_image_uri(self, image_uri: str) -> InspectionSession | None:
+        for sess in self.sessions.values():
+            if sess.image_uri == image_uri:
+                return sess
+        return None
+
+    def set_session_status(self, session_id: UUID, status: SessionStatus) -> InspectionSession:
+        sess = self.get_session(session_id)
+        updated = sess.model_copy(update={"status": status})
+        self.sessions[session_id] = updated
+        return updated
+
+    def add_readings(self, readings: Sequence[SensorReading]) -> None:
+        for reading in readings:
+            self.readings.setdefault(reading.session_id, []).append(reading)
+
+    def list_readings(self, session_id: UUID) -> list[SensorReading]:
+        return list(self.readings.get(session_id, []))
+
+    def reference_ranges(self, process_type: str) -> dict[Metric, tuple[float, float]]:
+        by_metric: dict[Metric, list[float]] = {}
+        for sess in self.sessions.values():
+            if sess.process_type != process_type or sess.status != SessionStatus.GOOD:
+                continue
+            for reading in self.readings.get(sess.session_id, []):
+                for metric in Metric:
+                    val = getattr(reading, metric.value)
+                    if val is not None:
+                        by_metric.setdefault(metric, []).append(float(val))
+        ranges: dict[Metric, tuple[float, float]] = {}
+        for metric, vals in by_metric.items():
+            arr = np.asarray(vals, dtype=np.float64)
+            mean = float(arr.mean())
+            std = float(arr.std(ddof=0))
+            ranges[metric] = (mean - 3.0 * std, mean + 3.0 * std)
+        return ranges
+
+    def create_exemplar(self, exemplar: Exemplar, _clip_emb: Sequence[float]) -> Exemplar:
+        self.exemplars[exemplar.exemplar_id] = exemplar
+        return exemplar
+
+    def get_exemplar(self, exemplar_id: UUID) -> Exemplar:
+        if exemplar_id not in self.exemplars:
+            raise NotFoundError(f"Exemplar not found: {exemplar_id}")
+        return self.exemplars[exemplar_id]
+
+    def add_detection(self, detection: Detection, _visual_emb: Sequence[float]) -> Detection:
+        self.detections.setdefault(detection.session_id, []).append(detection)
+        return detection
+
+    def list_detections(self, session_id: UUID) -> list[Detection]:
+        return list(self.detections.get(session_id, []))
+
+    def add_chunks(self, items: Sequence[tuple[RagChunk, Sequence[float]]]) -> None:
+        self.chunks.extend((chunk, list(emb)) for chunk, emb in items)
+
+    def search_chunks(
+        self,
+        query_emb: Sequence[float],
+        top_k: int = 3,
+        query_text: str | None = None,
+    ) -> list[RagHit]:
+        del query_text
+        scored = [
+            RagHit(chunk=chunk, similarity=_dot(query_emb, emb))
+            for chunk, emb in self.chunks
+        ]
+        scored.sort(key=lambda hit: hit.similarity, reverse=True)
+        return scored[:top_k]
+
+    def publish_skill(self, skill: Skill, desc_emb: Sequence[float]) -> Skill:
+        self.skills[skill.spec.name] = (skill, list(desc_emb))
+        return skill
+
+    def get_skill(self, name: str) -> Skill:
+        if name not in self.skills:
+            raise NotFoundError(f"Skill not found: {name}")
+        return self.skills[name][0]
+
+    def list_skills(self) -> list[Skill]:
+        return [skill for skill, _emb in self.skills.values()]
+
+    def search_skills(
+        self,
+        query_emb: Sequence[float],
+        top_k: int = 5,
+    ) -> list[tuple[Skill, float]]:
+        scored = [(skill, _dot(query_emb, emb)) for skill, emb in self.skills.values()]
+        scored.sort(key=lambda pair: pair[1], reverse=True)
+        return scored[:top_k]
+
+    def add_audit_log(self, log: AuditLog) -> AuditLog:
+        self.audit_logs.append(log)
+        return log
+
+    def list_audit_logs(
+        self,
+        session_id: UUID | None = None,
+        limit: int = 100,
+    ) -> list[AuditLog]:
+        logs = (
+            [log for log in self.audit_logs if log.session_id == session_id]
+            if session_id is not None
+            else list(self.audit_logs)
+        )
+        logs.reverse()
+        return logs[:limit]

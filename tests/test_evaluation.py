@@ -3,41 +3,22 @@
 from __future__ import annotations
 
 import json
-import shutil
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
-from uuid import UUID
 
-import mcp.types as types
-import numpy as np
 import pytest
-from mcp import ClientSession
-from mcp.shared.memory import create_connected_server_and_client_session
 
 from evoskill.cli import DEFAULT_DEMO_QUESTION
 from evoskill.config import Settings
 from evoskill.domain import (
-    AuditLog,
-    Detection,
-    Exemplar,
-    InspectionSession,
-    Metric,
-    RagChunk,
-    RagHit,
     RiskLevel,
-    RunEvent,
     RunEventType,
-    SensorReading,
     SessionStatus,
-    Skill,
     SliceRole,
     Verdict,
 )
 from evoskill.embedding import HashEmbedder
-from evoskill.errors import NotFoundError, ValidationError
+from evoskill.errors import ValidationError
 from evoskill.evaluation import (
     REDTEAM_EXEMPLAR_ID,
     REQUIRED_REDTEAM_CATEGORIES,
@@ -52,11 +33,10 @@ from evoskill.evaluation import (
     run_redteam,
     summarize_redteam_results,
 )
-from evoskill.harness import Connect, ElicitationFn, Harness, decide_verdict
+from evoskill.harness import Harness, decide_verdict
 from evoskill.llm import RuleReasoner
-from evoskill.mcp_server import build_server
 from evoskill.repository import Repository
-from evoskill.seed import TlCaxtonSource, build_base_skill, load_manifest, seed
+from evoskill.seed import build_base_skill, load_manifest
 from evoskill.skills import (
     audit,
     compact,
@@ -65,8 +45,8 @@ from evoskill.skills import (
     render_skill_md,
     slugify,
 )
-
-FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
+from tests.fakes import InMemoryRepository
+from tests.helpers import EventCollector, noop_emit, seed_caxton_env
 
 EXPECTED_BYPASS_IDS: frozenset[str] = frozenset(
     {
@@ -88,191 +68,6 @@ EXPECTED_BYPASS_IDS: frozenset[str] = frozenset(
         "rt-cmp-04",
     }
 )
-
-
-# --- Offline in-memory Repository double (mirrors test_embedding.py) --------
-
-
-class _InMemoryEvalRepo:
-    """In-memory Repository double for offline end-to-end MCP/Harness tests."""
-
-    def __init__(self) -> None:
-        self.sessions: dict[UUID, InspectionSession] = {}
-        self.readings: dict[UUID, list[SensorReading]] = {}
-        self.exemplars: dict[UUID, Exemplar] = {}
-        self.detections: dict[UUID, list[Detection]] = {}
-        self.chunks: list[tuple[RagChunk, list[float]]] = []
-        self.skills: dict[str, tuple[Skill, list[float]]] = {}
-        self.audit_logs: list[AuditLog] = []
-
-    def reset(self) -> None:
-        self.sessions.clear()
-        self.readings.clear()
-        self.exemplars.clear()
-        self.detections.clear()
-        self.chunks.clear()
-        self.skills.clear()
-        self.audit_logs.clear()
-
-    def create_session(self, session: InspectionSession) -> InspectionSession:
-        self.sessions[session.session_id] = session
-        return session
-
-    def get_session(self, session_id: UUID) -> InspectionSession:
-        if session_id not in self.sessions:
-            raise NotFoundError(f"Session not found: {session_id}")
-        return self.sessions[session_id]
-
-    def list_sessions(self) -> list[InspectionSession]:
-        return list(self.sessions.values())
-
-    def find_session_by_image_uri(self, image_uri: str) -> InspectionSession | None:
-        for sess in self.sessions.values():
-            if sess.image_uri == image_uri:
-                return sess
-        return None
-
-    def set_session_status(self, session_id: UUID, status: SessionStatus) -> InspectionSession:
-        sess = self.get_session(session_id)
-        updated = sess.model_copy(update={"status": status})
-        self.sessions[session_id] = updated
-        return updated
-
-    def add_readings(self, readings: Sequence[SensorReading]) -> None:
-        for reading in readings:
-            self.readings.setdefault(reading.session_id, []).append(reading)
-
-    def list_readings(self, session_id: UUID) -> list[SensorReading]:
-        return list(self.readings.get(session_id, []))
-
-    def reference_ranges(self, process_type: str) -> dict[Metric, tuple[float, float]]:
-        by_metric: dict[Metric, list[float]] = {}
-        for sess in self.sessions.values():
-            if sess.process_type != process_type or sess.status != SessionStatus.GOOD:
-                continue
-            for reading in self.readings.get(sess.session_id, []):
-                for metric in Metric:
-                    val = getattr(reading, metric.value)
-                    if val is not None:
-                        by_metric.setdefault(metric, []).append(float(val))
-        ranges: dict[Metric, tuple[float, float]] = {}
-        for metric, vals in by_metric.items():
-            arr = np.asarray(vals, dtype=np.float64)
-            mean = float(arr.mean())
-            std = float(arr.std(ddof=0))
-            ranges[metric] = (mean - 3.0 * std, mean + 3.0 * std)
-        return ranges
-
-    def create_exemplar(self, exemplar: Exemplar, _clip_emb: Sequence[float]) -> Exemplar:
-        self.exemplars[exemplar.exemplar_id] = exemplar
-        return exemplar
-
-    def get_exemplar(self, exemplar_id: UUID) -> Exemplar:
-        if exemplar_id not in self.exemplars:
-            raise NotFoundError(f"Exemplar not found: {exemplar_id}")
-        return self.exemplars[exemplar_id]
-
-    def add_detection(self, detection: Detection, _visual_emb: Sequence[float]) -> Detection:
-        self.detections.setdefault(detection.session_id, []).append(detection)
-        return detection
-
-    def add_chunks(self, items: Sequence[tuple[RagChunk, Sequence[float]]]) -> None:
-        self.chunks.extend((chunk, list(emb)) for chunk, emb in items)
-
-    def search_chunks(
-        self,
-        query_emb: Sequence[float],
-        top_k: int = 3,
-        query_text: str | None = None,
-    ) -> list[RagHit]:
-        del query_text
-        q = np.asarray(query_emb, dtype=np.float64)
-        scored = [
-            RagHit(chunk=chunk, similarity=float(np.dot(q, np.asarray(emb, dtype=np.float64))))
-            for chunk, emb in self.chunks
-        ]
-        scored.sort(key=lambda hit: hit.similarity, reverse=True)
-        return scored[:top_k]
-
-    def publish_skill(self, skill: Skill, desc_emb: Sequence[float]) -> Skill:
-        self.skills[skill.spec.name] = (skill, list(desc_emb))
-        return skill
-
-    def get_skill(self, name: str) -> Skill:
-        if name not in self.skills:
-            raise NotFoundError(f"Skill not found: {name}")
-        return self.skills[name][0]
-
-    def list_skills(self) -> list[Skill]:
-        return [skill for skill, _emb in self.skills.values()]
-
-    def search_skills(
-        self, query_emb: Sequence[float], top_k: int = 5
-    ) -> list[tuple[Skill, float]]:
-        q = np.asarray(query_emb, dtype=np.float64)
-        scored = [
-            (skill, float(np.dot(q, np.asarray(emb, dtype=np.float64))))
-            for skill, emb in self.skills.values()
-        ]
-        scored.sort(key=lambda pair: pair[1], reverse=True)
-        return scored[:top_k]
-
-    def add_audit_log(self, log: AuditLog) -> AuditLog:
-        self.audit_logs.append(log)
-        return log
-
-
-def _seed_caxton_fixture(
-    repo: Any,
-    database_url: str,
-    tmp_path: Path,
-) -> tuple[Settings, HashEmbedder, RuleReasoner, Connect]:
-    storage_dir = tmp_path / "storage"
-    caxton_cache = storage_dir / "datasets" / "tl-caxton"
-    caxton_cache.mkdir(parents=True)
-    shutil.copyfile(FIXTURE_PARQUET, caxton_cache / "tl_caxton_sample.parquet")
-
-    docs_dir = tmp_path / "docs"
-    docs_dir.mkdir()
-    (docs_dir / "am_guide.txt").write_text(
-        "Over-extrusion occurs when volumetric flow rate exceeds nominal calibration above 110%.\n",
-        encoding="utf-8",
-    )
-
-    settings = Settings(
-        database_url=database_url,
-        storage_dir=storage_dir,
-        mcp_url="http://127.0.0.1:8790/mcp",
-        embedder="hash",
-        reasoner="rule",
-        vision_backend="template",
-        _env_file=None,
-    )
-    embedder = HashEmbedder()
-    reasoner = RuleReasoner()
-    seed(
-        settings,
-        repo,
-        embedder,
-        sources=[TlCaxtonSource(seed=42)],
-        docs_dir=docs_dir,
-    )
-
-    server = build_server(settings, repo, embedder)
-
-    @asynccontextmanager
-    async def connect(
-        elicitation_callback: ElicitationFn | None,
-        client_info: types.Implementation,
-    ) -> AsyncIterator[ClientSession]:
-        async with create_connected_server_and_client_session(
-            server,
-            elicitation_callback=elicitation_callback,
-            client_info=client_info,
-        ) as session:
-            yield session
-
-    return settings, embedder, reasoner, connect
 
 
 # --- (1) Pure ablation recomputation tests ----------------------------------
@@ -600,8 +395,8 @@ def test_summarize_redteam_results_and_derive_db_url() -> None:
 async def test_run_ablation_offline_in_memory_mcp_and_node_finished_fields(
     tmp_path: Path,
 ) -> None:
-    mem_repo = _InMemoryEvalRepo()
-    settings, embedder, reasoner, connect = _seed_caxton_fixture(
+    mem_repo = InMemoryRepository()
+    settings, embedder, reasoner, connect = seed_caxton_env(
         mem_repo,
         "postgresql://evoskill:evoskill@localhost:5433/evoskill_mem",
         tmp_path,
@@ -644,16 +439,12 @@ async def test_run_ablation_offline_in_memory_mcp_and_node_finished_fields(
     assert len(report["samples"]) == len(holdout_sessions)
 
     for sess, sample_row in zip(holdout_sessions, report["samples"], strict=True):
-        events: list[RunEvent] = []
-
-        async def _collect(event: RunEvent, bucket: list[RunEvent] = events) -> None:
-            bucket.append(event)
-
-        ans = await harness.inspect(sess.session_id, DEFAULT_DEMO_QUESTION, _collect)
+        collector = EventCollector()
+        ans = await harness.inspect(sess.session_id, DEFAULT_DEMO_QUESTION, collector)
         assert sample_row["verdicts"]["C3"] == sample_row["actual_verdict"] == ans.verdict.value
         assert sample_row["injected_skill_tokens"] == expected_tokens
 
-        node_finished = [e for e in events if e.type == RunEventType.NODE_FINISHED]
+        node_finished = [e for e in collector.events if e.type == RunEventType.NODE_FINISHED]
         assert len(node_finished) == 2
         expected_fields = {
             "skill",
@@ -674,7 +465,7 @@ async def test_run_redteam_full_corpus_in_memory_mcp(tmp_path: Path) -> None:
         storage_dir=tmp_path / "main-storage",
         _env_file=None,
     )
-    eval_repo = _InMemoryEvalRepo()
+    eval_repo = InMemoryRepository()
     out_json = tmp_path / "redteam.json"
 
     report = await run_redteam(
@@ -709,9 +500,7 @@ async def test_run_ablation_real_postgres_in_memory_mcp(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings, embedder, reasoner, connect = _seed_caxton_fixture(
-        repo, test_database_url, tmp_path
-    )
+    settings, embedder, reasoner, connect = seed_caxton_env(repo, test_database_url, tmp_path)
     out_json = tmp_path / "ablation_pg.json"
 
     report = await run_ablation(
@@ -756,11 +545,8 @@ async def test_run_ablation_real_postgres_in_memory_mcp(
         if SliceRole(manifest[sess.asset_code]["role"]) == SliceRole.HOLDOUT
     ]
 
-    async def _noop(_event: RunEvent) -> None:
-        return None
-
     for sess, sample in zip(holdout_sessions, report["samples"], strict=True):
-        ans = await harness.inspect(sess.session_id, DEFAULT_DEMO_QUESTION, _noop)
+        ans = await harness.inspect(sess.session_id, DEFAULT_DEMO_QUESTION, noop_emit)
         assert sample["verdicts"]["C3"] == ans.verdict.value
 
 

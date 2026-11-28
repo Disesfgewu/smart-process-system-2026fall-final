@@ -7,8 +7,9 @@ import re
 import shlex
 import unicodedata
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pydantic
 import yaml
@@ -22,6 +23,7 @@ from evoskill.domain import (
     RiskLevel,
     SensorCondition,
     SensorSummary,
+    Skill,
     SkillAuditReport,
     SkillSpec,
 )
@@ -252,6 +254,24 @@ def cp_score(spec: SkillSpec, text: str) -> float:
         + 0.5 * float(len(spec.requires))
     )
     return round(1000.0 * evidence / tokens, 2)
+
+
+def make_skill(
+    spec: SkillSpec,
+    body: str,
+    *,
+    created_at: datetime | None = None,
+) -> Skill:
+    """Build a Skill entity from (spec, body) with rendered SKILL.md, URI, and CP score."""
+    full_md = render_skill_md(spec, body)
+    return Skill(
+        skill_id=uuid4(),
+        spec=spec,
+        mcp_uri=skill_uri(spec.name),
+        body_md=full_md,
+        cp_score=cp_score(spec, full_md),
+        created_at=created_at if created_at is not None else datetime.now(UTC),
+    )
 
 
 # --- Audit Rule Registry ----------------------------------------------------

@@ -30,11 +30,6 @@ patchcore = [
     "torch",
     "torchvision",
 ]
-os2d = [
-    "torch",
-    "torchvision",
-    "yacs",
-]
 
 [project.scripts]
 evoskill = "evoskill.cli:main"

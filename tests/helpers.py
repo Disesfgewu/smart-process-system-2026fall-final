@@ -1,0 +1,213 @@
+"""Shared test helpers: settings, fixtures, in-memory MCP connect, and approval callbacks."""
+
+from __future__ import annotations
+
+import shutil
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Literal
+
+import mcp.types as types
+import pyarrow.parquet as pq
+from mcp import ClientSession
+from mcp.server.fastmcp import FastMCP
+from mcp.shared.memory import create_connected_server_and_client_session
+
+from evoskill.config import Settings, storage_uri
+from evoskill.domain import ApprovalRequest, RunEvent
+from evoskill.embedding import Embedder, HashEmbedder
+from evoskill.harness import Connect, ElicitationFn
+from evoskill.llm import RuleReasoner
+from evoskill.mcp_server import build_server
+from evoskill.seed import TlCaxtonSource, seed
+
+FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
+_DEFAULT_MEM_DB_URL = "postgresql://evoskill:evoskill@localhost:5433/evoskill_mem"
+
+
+def make_settings(
+    tmp_path: Path,
+    database_url: str = _DEFAULT_MEM_DB_URL,
+    **overrides: Any,
+) -> Settings:
+    """Create test Settings rooted at tmp_path/storage with deterministic offline defaults."""
+    storage_dir = Path(overrides.pop("storage_dir", tmp_path / "storage"))
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    params: dict[str, Any] = {
+        "database_url": database_url,
+        "storage_dir": storage_dir,
+        "mcp_url": "http://127.0.0.1:8790/mcp",
+        "embedder": "hash",
+        "reasoner": "rule",
+        "vision_backend": "template",
+    }
+    params.update(overrides)
+    return Settings(_env_file=None, **params)
+
+
+def connect_to_server(server: FastMCP) -> Connect:
+    """Wrap an existing FastMCP server in an in-memory Harness Connect factory."""
+
+    @asynccontextmanager
+    async def _connect(
+        elicitation_callback: ElicitationFn | None,
+        client_info: types.Implementation,
+    ) -> AsyncIterator[ClientSession]:
+        async with create_connected_server_and_client_session(
+            server,
+            elicitation_callback=elicitation_callback,
+            client_info=client_info,
+        ) as session:
+            yield session
+
+    return _connect
+
+
+def in_memory_connect(
+    settings: Settings,
+    repo: Any,
+    embedder: Embedder,
+) -> Connect:
+    """Build an EvoSkill MCP server and return an in-memory Harness Connect factory."""
+    return connect_to_server(build_server(settings, repo, embedder))
+
+
+def load_fixture_image_bytes(count: int = 4) -> list[bytes]:
+    """Return raw image bytes for the first ``count`` rows of the TL-Caxton fixture parquet."""
+    table = pq.read_table(FIXTURE_PARQUET)
+    rows = table["image"].to_pylist()
+    return [bytes(entry["bytes"]) for entry in rows[:count]]
+
+
+def extract_fixture_images(
+    out_dir: Path,
+    count: int = 4,
+    *,
+    prefix: str = "sample",
+) -> list[Path]:
+    """Extract real TL-Caxton fixture images into ``out_dir`` and return their Paths."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths: list[Path] = []
+    for idx, raw in enumerate(load_fixture_image_bytes(count)):
+        dest = out_dir / f"{prefix}_{idx:02d}.jpg"
+        dest.write_bytes(raw)
+        paths.append(dest)
+    return paths
+
+
+def extract_fixture_uris(
+    storage_dir: Path,
+    count: int = 4,
+    *,
+    prefix: str = "fixture",
+) -> list[str]:
+    """Extract fixture images into ``storage_dir/images`` and return their ``storage://`` URIs."""
+    paths = extract_fixture_images(storage_dir / "images", count=count, prefix=prefix)
+    return [storage_uri(f"images/{path.name}") for path in paths]
+
+
+def seed_caxton_env(
+    repo: Any,
+    database_url: str,
+    tmp_path: Path,
+) -> tuple[Settings, HashEmbedder, RuleReasoner, Connect]:
+    """Seed a TL-Caxton workspace in ``tmp_path`` and return wired settings and MCP connect."""
+    settings = make_settings(tmp_path, database_url)
+    caxton_cache = settings.storage_dir / "datasets" / "tl-caxton"
+    caxton_cache.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FIXTURE_PARQUET, caxton_cache / "tl_caxton_sample.parquet")
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    (docs_dir / "am_guide.txt").write_text(
+        "Over-extrusion occurs when volumetric flow rate exceeds nominal calibration above 110%.\n",
+        encoding="utf-8",
+    )
+
+    embedder = HashEmbedder()
+    reasoner = RuleReasoner()
+    seed(
+        settings,
+        repo,
+        embedder,
+        sources=[TlCaxtonSource(seed=42)],
+        docs_dir=docs_dir,
+    )
+    return settings, embedder, reasoner, in_memory_connect(settings, repo, embedder)
+
+
+class ElicitRecorder:
+    """Async MCP elicitation callback returning a fixed ElicitResult and recording calls."""
+
+    def __init__(self, result: types.ElicitResult) -> None:
+        self._result = result
+        self.calls: int = 0
+        self.messages: list[str] = []
+
+    async def __call__(
+        self,
+        _ctx: Any,
+        params: types.ElicitRequestParams,
+    ) -> types.ElicitResult:
+        self.calls += 1
+        self.messages.append(params.message)
+        return self._result
+
+
+def elicit_result(
+    action: Literal["accept", "decline", "cancel"] = "accept",
+    content: dict[str, Any] | None = None,
+) -> ElicitRecorder:
+    """Return a recording MCP elicitation callback producing a fixed ``ElicitResult``."""
+    return ElicitRecorder(types.ElicitResult(action=action, content=content))
+
+
+def elicit_accept() -> ElicitRecorder:
+    """Return a recording MCP elicitation callback that accepts with ``approved=True``."""
+    return elicit_result("accept", {"approved": True})
+
+
+def elicit_decline() -> ElicitRecorder:
+    """Return a recording MCP elicitation callback that declines."""
+    return elicit_result("decline")
+
+
+def should_not_be_called() -> ElicitRecorder:
+    """Return an elicitation spy whose ``calls`` must stay 0 (accepts if wrongly invoked)."""
+    return elicit_accept()
+
+
+class ApprovalRecorder:
+    """Async Harness Approve callback returning a fixed bool and recording requests."""
+
+    def __init__(self, approved: bool) -> None:
+        self._approved = approved
+        self.requests: list[ApprovalRequest] = []
+
+    @property
+    def calls(self) -> int:
+        return len(self.requests)
+
+    async def __call__(self, request: ApprovalRequest) -> bool:
+        self.requests.append(request)
+        return self._approved
+
+
+def fixed_approval(approved: bool) -> ApprovalRecorder:
+    """Return a recording Harness approval callback with a fixed boolean decision."""
+    return ApprovalRecorder(approved)
+
+
+class EventCollector:
+    """Async Harness Emit callback collecting emitted ``RunEvent`` items."""
+
+    def __init__(self) -> None:
+        self.events: list[RunEvent] = []
+
+    async def __call__(self, event: RunEvent) -> None:
+        self.events.append(event)
+
+
+async def noop_emit(_event: RunEvent) -> None:
+    """Async Harness Emit callback that ignores all emitted events."""

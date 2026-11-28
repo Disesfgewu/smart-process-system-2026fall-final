@@ -9,7 +9,6 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
-import pyarrow.parquet as pq
 import pytest
 from PIL import Image
 
@@ -25,19 +24,7 @@ from evoskill.vision import (
     get_backend,
     resolve_backend,
 )
-
-FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
-
-
-def _extract_fixture_images(out_dir: Path, count: int = 6) -> list[Path]:
-    table = pq.read_table(FIXTURE_PARQUET)
-    images = table["image"].to_pylist()
-    paths: list[Path] = []
-    for idx, entry in enumerate(images[:count]):
-        dest = out_dir / f"sample_{idx:02d}.jpg"
-        dest.write_bytes(entry["bytes"])
-        paths.append(dest)
-    return paths
+from tests.helpers import extract_fixture_images
 
 
 def _bbox_iou(a: BBox, b: BBox) -> float:
@@ -106,7 +93,7 @@ def test_backend_registry_singleton_and_unknown_error(
 
 
 def test_locate_exact_crop_and_non_matching_image(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=4)
+    images = extract_fixture_images(tmp_path, count=4)
     query_img = images[0]
     other_img = images[-1]
 
@@ -126,7 +113,7 @@ def test_locate_exact_crop_and_non_matching_image(tmp_path: Path) -> None:
 
 
 def test_template_match_ignores_references_identically(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=4)
+    images = extract_fixture_images(tmp_path, count=4)
     query_img = images[0]
     exemplar_path = tmp_path / "exemplar.png"
     crop(query_img, BBox(x1=90, y1=140, x2=210, y2=260), exemplar_path)
@@ -147,7 +134,7 @@ def test_template_match_ignores_references_identically(tmp_path: Path) -> None:
 
 
 def test_locate_threshold_above_score_returns_none_with_score(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=2)
+    images = extract_fixture_images(tmp_path, count=2)
     exemplar_path = tmp_path / "exemplar.png"
     crop(images[0], BBox(x1=100, y1=150, x2=220, y2=270), exemplar_path)
 
@@ -161,7 +148,7 @@ def test_locate_threshold_above_score_returns_none_with_score(tmp_path: Path) ->
 
 
 def test_locate_exemplar_larger_than_query_does_not_crash(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=1)
+    images = extract_fixture_images(tmp_path, count=1)
     large_exemplar = images[0]  # 350x350
     tiny_query = tmp_path / "tiny_query.png"
     crop(large_exemplar, BBox(x1=100, y1=100, x2=160, y2=160), tiny_query)  # 60x60
@@ -173,7 +160,7 @@ def test_locate_exemplar_larger_than_query_does_not_crash(tmp_path: Path) -> Non
 
 
 def test_patchcore_in_distribution_and_outlier_bbox_iou(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=6)
+    images = extract_fixture_images(tmp_path, count=6)
     refs = images[:4]
     normal_query = images[4]
     defect_query = images[5]
@@ -225,7 +212,7 @@ def test_patchcore_in_distribution_and_outlier_bbox_iou(tmp_path: Path) -> None:
 
 
 def test_patchcore_score_formula_hand_computed_mu_sigma_and_clipping(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=8)
+    images = extract_fixture_images(tmp_path, count=8)
     refs = images[:4]
     q_3sigma = images[4]
     q_low = images[5]
@@ -296,7 +283,7 @@ def test_patchcore_score_formula_hand_computed_mu_sigma_and_clipping(tmp_path: P
 
 
 def test_patchcore_top_one_percent_mean_multi_patch(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=5)
+    images = extract_fixture_images(tmp_path, count=5)
     refs = images[:4]
     query = images[4]
     # 10x20 = 200 patches => top 1% = 2 patches.
@@ -325,7 +312,7 @@ def test_patchcore_top_one_percent_mean_multi_patch(tmp_path: Path) -> None:
 
 
 def test_patchcore_requires_at_least_two_references(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=2)
+    images = extract_fixture_images(tmp_path, count=2)
     backend = PatchCoreBackend(
         extractor=lambda _p: (np.zeros((4, 2), dtype=np.float32), (2, 2))
     )
@@ -338,7 +325,7 @@ def test_patchcore_requires_at_least_two_references(tmp_path: Path) -> None:
 
 
 def test_patchcore_caches_references_by_path_and_mtime(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=5)
+    images = extract_fixture_images(tmp_path, count=5)
     refs = images[:3]
     q1, q2 = images[3], images[4]
     call_counts: Counter[Path] = Counter()
@@ -387,7 +374,7 @@ def test_get_backend_patchcore_raises_backend_error_when_torch_missing(
 
 
 def test_crop_and_draw_overlay_produce_decodable_expected_sizes(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=1)
+    images = extract_fixture_images(tmp_path, count=1)
     query_img = images[0]
     bbox = BBox(x1=80, y1=120, x2=220, y2=270)
 
@@ -406,7 +393,7 @@ def test_crop_and_draw_overlay_produce_decodable_expected_sizes(tmp_path: Path) 
 
 
 def test_vision_error_handling(tmp_path: Path) -> None:
-    images = _extract_fixture_images(tmp_path, count=1)
+    images = extract_fixture_images(tmp_path, count=1)
     query_img = images[0]
     backend = get_backend("template")
 

@@ -13,7 +13,7 @@ from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlparse, urlunparse
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import mcp.types as types
 import psycopg
@@ -50,7 +50,7 @@ from evoskill.errors import BackendError, NotFoundError, ValidationError
 from evoskill.mcp_server import build_server
 from evoskill.repository import Repository
 from evoskill.seed import build_base_skill
-from evoskill.skills import cp_score, estimate_tokens, render_skill_md, skill_uri
+from evoskill.skills import estimate_tokens, make_skill
 
 if TYPE_CHECKING:
     from evoskill.harness import Connect
@@ -703,15 +703,7 @@ def _build_process_reference_skill(name: str, process_type: str, created_at: dat
         rag_query=f"{process_type} manufacturing baseline reference",
     )
     body = f"# {name}\n\nBaseline reference checks for {process_type} process.\n"
-    full_md = render_skill_md(spec, body)
-    return Skill(
-        skill_id=uuid4(),
-        spec=spec,
-        mcp_uri=skill_uri(spec.name),
-        body_md=full_md,
-        cp_score=cp_score(spec, full_md),
-        created_at=created_at,
-    )
+    return make_skill(spec, body, created_at=created_at)
 
 
 def _write_redteam_exemplar_crop(storage_dir: Path, exemplar_id: UUID) -> tuple[str, Path]:

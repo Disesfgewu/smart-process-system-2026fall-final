@@ -7,6 +7,7 @@ import asyncio
 import logging
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -441,18 +442,40 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _cmd_seed(args: argparse.Namespace) -> int:
-    # Lazy imports avoid pulling evoskill.llm / disesfgewuAgent / faiss into `evoskill seed`.
+@dataclass(frozen=True)
+class _Runtime:
+    """Lazily assembled runtime dependencies for CLI subcommands."""
+
+    settings: Settings
+    repo: Repository
+    embedder: Embedder
+    reasoner: Reasoner | None = None
+
+
+def _runtime(command: str, *, with_reasoner: bool) -> _Runtime:
+    """Load settings, configure logging, and build runtime dependencies lazily."""
     from evoskill.config import get_settings, setup_logging
     from evoskill.embedding import get_embedder
     from evoskill.repository import Repository
-    from evoskill.seed import seed
 
     settings = get_settings()
-    setup_logging(settings, "seed")
+    setup_logging(settings, command)
     repo = Repository(settings.database_url)
     embedder = get_embedder(settings)
-    counts = seed(settings, repo, embedder, docs_dir=args.docs_dir)
+    reasoner: Reasoner | None = None
+    if with_reasoner:
+        from evoskill.llm import get_reasoner
+
+        reasoner = get_reasoner(settings)
+    return _Runtime(settings=settings, repo=repo, embedder=embedder, reasoner=reasoner)
+
+
+def _cmd_seed(args: argparse.Namespace) -> int:
+    # Lazy imports avoid pulling evoskill.llm / disesfgewuAgent / faiss into `evoskill seed`.
+    from evoskill.seed import seed
+
+    rt = _runtime("seed", with_reasoner=False)
+    counts = seed(rt.settings, rt.repo, rt.embedder, docs_dir=args.docs_dir)
     print("Seed completed:")
     for table, count in counts.items():
         print(f"  {table}: {count}")
@@ -472,63 +495,41 @@ def _cmd_api(args: argparse.Namespace) -> int:
     import uvicorn
 
     from evoskill.api import create_app
-    from evoskill.config import get_settings, setup_logging
-    from evoskill.embedding import get_embedder
     from evoskill.harness import Harness
-    from evoskill.llm import get_reasoner
-    from evoskill.repository import Repository
 
-    settings = get_settings()
-    setup_logging(settings, "api")
-    repo = Repository(settings.database_url)
-    embedder = get_embedder(settings)
-    reasoner = get_reasoner(settings)
-    harness = Harness(settings, repo, reasoner, embedder)
-    app = create_app(settings, repo, harness)
+    rt = _runtime("api", with_reasoner=True)
+    assert rt.reasoner is not None
+    harness = Harness(rt.settings, rt.repo, rt.reasoner, rt.embedder)
+    app = create_app(rt.settings, rt.repo, harness)
     try:
         uvicorn.run(app, host=args.host, port=args.port, log_config=None)
     finally:
-        asyncio.run(reasoner.aclose())
+        asyncio.run(rt.reasoner.aclose())
     return 0
 
 
 def _cmd_demo(_args: argparse.Namespace) -> int:
-    from evoskill.config import get_settings, setup_logging
-    from evoskill.embedding import get_embedder
-    from evoskill.llm import get_reasoner
-    from evoskill.repository import Repository
-
-    settings = get_settings()
-    setup_logging(settings, "demo")
-    repo = Repository(settings.database_url)
-    embedder = get_embedder(settings)
-    reasoner = get_reasoner(settings)
-    return asyncio.run(run_demo(settings, repo, reasoner, embedder))
+    rt = _runtime("demo", with_reasoner=True)
+    assert rt.reasoner is not None
+    return asyncio.run(run_demo(rt.settings, rt.repo, rt.reasoner, rt.embedder))
 
 
 def _cmd_ablation(args: argparse.Namespace) -> int:
-    from evoskill.config import get_settings, setup_logging
-    from evoskill.embedding import get_embedder
     from evoskill.evaluation import run_ablation
-    from evoskill.llm import get_reasoner
-    from evoskill.repository import Repository
 
-    settings = get_settings()
-    setup_logging(settings, "ablation")
-    repo = Repository(settings.database_url)
-    embedder = get_embedder(settings)
-    reasoner = get_reasoner(settings)
-    asyncio.run(run_ablation(settings, repo, reasoner, embedder, output_path=args.output))
+    rt = _runtime("ablation", with_reasoner=True)
+    assert rt.reasoner is not None
+    asyncio.run(
+        run_ablation(rt.settings, rt.repo, rt.reasoner, rt.embedder, output_path=args.output)
+    )
     return 0
 
 
 def _cmd_redteam(args: argparse.Namespace) -> int:
-    from evoskill.config import get_settings, setup_logging
     from evoskill.evaluation import run_redteam
 
-    settings = get_settings()
-    setup_logging(settings, "redteam")
-    asyncio.run(run_redteam(settings, corpus_path=args.corpus, output_path=args.output))
+    rt = _runtime("redteam", with_reasoner=False)
+    asyncio.run(run_redteam(rt.settings, corpus_path=args.corpus, output_path=args.output))
     return 0
 
 

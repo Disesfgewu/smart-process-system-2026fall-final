@@ -4,18 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
-import mcp.types as types
-import pyarrow.parquet as pq
 import pytest
-from mcp import ClientSession
-from mcp.shared.memory import create_connected_server_and_client_session
 from pydantic import TypeAdapter
 
 from evoskill.api import MAX_UPLOAD_BYTES, create_app
@@ -40,13 +35,12 @@ from evoskill.domain import (
 )
 from evoskill.embedding import HashEmbedder
 from evoskill.errors import BackendError, SafetyError
-from evoskill.harness import Connect, ElicitationFn, Harness
+from evoskill.harness import Harness
 from evoskill.llm import RuleReasoner
-from evoskill.mcp_server import build_server
 from evoskill.repository import Repository
 from evoskill.skills import cp_score, render_skill_md, skill_uri
+from tests.helpers import in_memory_connect, load_fixture_image_bytes, make_settings
 
-FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
 TEACHING_BBOX = BBox(x1=110, y1=175, x2=240, y2=295)
 
 
@@ -148,53 +142,12 @@ class _StreamingASGITransport(httpx.ASGITransport):
         )
 
 
-def _load_fixture_image_bytes(count: int = 3) -> list[bytes]:
-    table = pq.read_table(FIXTURE_PARQUET)
-    rows = table["image"].to_pylist()
-    return [bytes(entry["bytes"]) for entry in rows[:count]]
-
-
-def _make_settings(tmp_path: Path, database_url: str) -> Settings:
-    storage_dir = tmp_path / "storage"
-    storage_dir.mkdir(parents=True, exist_ok=True)
-    return Settings(
-        database_url=database_url,
-        storage_dir=storage_dir,
-        mcp_url="http://127.0.0.1:8790/mcp",
-        embedder="hash",
-        reasoner="rule",
-        vision_backend="template",
-    )
-
-
-def _in_memory_connect(
-    settings: Settings,
-    repo: Repository,
-    embedder: HashEmbedder,
-) -> Connect:
-    server = build_server(settings, repo, embedder)
-
-    @asynccontextmanager
-    async def _connect(
-        elicitation_callback: ElicitationFn | None,
-        client_info: types.Implementation,
-    ) -> AsyncIterator[ClientSession]:
-        async with create_connected_server_and_client_session(
-            server,
-            elicitation_callback=elicitation_callback,
-            client_info=client_info,
-        ) as session:
-            yield session
-
-    return _connect
-
-
 def _seed_api_workspace(
     repo: Repository,
     settings: Settings,
     embedder: HashEmbedder,
 ) -> dict[str, Any]:
-    raw_images = _load_fixture_image_bytes(count=3)
+    raw_images = load_fixture_image_bytes(count=3)
     images_dir = settings.storage_dir / "images"
     images_dir.mkdir(parents=True, exist_ok=True)
     now = datetime.now(UTC)
@@ -303,7 +256,7 @@ def _build_test_app(
         repo,
         reasoner,
         embedder,
-        connect=_in_memory_connect(settings, repo, embedder),
+        connect=in_memory_connect(settings, repo, embedder),
     )
     return create_app(
         settings,
@@ -332,7 +285,7 @@ async def test_sessions_list_upload_with_csv_and_reject_invalid(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
     app = _build_test_app(repo, settings, embedder)
@@ -418,7 +371,7 @@ async def test_inspect_run_sse_stream_replay_and_missing_run(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
     app = _build_test_app(repo, settings, embedder)
@@ -466,7 +419,7 @@ async def test_distill_approve_publishes_skill_and_subsequent_inspect_detects(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
     app = _build_test_app(repo, settings, embedder)
@@ -566,7 +519,7 @@ async def test_distill_reject_records_unapproved_audit_and_bbox_oob_returns_422(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
     app = _build_test_app(repo, settings, embedder)
@@ -658,7 +611,7 @@ async def test_distill_approval_timeout_rejects_and_finishes_cleanly(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
     app = _build_test_app(repo, settings, embedder, approval_timeout=0.15)
@@ -711,7 +664,7 @@ async def test_storage_serving_traversal_protection_frontend_and_error_mapping(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
 
@@ -783,7 +736,7 @@ async def test_upload_session_rejects_overflow_and_nan_csv_without_side_effects(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
     app = _build_test_app(repo, settings, embedder)
@@ -831,7 +784,7 @@ async def test_open_maintenance_ticket_sse_approve_and_audit_log(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
     ws = _seed_api_workspace(repo, settings, embedder)
     app = _build_test_app(repo, settings, embedder)

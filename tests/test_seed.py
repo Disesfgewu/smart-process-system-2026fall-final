@@ -32,8 +32,7 @@ from evoskill.seed import (
     seed,
 )
 from evoskill.skills import audit, parse_skill_md
-
-FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
+from tests.helpers import FIXTURE_PARQUET
 
 
 def _load_fixture_rows() -> list[tuple[bytes, float]]:

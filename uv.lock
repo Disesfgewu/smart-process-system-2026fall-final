@@ -298,11 +298,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-os2d = [
-    { name = "torch" },
-    { name = "torchvision" },
-    { name = "yacs" },
-]
 patchcore = [
     { name = "torch" },
     { name = "torchvision" },
@@ -331,14 +326,11 @@ requires-dist = [
     { name = "pydantic-settings" },
     { name = "pypdf" },
     { name = "pyyaml" },
-    { name = "torch", marker = "extra == 'os2d'" },
     { name = "torch", marker = "extra == 'patchcore'" },
-    { name = "torchvision", marker = "extra == 'os2d'" },
     { name = "torchvision", marker = "extra == 'patchcore'" },
     { name = "uvicorn" },
-    { name = "yacs", marker = "extra == 'os2d'" },
 ]
-provides-extras = ["patchcore", "os2d"]
+provides-extras = ["patchcore"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1510,16 +1502,4 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/c5/a7/2d344f4a7119f2bd2ef6c672f99af610c5f3e11b024846680d5895cf41f6/xlsxwriter-3.3.4.tar.gz", hash = "sha256:3512f4210622d4040e0f2882e2caf7263a3fd8be876704304314f0e275377fea", size = 239201, upload-time = "2026-11-22T12:41:19.899Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a4/f4/42d98147a0e3e2ae905a1c51bd6fcac1e551e4223b35fbf5d9769f59ffb6/xlsxwriter-3.3.4-py3-none-any.whl", hash = "sha256:da62fecb24fdd0f003c874c86109b9e1245ae89533052745ab85a085eb2b04d7", size = 192178, upload-time = "2026-11-22T12:41:18.699Z" },
-]
-
-[[package]]
-name = "yacs"
-version = "0.1.8"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pyyaml" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/44/3e/4a45cb0738da6565f134c01d82ba291c746551b5bc82e781ec876eb20909/yacs-0.1.8.tar.gz", hash = "sha256:efc4c732942b3103bea904ee89af98bcd27d01f0ac12d8d4d369f1e7a2914384", size = 11100, upload-time = "2020-08-10T16:37:47.755Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/38/4f/fe9a4d472aa867878ce3bb7efb16654c5d63672b86dc0e6e953a67018433/yacs-0.1.8-py3-none-any.whl", hash = "sha256:99f893e30497a4b66842821bac316386f7bd5c4f47ad35c9073ef089aa33af32", size = 14747, upload-time = "2020-08-10T16:37:46.4Z" },
 ]

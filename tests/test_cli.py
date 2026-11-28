@@ -5,19 +5,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import shutil
 import subprocess
 import sys
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-import mcp.types as types
 import pytest
-from mcp import ClientSession
-from mcp.shared.memory import create_connected_server_and_client_session
 
 from evoskill.cli import (
     DEMO_AUTO_APPROVE_WARNING,
@@ -36,13 +30,9 @@ from evoskill.config import _MANAGED_HANDLER_ATTR, Settings
 from evoskill.domain import ApprovalKind, ApprovalRequest, RiskLevel, SessionStatus, Verdict
 from evoskill.embedding import HashEmbedder
 from evoskill.errors import NotFoundError, ValidationError
-from evoskill.harness import Connect, ElicitationFn
 from evoskill.llm import RuleReasoner
-from evoskill.mcp_server import build_server
 from evoskill.repository import Repository
-from evoskill.seed import TlCaxtonSource, seed
-
-FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
+from tests.helpers import seed_caxton_env
 
 
 def test_cli_help_lists_all_subcommands() -> None:
@@ -202,58 +192,6 @@ def test_score_predictions_mixed_verdicts_and_visual_hit_rates() -> None:
         score_predictions([(SessionStatus.PENDING, Verdict.NOT_DETECTED, False)])
 
 
-def _prepare_demo_env(
-    repo: Repository,
-    test_database_url: str,
-    tmp_path: Path,
-) -> tuple[Settings, HashEmbedder, RuleReasoner, Connect]:
-    storage_dir = tmp_path / "storage"
-    caxton_cache = storage_dir / "datasets" / "tl-caxton"
-    caxton_cache.mkdir(parents=True)
-    shutil.copyfile(FIXTURE_PARQUET, caxton_cache / "tl_caxton_sample.parquet")
-
-    docs_dir = tmp_path / "docs"
-    docs_dir.mkdir()
-    (docs_dir / "am_guide.txt").write_text(
-        "Over-extrusion occurs when volumetric flow rate exceeds nominal calibration above 110%.\n",
-        encoding="utf-8",
-    )
-
-    settings = Settings(
-        database_url=test_database_url,
-        storage_dir=storage_dir,
-        mcp_url="http://127.0.0.1:8790/mcp",
-        embedder="hash",
-        reasoner="rule",
-        vision_backend="template",
-    )
-    embedder = HashEmbedder()
-    reasoner = RuleReasoner()
-    seed(
-        settings,
-        repo,
-        embedder,
-        sources=[TlCaxtonSource(seed=42)],
-        docs_dir=docs_dir,
-    )
-
-    server = build_server(settings, repo, embedder)
-
-    @asynccontextmanager
-    async def connect(
-        elicitation_callback: ElicitationFn | None,
-        client_info: types.Implementation,
-    ) -> AsyncIterator[ClientSession]:
-        async with create_connected_server_and_client_session(
-            server,
-            elicitation_callback=elicitation_callback,
-            client_info=client_info,
-        ) as session:
-            yield session
-
-    return settings, embedder, reasoner, connect
-
-
 @pytest.mark.asyncio
 async def test_run_demo_closed_loop_with_in_memory_mcp(
     repo: Repository,
@@ -261,7 +199,7 @@ async def test_run_demo_closed_loop_with_in_memory_mcp(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    settings, embedder, reasoner, connect = _prepare_demo_env(repo, test_database_url, tmp_path)
+    settings, embedder, reasoner, connect = seed_caxton_env(repo, test_database_url, tmp_path)
 
     exit_code = await run_demo(settings, repo, reasoner, embedder, connect=connect)
     captured = capsys.readouterr()
@@ -282,7 +220,7 @@ async def test_run_demo_prints_auto_approve_warning_and_tags_audit_logs(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    settings, embedder, reasoner, connect = _prepare_demo_env(repo, test_database_url, tmp_path)
+    settings, embedder, reasoner, connect = seed_caxton_env(repo, test_database_url, tmp_path)
 
     exit_code = await run_demo(settings, repo, reasoner, embedder, connect=connect)
     captured = capsys.readouterr()

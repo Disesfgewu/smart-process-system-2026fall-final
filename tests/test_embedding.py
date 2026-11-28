@@ -5,34 +5,26 @@ from __future__ import annotations
 import json
 import math
 import shutil
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import httpx
 import mcp.types as types
 import numpy as np
 import pytest
-from mcp import ClientSession
 from mcp.shared.memory import create_connected_server_and_client_session
 from PIL import Image
 
 from evoskill.config import Settings, storage_uri
 from evoskill.domain import (
-    AuditLog,
     Exemplar,
     InspectionSession,
-    Metric,
     PublishResult,
     RagChunk,
-    RagHit,
     RiskLevel,
-    RunEvent,
     SensorRagResult,
-    SensorReading,
     SessionStatus,
     Skill,
     SkillSpec,
@@ -40,19 +32,24 @@ from evoskill.domain import (
 from evoskill.embedding import (
     IMAGE_DIM,
     TEXT_DIM,
-    EmbedRole,
     HashEmbedder,
     OpenAIEmbedder,
     get_embedder,
 )
 from evoskill.errors import BackendError, NotFoundError, ValidationError
-from evoskill.harness import ElicitationFn, Harness
+from evoskill.harness import Harness
 from evoskill.llm import RuleReasoner
 from evoskill.mcp_server import build_server
 from evoskill.seed import TlCaxtonSource, seed
 from evoskill.skills import cp_score, render_skill_md, skill_uri
-
-FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
+from tests.fakes import InMemoryRepository, RecordingEmbedder
+from tests.helpers import (
+    FIXTURE_PARQUET,
+    EventCollector,
+    connect_to_server,
+    elicit_accept,
+    make_settings,
+)
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -562,106 +559,9 @@ def test_get_embedder_factory(monkeypatch: pytest.MonkeyPatch) -> None:
 # --- Call-site role propagation tests (recording fake Embedder, no DB required) ---
 
 
-class _RecordingEmbedder:
-    """Fake Embedder delegating to HashEmbedder while recording (text, role) calls."""
-
-    def __init__(self) -> None:
-        self._inner = HashEmbedder()
-        self.text_calls: list[tuple[str, EmbedRole]] = []
-
-    def embed_text(self, text: str, role: EmbedRole = "query") -> list[float]:
-        vec = self._inner.embed_text(text, role=role)
-        self.text_calls.append((text, role))
-        return vec
-
-    def embed_image(self, path: Path) -> list[float]:
-        return self._inner.embed_image(path)
-
-
-class _InMemoryRepo:
-    """Minimal in-memory Repository double for verifying embed_text roles without PostgreSQL."""
-
-    def __init__(self) -> None:
-        self.sessions: dict[UUID, InspectionSession] = {}
-        self.readings: dict[UUID, list[SensorReading]] = {}
-        self.exemplars: dict[UUID, Exemplar] = {}
-        self.chunks: list[tuple[RagChunk, list[float]]] = []
-        self.skills: dict[str, tuple[Skill, list[float]]] = {}
-        self.audit_logs: list[AuditLog] = []
-
-    def reset(self) -> None:
-        self.sessions.clear()
-        self.readings.clear()
-        self.exemplars.clear()
-        self.chunks.clear()
-        self.skills.clear()
-        self.audit_logs.clear()
-
-    def create_session(self, session: InspectionSession) -> InspectionSession:
-        self.sessions[session.session_id] = session
-        return session
-
-    def get_session(self, session_id: UUID) -> InspectionSession:
-        if session_id not in self.sessions:
-            raise NotFoundError(f"Session not found: {session_id}")
-        return self.sessions[session_id]
-
-    def add_readings(self, readings: list[SensorReading]) -> None:
-        for reading in readings:
-            self.readings.setdefault(reading.session_id, []).append(reading)
-
-    def list_readings(self, session_id: UUID) -> list[SensorReading]:
-        return list(self.readings.get(session_id, []))
-
-    def reference_ranges(self, _process_type: str) -> dict[Metric, tuple[float, float]]:
-        return {}
-
-    def get_exemplar(self, exemplar_id: UUID) -> Exemplar:
-        if exemplar_id not in self.exemplars:
-            raise NotFoundError(f"Exemplar not found: {exemplar_id}")
-        return self.exemplars[exemplar_id]
-
-    def add_chunks(self, items: list[tuple[RagChunk, list[float]]]) -> None:
-        self.chunks.extend(items)
-
-    def search_chunks(
-        self,
-        query_emb: list[float],
-        top_k: int = 3,
-        query_text: str | None = None,
-    ) -> list[RagHit]:
-        del query_text
-        scored = [
-            RagHit(chunk=chunk, similarity=_cosine(query_emb, emb))
-            for chunk, emb in self.chunks
-        ]
-        scored.sort(key=lambda hit: hit.similarity, reverse=True)
-        return scored[:top_k]
-
-    def publish_skill(self, skill: Skill, desc_emb: list[float]) -> Skill:
-        self.skills[skill.spec.name] = (skill, desc_emb)
-        return skill
-
-    def get_skill(self, name: str) -> Skill:
-        if name not in self.skills:
-            raise NotFoundError(f"Skill not found: {name}")
-        return self.skills[name][0]
-
-    def search_skills(self, query_emb: list[float], top_k: int = 3) -> list[tuple[Skill, float]]:
-        scored = [
-            (skill, _cosine(query_emb, emb)) for skill, emb in self.skills.values()
-        ]
-        scored.sort(key=lambda pair: pair[1], reverse=True)
-        return scored[:top_k]
-
-    def add_audit_log(self, log: AuditLog) -> AuditLog:
-        self.audit_logs.append(log)
-        return log
-
-
 def test_seed_embeds_rag_chunks_and_base_skill_with_document_role(tmp_path: Path) -> None:
-    storage_dir = tmp_path / "storage"
-    caxton_cache = storage_dir / "datasets" / "tl-caxton"
+    settings = make_settings(tmp_path)
+    caxton_cache = settings.storage_dir / "datasets" / "tl-caxton"
     caxton_cache.mkdir(parents=True)
     shutil.copyfile(FIXTURE_PARQUET, caxton_cache / "tl_caxton_sample.parquet")
 
@@ -673,9 +573,8 @@ def test_seed_embeds_rag_chunks_and_base_skill_with_document_role(tmp_path: Path
     ]
     (docs_dir / "guide.txt").write_text("\f".join(chunk_texts), encoding="utf-8")
 
-    settings = Settings(storage_dir=storage_dir, _env_file=None)
-    repo = _InMemoryRepo()
-    recorder = _RecordingEmbedder()
+    repo = InMemoryRepository()
+    recorder = RecordingEmbedder()
 
     counts = seed(
         settings,
@@ -699,10 +598,8 @@ def test_seed_embeds_rag_chunks_and_base_skill_with_document_role(tmp_path: Path
 
 @pytest.mark.asyncio
 async def test_mcp_server_and_harness_embed_roles(tmp_path: Path) -> None:
-    storage_dir = tmp_path / "storage"
-    storage_dir.mkdir(parents=True)
-    settings = Settings(storage_dir=storage_dir, embedder="hash", _env_file=None)
-    repo = _InMemoryRepo()
+    settings = make_settings(tmp_path)
+    repo = InMemoryRepository()
     now = datetime.now(UTC)
 
     session = repo.create_session(
@@ -754,17 +651,12 @@ async def test_mcp_server_and_harness_embed_roles(tmp_path: Path) -> None:
         seed_embedder.embed_text(base_spec.description, role="document"),
     )
 
-    recorder = _RecordingEmbedder()
+    recorder = RecordingEmbedder()
     server = build_server(settings, repo, recorder)  # type: ignore[arg-type]
-
-    async def _accept_elicitation(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        return types.ElicitResult(action="accept", content={"approved": True})
 
     # 1. MCP query_sensor_and_rag uses role="query"; distill_and_publish_skill uses role="document"
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=_accept_elicitation
+        server, elicitation_callback=elicit_accept()
     ) as client:
         rag_call = await client.call_tool(
             "query_sensor_and_rag",
@@ -813,32 +705,17 @@ async def test_mcp_server_and_harness_embed_roles(tmp_path: Path) -> None:
     # Keep only general-inspection so inspect does not invoke oneshot_visual_locate
     repo.skills.pop("over-extrusion", None)
 
-    @asynccontextmanager
-    async def _in_memory_connect(
-        elicitation_callback: ElicitationFn | None,
-        client_info: types.Implementation,
-    ) -> AsyncIterator[ClientSession]:
-        async with create_connected_server_and_client_session(
-            server,
-            elicitation_callback=elicitation_callback,
-            client_info=client_info,
-        ) as mcp_client:
-            yield mcp_client
-
     harness = Harness(
         settings,
         repo,  # type: ignore[arg-type]
         RuleReasoner(),
         recorder,
-        connect=_in_memory_connect,
+        connect=connect_to_server(server),
     )
-    events: list[RunEvent] = []
-
-    async def _collect(event: RunEvent) -> None:
-        events.append(event)
+    collector = EventCollector()
 
     question = "Inspect workpiece for extrusion anomalies."
-    await harness.inspect(session.session_id, question, _collect)
+    await harness.inspect(session.session_id, question, collector)
 
     assert recorder.text_calls == [
         (question, "query"),

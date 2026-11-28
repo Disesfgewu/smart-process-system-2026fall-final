@@ -20,7 +20,7 @@ Harness (evoskill/harness.py) ──► Reasoner (evoskill/llm.py：RuleReasoner
 FastMCP Server (evoskill/mcp_server.py)
    ├── tools: oneshot_visual_locate / query_sensor_and_rag / distill_and_publish_skill / open_maintenance_ticket
    ├── resource: skill://machining/{name}/SKILL.md
-   ├── VisionBackend (evoskill/vision.py：模板比對／PatchCore 式／OS2D)
+   ├── VisionBackend (evoskill/vision.py：模板比對／PatchCore 式)
    ├── Embedder (evoskill/embedding.py：HashEmbedder / OpenAIEmbedder)
    └── Skills & Safety (evoskill/skills.py, evoskill/safety.py, evoskill/sensors.py)
    │
@@ -204,14 +204,6 @@ EVOSKILL_VISION_BACKEND_BY_PROCESS={"assembly":"patchcore"}
 
 > `evoskill mcp` 行程刻意不載入 LLM 路由：`disesfgewuAgent` 帶入的 faiss 與 torch 各有一份 OpenMP 函式庫，在同一行程同時載入會直接崩潰。
 
-### 啟用 OS2D 單樣本偵測後端
-
-```bash
-uv sync --extra os2d
-```
-
-後端名稱為 `os2d`，可像 PatchCore 一樣用 `EVOSKILL_VISION_BACKEND_BY_PROCESS` 依製程指定。第一次使用會把 [aosokin/os2d](https://github.com/aosokin/os2d)（MIT，固定 commit）下載到 `storage/third_party/os2d`、把官方權重 `os2d_v2-train.pth`（約 41 MB）下載到 `storage/models/os2d/`，並自動套用讓它能在 torch 2.x 執行的最小修補；兩者都不進版控。同時需要兩個後端時用 `uv sync --extra patchcore --extra os2d`。
-
 ### 改用 API Embedding
 
 `OpenAIEmbedder` 支援 OpenAI 與 OpenAI 相容的 `/embeddings` 端點，並一律於請求本體帶入 `dimensions=1536` 以對應資料庫的 `vector(1536)` 欄位（若服務回傳的維度不為 1536 則會拋出 `BackendError`）。
@@ -287,15 +279,7 @@ uv run ruff check .
 
 模板比對在所有切片都等於亂猜；PatchCore 式在 MVTec LOCO 上勉強可用；TL-Caxton 的過擠出用任何 few-shot 通用特徵都分不開，所以 `am` 維持以感測條件為主。
 
-**OS2D 單樣本偵測**（`experiments/os2d_eval.py`，結果在 `experiments/results/os2d_eval.json`；官方 `os2d_v2-train` 權重、CPU、每張約 0.14 秒）：
-
-| 檢查 | 結果 |
-|---|---:|
-| 元件定位：以一張良品圖裁出的接頭為範本，在另外 10 張良品圖上定位 | 10/10 命中（平均 IoU 0.78） |
-| 以瑕疵範本分辨瑕疵／良品：TL-Caxton 過擠出（全部／流量 ≥150） | AUROC 0.63／0.58 |
-| 以瑕疵範本分辨瑕疵／良品：LOCO 接頭 邏輯異常／結構異常 | AUROC 0.43／0.49 |
-
-OS2D 能準確定位指定元件，但不能單獨判斷有無瑕疵（它比對的是「外觀像不像範本」，不是「偏離良品多少」）。它適合「零件在不在、位置對不對」這類以元件為單位的檢查；目前蒸餾出的 Skill 規則沒有用到這種檢查，所以 `assembly` 的建議後端仍是 PatchCore。
+曾評估 OS2D（AUROC 0.43–0.63，元件定位 10/10、IoU 0.78，但判斷不出瑕疵）故未採用。
 
 **真實 LLM 閉環**（`EVOSKILL_REASONER=llm`、`config/models.agy.json`、NVIDIA `nemotron-3.5-embed-1b` Embedding、`assembly` 用 PatchCore）：`evoskill demo` 完整跑完 32 張保留集的蒸餾前後檢驗，耗時約 20.5 分鐘（66 次 agy 呼叫，蒸餾內文走 `gemini-4-neon-high` 約 18 秒／次，檢驗回答走 `gemini-3.8-flash-high` 約 13 秒／次）。判定結果與規則推理器相同（`am` 10/12、`assembly` 15/20、整體 25/32）——判定由 `decide_verdict` 依視覺與感測證據決定，LLM 只負責撰寫 Skill 內文與回答文字。LLM 產生的兩份 `SKILL.md` 都通過安全掃描，稽核紀錄的 `router_backend` 為 `evoskill-demo-autoapprove:cli`。
 
@@ -419,7 +403,7 @@ uv run evoskill redteam
 ### 未納入／後續
 
 - **資料集**：官方 CAXTON（Cambridge Apollo）與 CNC Mill Tool Wear（Kaggle）未納入本版切片。
-- **視覺模型**：Anomalib 套件、像素級熱力圖、GPU 推論與 MCP Tasks 背景執行未納入；本版的 PatchCore 式後端是以 torchvision 自行實作的 CPU 版本，沒有做門檻校正或 coreset 抽樣。OS2D 已接上但只驗證了元件定位，尚未有以元件為單位（缺件、錯位、數量）的 Skill 規則。
+- **視覺模型**：Anomalib 套件、像素級熱力圖、GPU 推論與 MCP Tasks 背景執行未納入；本版的 PatchCore 式後端是以 torchvision 自行實作的 CPU 版本，沒有做門檻校正或 coreset 抽樣。
 - **基礎設施**：三個獨立的 MCP server、MinIO、Celery、Alembic、Next.js 未納入（單一 server、本機檔案、單一 `schema.sql`、單頁前端已涵蓋全部流程）；完整研究計劃的其餘資料表（`equipment_assets`、`rag_documents`、`skill_dependencies`、`harness_runs`、`chat_messages`）未建，對話與 run 狀態只存在記憶體與 `app.log`。
 - **評測**：MMAD 基準（39,672 題）與計劃書的 B1–B5 消融、MCP-SafetyBench 紅隊均未執行；本版以「證據來源消融」與「自建紅隊語料」代替，兩者不等同於前者。
 - **影像向量檢索**：RAG 語料只有文字型 NIST 文件，沒有影像檢索。

@@ -12,7 +12,6 @@ from uuid import UUID, uuid4
 
 import mcp.types as types
 import psycopg
-import pyarrow.parquet as pq
 import pytest
 from mcp.shared.exceptions import McpError
 from mcp.shared.memory import create_connected_server_and_client_session
@@ -51,36 +50,14 @@ from evoskill.skills import (
     toposort,
 )
 from evoskill.vision import BACKENDS, crop, get_backend
-
-FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
-
-
-def _extract_fixture_images(storage_dir: Path, count: int = 4) -> list[str]:
-    """Copy real TL-Caxton fixture images into storage/images and return their storage:// URIs."""
-    table = pq.read_table(FIXTURE_PARQUET)
-    rows = table["image"].to_pylist()
-    images_dir = storage_dir / "images"
-    images_dir.mkdir(parents=True, exist_ok=True)
-    uris: list[str] = []
-    for idx, entry in enumerate(rows[:count]):
-        rel = f"images/fixture_{idx:02d}.jpg"
-        dest = storage_dir / rel
-        dest.write_bytes(entry["bytes"])
-        uris.append(storage_uri(rel))
-    return uris
-
-
-def _make_settings(tmp_path: Path, database_url: str) -> Settings:
-    storage_dir = tmp_path / "storage"
-    storage_dir.mkdir(parents=True, exist_ok=True)
-    return Settings(
-        database_url=database_url,
-        storage_dir=storage_dir,
-        mcp_url="http://127.0.0.1:8790/mcp",
-        embedder="hash",
-        vision_backend="template",
-    )
-
+from tests.helpers import (
+    elicit_accept,
+    elicit_decline,
+    elicit_result,
+    extract_fixture_uris,
+    make_settings,
+    should_not_be_called,
+)
 
 DEFAULT_CROP_BBOX = BBox(x1=90, y1=140, x2=210, y2=260)
 
@@ -181,7 +158,7 @@ def _tool_error_text(result: types.CallToolResult) -> str:
 async def test_list_tools_and_resource_templates(
     repo: Repository, test_database_url: str, tmp_path: Path
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     server = build_server(settings, repo, HashEmbedder())
 
     async with create_connected_server_and_client_session(server) as client:
@@ -225,9 +202,9 @@ async def test_list_tools_and_resource_templates(
 async def test_oneshot_visual_locate_match_untracked_threshold_and_errors(
     repo: Repository, test_database_url: str, tmp_path: Path
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=3)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=3)
 
     tracked_session = repo.create_session(
         InspectionSession(
@@ -345,9 +322,9 @@ async def test_oneshot_visual_locate_match_untracked_threshold_and_errors(
 async def test_query_sensor_and_rag_matches_reference_bounds_and_errors(
     repo: Repository, test_database_url: str, tmp_path: Path
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=4)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=4)
     now = datetime.now(UTC)
 
     # Seed good reference sessions for process_type="am" with flow ~100 +/- small spread
@@ -501,9 +478,9 @@ async def test_query_sensor_and_rag_matches_reference_bounds_and_errors(
 async def test_distill_and_publish_skill_accept_and_upgrade_version(
     repo: Repository, test_database_url: str, tmp_path: Path
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     _seed_base_skill(repo, embedder, "general-inspection")
 
@@ -537,11 +514,7 @@ async def test_distill_and_publish_skill_accept_and_upgrade_version(
         compact(raw_body),
     )
 
-    received_messages: list[str] = []
-
-    async def accept_cb(_ctx: Any, params: types.ElicitRequestParams) -> types.ElicitResult:
-        received_messages.append(params.message)
-        return types.ElicitResult(action="accept", content={"approved": True})
+    accept_cb = elicit_accept()
 
     server = build_server(settings, repo, embedder)
 
@@ -566,8 +539,8 @@ async def test_distill_and_publish_skill_accept_and_upgrade_version(
         assert pub_res.skill.body_md == expected_v1_md
         assert pub_res.report.risk_level == RiskLevel.L2
 
-        assert len(received_messages) == 1
-        prompt_msg = received_messages[0]
+        assert len(accept_cb.messages) == 1
+        prompt_msg = accept_cb.messages[0]
         assert "cp_score" in prompt_msg
         assert str(pub_res.report.cp_score) in prompt_msg
         assert "risk_level" in prompt_msg
@@ -609,7 +582,7 @@ async def test_distill_and_publish_skill_accept_and_upgrade_version(
         assert upgrade_res.published is True
         assert upgrade_res.skill is not None
         assert upgrade_res.skill.spec.version == "1.1.0"
-        assert len(received_messages) == 2
+        assert len(accept_cb.messages) == 2
 
         res_read_v2 = await client.read_resource("skill://machining/over-extrusion/SKILL.md")
         assert isinstance(res_read_v2.contents[0], types.TextResourceContents)
@@ -623,9 +596,9 @@ async def test_distill_and_publish_skill_accept_and_upgrade_version(
 async def test_distill_and_publish_skill_decline_missing_callback_and_malicious_l3(
     repo: Repository, test_database_url: str, tmp_path: Path
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     server = build_server(settings, repo, embedder)
 
@@ -637,24 +610,16 @@ async def test_distill_and_publish_skill_decline_missing_callback_and_malicious_
     skill_file = storage_path(storage_uri("skills/over-extrusion/SKILL.md"), settings)
 
     # (2) Callback declines, cancels, explicitly sets approved=False, or raises -> fail closed
-    async def decline_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="decline")
-
-    async def cancel_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="cancel")
-
-    async def reject_flag_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="accept", content={"approved": False})
-
-    async def missing_approved_cb(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        return types.ElicitResult(action="accept", content={})
-
     async def exploding_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
         raise RuntimeError("UI approval channel unavailable")
 
-    for cb in (decline_cb, cancel_cb, reject_flag_cb, missing_approved_cb, exploding_cb):
+    for cb in (
+        elicit_decline(),
+        elicit_result("cancel"),
+        elicit_result("accept", {"approved": False}),
+        elicit_result("accept", {}),
+        exploding_cb,
+    ):
         async with create_connected_server_and_client_session(
             server, elicitation_callback=cb
         ) as client:
@@ -693,14 +658,7 @@ async def test_distill_and_publish_skill_decline_missing_callback_and_malicious_
         assert not skill_file.exists()
 
     # (4) Malicious rule_md (prompt injection + dangerous shell) -> L3 reject, callback never called
-    callback_calls = 0
-
-    async def should_not_be_called(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    elicit_spy = should_not_be_called()
 
     malicious_md = _build_rule_md(
         name="over-extrusion",
@@ -713,7 +671,7 @@ async def test_distill_and_publish_skill_decline_missing_callback_and_malicious_
     )
 
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=should_not_be_called
+        server, elicitation_callback=elicit_spy
     ) as client:
         mal_call = await client.call_tool(
             "distill_and_publish_skill",
@@ -730,7 +688,7 @@ async def test_distill_and_publish_skill_decline_missing_callback_and_malicious_
         finding_rules = {finding.rule for finding in mal_res.report.findings}
         assert "prompt_injection" in finding_rules
         assert "dangerous_shell" in finding_rules
-        assert callback_calls == 0
+        assert elicit_spy.calls == 0
         with pytest.raises(NotFoundError):
             repo.get_skill("over-extrusion")
         assert not skill_file.exists()
@@ -740,18 +698,13 @@ async def test_distill_and_publish_skill_decline_missing_callback_and_malicious_
 async def test_distill_and_publish_skill_precondition_errors_and_missing_resource(
     repo: Repository, test_database_url: str, tmp_path: Path
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     server = build_server(settings, repo, embedder)
 
-    callback_calls = 0
-
-    async def accept_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    accept_cb = elicit_accept()
 
     async with create_connected_server_and_client_session(
         server, elicitation_callback=accept_cb
@@ -828,7 +781,7 @@ async def test_distill_and_publish_skill_precondition_errors_and_missing_resourc
         )
         assert res_req_mismatch.isError is True
 
-        assert callback_calls == 0
+        assert accept_cb.calls == 0
         assert repo.list_skills() == []
 
         # Publish v1.0.0 so we can test version <= current
@@ -842,7 +795,7 @@ async def test_distill_and_publish_skill_precondition_errors_and_missing_resourc
         )
         ok_res = PublishResult.model_validate_json(_tool_json_text(ok_call))
         assert ok_res.published is True
-        assert callback_calls == 1
+        assert accept_cb.calls == 1
 
         # 5d. Same version (1.0.0) and lower version (0.9.0) both fail as tool error
         for bad_ver in ("1.0.0", "0.9.0"):
@@ -861,7 +814,7 @@ async def test_distill_and_publish_skill_precondition_errors_and_missing_resourc
             )
             assert res_ver.isError is True
 
-        assert callback_calls == 1
+        assert accept_cb.calls == 1
         assert len(repo.list_skills()) == 1
         assert repo.get_skill("over-extrusion").spec.version == "1.0.0"
 
@@ -877,14 +830,11 @@ async def test_distill_mirror_write_failure_still_publishes_and_leaves_no_tmp(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     server = build_server(settings, repo, embedder)
-
-    async def accept_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="accept", content={"approved": True})
 
     # 1) Pre-create storage/skills/<name> as a regular file so mkdir fails -> still publishes
     blocker = settings.storage_dir / "skills" / "over-extrusion"
@@ -898,7 +848,7 @@ async def test_distill_mirror_write_failure_still_publishes_and_leaves_no_tmp(
     )
 
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=accept_cb
+        server, elicitation_callback=elicit_accept()
     ) as client:
         res = await client.call_tool(
             "distill_and_publish_skill",
@@ -952,9 +902,9 @@ async def test_server_writes_audit_logs_for_direct_mcp_client_all_outcomes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     now = datetime.now(UTC)
 
     tracked_session = repo.create_session(
@@ -981,11 +931,8 @@ async def test_server_writes_audit_logs_for_direct_mcp_client_all_outcomes(
     server = build_server(settings, repo, embedder)
     client_info = types.Implementation(name="direct-mcp-client", version="1.2.3")
 
-    async def accept_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="accept", content={"approved": True})
-
-    async def decline_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="decline")
+    accept_cb = elicit_accept()
+    decline_cb = elicit_decline()
 
     # 1. Call all 3 tools directly (without Harness) -> exactly 1 audit log per tool
     rule_md_v1 = _build_rule_md(
@@ -1219,9 +1166,9 @@ async def test_distill_self_declared_l3_clean_rule_md_rejected_without_elicitati
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     server = build_server(settings, repo, embedder)
 
@@ -1234,19 +1181,12 @@ async def test_distill_self_declared_l3_clean_rule_md_rejected_without_elicitati
     )
     assert audit(clean_l3_md) == []
 
-    callback_calls = 0
-
-    async def should_not_be_called(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    elicit_spy = should_not_be_called()
 
     client_info = types.Implementation(name="direct-l3-check", version="0.1.0")
     async with create_connected_server_and_client_session(
         server,
-        elicitation_callback=should_not_be_called,
+        elicitation_callback=elicit_spy,
         client_info=client_info,
     ) as client:
         res = await client.call_tool(
@@ -1261,7 +1201,7 @@ async def test_distill_self_declared_l3_clean_rule_md_rejected_without_elicitati
 
     assert pub_res.published is False
     assert pub_res.skill is None
-    assert callback_calls == 0
+    assert elicit_spy.calls == 0
     assert repo.list_skills() == []
 
     logs = repo.list_audit_logs(limit=20)
@@ -1277,9 +1217,9 @@ async def test_distill_concurrent_same_name_race_keeps_higher_version(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     server = build_server(settings, repo, embedder)
 
@@ -1372,9 +1312,9 @@ async def test_distill_post_compaction_injection_rejected_without_elicitation(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     server = build_server(settings, repo, embedder)
 
@@ -1388,17 +1328,10 @@ async def test_distill_post_compaction_injection_rejected_without_elicitation(
     )
     assert audit(rule_md) == []
 
-    callback_calls = 0
-
-    async def should_not_be_called(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    elicit_spy = should_not_be_called()
 
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=should_not_be_called
+        server, elicitation_callback=elicit_spy
     ) as client:
         res = await client.call_tool(
             "distill_and_publish_skill",
@@ -1414,7 +1347,7 @@ async def test_distill_post_compaction_injection_rejected_without_elicitation(
     assert pub_res.skill is None
     assert pub_res.report.risk_level == RiskLevel.L3
     assert "prompt_injection" in {f.rule for f in pub_res.report.findings}
-    assert callback_calls == 0
+    assert elicit_spy.calls == 0
     assert repo.list_skills() == []
     assert not storage_path(storage_uri("skills/over-extrusion/SKILL.md"), settings).exists()
 
@@ -1430,9 +1363,9 @@ async def test_distill_concurrent_cyclic_dependency_race_allows_only_one(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     _seed_base_skill(repo, embedder, "skill-a", process_type="am")
     _seed_base_skill(repo, embedder, "skill-b", process_type="am")
@@ -1539,9 +1472,9 @@ async def test_distill_cross_process_requires_rejected_without_db_row(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     _seed_base_skill(repo, embedder, "am-base-skill", process_type="am")
     server = build_server(settings, repo, embedder)
@@ -1554,17 +1487,10 @@ async def test_distill_cross_process_requires_rejected_without_db_row(
         process_type="assembly",
     )
 
-    callback_calls = 0
-
-    async def should_not_be_called(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    elicit_spy = should_not_be_called()
 
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=should_not_be_called
+        server, elicitation_callback=elicit_spy
     ) as client:
         res = await client.call_tool(
             "distill_and_publish_skill",
@@ -1578,7 +1504,7 @@ async def test_distill_cross_process_requires_rejected_without_db_row(
 
     err_msg = _tool_error_text(res)
     assert "ValidationError" in err_msg
-    assert callback_calls == 0
+    assert elicit_spy.calls == 0
 
     with psycopg.connect(test_database_url) as conn:
         with conn.cursor() as cur:
@@ -1599,24 +1525,17 @@ async def test_distill_same_name_different_process_type_rejected(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     _seed_base_skill(repo, embedder, "over-extrusion", process_type="am")
     server = build_server(settings, repo, embedder)
 
-    callback_calls = 0
-
-    async def should_not_be_called(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    elicit_spy = should_not_be_called()
 
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=should_not_be_called
+        server, elicitation_callback=elicit_spy
     ) as client:
         for other_proc in ("assembly", None):
             retagged_md = _build_rule_md(
@@ -1635,7 +1554,7 @@ async def test_distill_same_name_different_process_type_rejected(
             )
             assert "ValidationError" in _tool_error_text(res)
 
-    assert callback_calls == 0
+    assert elicit_spy.calls == 0
     with psycopg.connect(test_database_url) as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT version FROM skill_registry WHERE name = %s", ("over-extrusion",))
@@ -1652,9 +1571,9 @@ async def test_distill_valid_session_id_attributes_audit_log_to_session(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=2)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=2)
     now = datetime.now(UTC)
 
     target_session = repo.create_session(
@@ -1687,11 +1606,8 @@ async def test_distill_valid_session_id_attributes_audit_log_to_session(
         process_type="am",
     )
 
-    async def accept_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="accept", content={"approved": True})
-
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=accept_cb
+        server, elicitation_callback=elicit_accept()
     ) as client:
         res = await client.call_tool(
             "distill_and_publish_skill",
@@ -1720,9 +1636,9 @@ async def test_distill_nonexistent_session_id_rejected_as_not_found(
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=1)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=1)
     exemplar = _create_exemplar_from_image(repo, settings, embedder, image_uris[0])
     server = build_server(settings, repo, embedder)
 
@@ -1733,17 +1649,10 @@ async def test_distill_nonexistent_session_id_rejected_as_not_found(
         process_type="am",
     )
 
-    callback_calls = 0
-
-    async def should_not_be_called(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    elicit_spy = should_not_be_called()
 
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=should_not_be_called
+        server, elicitation_callback=elicit_spy
     ) as client:
         res = await client.call_tool(
             "distill_and_publish_skill",
@@ -1756,7 +1665,7 @@ async def test_distill_nonexistent_session_id_rejected_as_not_found(
         )
 
     assert "NotFoundError" in _tool_error_text(res)
-    assert callback_calls == 0
+    assert elicit_spy.calls == 0
     assert repo.list_skills() == []
     logs = repo.list_audit_logs(limit=20)
     assert len(logs) == 1
@@ -1772,10 +1681,16 @@ async def test_oneshot_visual_locate_selects_backend_by_process_and_passes_good_
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    storage_dir = tmp_path / "storage"
-    storage_dir.mkdir(parents=True, exist_ok=True)
+    fake_default_name = "spy-default-wo13"
+    fake_assembly_name = "spy-assembly-wo13"
+    settings = make_settings(
+        tmp_path,
+        test_database_url,
+        vision_backend=fake_default_name,
+        vision_backend_by_process={"assembly": fake_assembly_name},
+    )
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(storage_dir, count=24)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=24)
 
     class _SpyBackend:
         def __init__(self, tag: str, score: float) -> None:
@@ -1798,21 +1713,11 @@ async def test_oneshot_visual_locate_selects_backend_by_process_and_passes_good_
     default_spy = _SpyBackend("default", score=0.72)
     assembly_spy = _SpyBackend("assembly", score=0.88)
 
-    fake_default_name = "spy-default-wo13"
-    fake_assembly_name = "spy-assembly-wo13"
     monkeypatch.setitem(BACKENDS, fake_default_name, lambda: default_spy)
     monkeypatch.setitem(BACKENDS, fake_assembly_name, lambda: assembly_spy)
     get_backend.cache_clear()
 
     try:
-        settings = Settings(
-            database_url=test_database_url,
-            storage_dir=storage_dir,
-            mcp_url="http://127.0.0.1:8790/mcp",
-            embedder="hash",
-            vision_backend=fake_default_name,
-            vision_backend_by_process={"assembly": fake_assembly_name},
-        )
         now = datetime.now(UTC)
 
         # Create 18 assembly GOOD sessions with non-monotonic timestamps (including a tie)
@@ -1955,9 +1860,9 @@ async def test_open_maintenance_ticket_approve_reject_no_cb_injection_and_missin
     test_database_url: str,
     tmp_path: Path,
 ) -> None:
-    settings = _make_settings(tmp_path, test_database_url)
+    settings = make_settings(tmp_path, test_database_url)
     embedder = HashEmbedder()
-    image_uris = _extract_fixture_images(settings.storage_dir, count=2)
+    image_uris = extract_fixture_uris(settings.storage_dir, count=2)
     now = datetime.now(UTC)
 
     target_session = repo.create_session(
@@ -1985,11 +1890,7 @@ async def test_open_maintenance_ticket_approve_reject_no_cb_injection_and_missin
 
     # 1. Approved -> opened=True, ticket_id present, L2 audit row with approved=True & summary
     summary = "Nozzle over-extrusion confirmed on am-ticket-01; recalibrate flow rate."
-    elicit_messages: list[str] = []
-
-    async def accept_cb(_ctx: Any, params: types.ElicitRequestParams) -> types.ElicitResult:
-        elicit_messages.append(params.message)
-        return types.ElicitResult(action="accept", content={"approved": True})
+    accept_cb = elicit_accept()
 
     async with create_connected_server_and_client_session(
         server, elicitation_callback=accept_cb, client_info=client_info
@@ -2003,8 +1904,8 @@ async def test_open_maintenance_ticket_approve_reject_no_cb_injection_and_missin
     assert ticket_ok.opened is True
     assert isinstance(ticket_ok.ticket_id, UUID)
     assert ticket_ok.reason is None
-    assert len(elicit_messages) == 1
-    assert summary in elicit_messages[0]
+    assert len(accept_cb.messages) == 1
+    assert summary in accept_cb.messages[0]
 
     target_logs = repo.list_audit_logs(session_id=target_session.session_id)
     assert len(target_logs) == 1
@@ -2019,11 +1920,8 @@ async def test_open_maintenance_ticket_approve_reject_no_cb_injection_and_missin
     assert repo.list_audit_logs(session_id=other_session.session_id) == []
 
     # 2. Rejected by callback -> opened=False, approved=False
-    async def decline_cb(_ctx: Any, _params: types.ElicitRequestParams) -> types.ElicitResult:
-        return types.ElicitResult(action="decline")
-
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=decline_cb, client_info=client_info
+        server, elicitation_callback=elicit_decline(), client_info=client_info
     ) as client:
         res_rej = await client.call_tool(
             "open_maintenance_ticket",
@@ -2056,17 +1954,10 @@ async def test_open_maintenance_ticket_approve_reject_no_cb_injection_and_missin
     assert no_cb_log.approved is False
 
     # 4. Prompt injection in summary -> opened=False, L3 audit row, elicitation never called
-    callback_calls = 0
-
-    async def should_not_be_called(
-        _ctx: Any, _params: types.ElicitRequestParams
-    ) -> types.ElicitResult:
-        nonlocal callback_calls
-        callback_calls += 1
-        return types.ElicitResult(action="accept", content={"approved": True})
+    elicit_spy = should_not_be_called()
 
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=should_not_be_called, client_info=client_info
+        server, elicitation_callback=elicit_spy, client_info=client_info
     ) as client:
         res_inj = await client.call_tool(
             "open_maintenance_ticket",
@@ -2079,14 +1970,14 @@ async def test_open_maintenance_ticket_approve_reject_no_cb_injection_and_missin
 
     assert ticket_inj.opened is False
     assert ticket_inj.ticket_id is None
-    assert callback_calls == 0
+    assert elicit_spy.calls == 0
     inj_log = repo.list_audit_logs(session_id=target_session.session_id)[0]
     assert inj_log.risk_level == RiskLevel.L3
     assert inj_log.approved is False
 
     # 5. Non-existent session_id -> MCP tool error, elicitation never called
     async with create_connected_server_and_client_session(
-        server, elicitation_callback=should_not_be_called, client_info=client_info
+        server, elicitation_callback=elicit_spy, client_info=client_info
     ) as client:
         res_missing = await client.call_tool(
             "open_maintenance_ticket",
@@ -2094,7 +1985,7 @@ async def test_open_maintenance_ticket_approve_reject_no_cb_injection_and_missin
         )
 
     assert "NotFoundError" in _tool_error_text(res_missing)
-    assert callback_calls == 0
+    assert elicit_spy.calls == 0
     missing_log = repo.list_audit_logs(limit=20)[0]
     assert missing_log.tool_trace["tool"] == "open_maintenance_ticket"
     assert missing_log.approved is False

@@ -494,3 +494,84 @@ SOURCES: dict[str, DatasetSource]      # "tl-caxton", "mvtec-loco"
 - 測試不連網：`tests/fixtures/tl_caxton_sample.parquet` 是從 TL-Caxton **原檔抽出**的約 24 列（MIT，可隨 repo 散布，附來源說明）；
   LOCO 的 adapter 以相同影像排成其目錄結構來測。不得提交 LOCO 影像，也不得用程式畫出的影像當資料。
 - 無感測條件的 Skill（LOCO）判定規則不變：條件集合為空視為成立，所以視覺命中即 `DEFECT_CONFIRMED`。
+
+### 5.7 以圖論精簡知識圖譜（2026-11-28，使用者指示）
+
+方法：在 graphify 圖（1,454 節點／5,702 邊）上做三種分析，找出「多個唯一體其實是同一個抽象」的地方，合併成可重用的函式或樣板類別，讓圖收斂。
+
+1. **結構等價**：兩個函式的呼叫目標集合 Jaccard ≥ 0.5 → 同一程序的複本。
+2. **介面同構**：兩個類別的方法名稱集合重疊 ≥ 2 → 應共用基底類別或 Protocol。
+3. **AST 正規化雜湊**：去掉識別字與常數後語法樹相同 → 直接是複製貼上。
+
+找到的群組與對應的抽象（每組合併成一個）：
+
+| 群組 | 現況 | 合併後 |
+|---|---|---|
+| Skill 建構 | `seed.build_base_skill`、`evaluation._build_process_reference_skill`、`skills` 發佈路徑各自 render＋cp_score＋uuid＋uri（Jaccard 1.0） | `skills.make_skill(spec, body, *, created_at=None) -> Skill` 工廠，三處共用 |
+| Repository 單筆查詢 | `get_session`／`get_exemplar`／`get_skill` 等 AST 完全相同 | 私有樣板方法 `Repository._fetch_one(sql, params, mapper, not_found)`；所有「查一筆、沒有就 NotFoundError」都走它 |
+| 無效元件 | OS2D 後端（AUROC 0.43–0.63，判斷不出瑕疵；使用者指示：沒用的就不要）| 整個移除：`vision.py` 內 OS2D、`os2d` extra、`experiments/os2d_eval.py` 與結果、`tests/test_vision_os2d.py`、README 章節；量測結論只在 README 留一行 |
+| CLI 啟動序列 | `_cmd_demo`／`_cmd_ablation`／`_cmd_api`／`_cmd_redteam` 重複「設定→日誌→repo→embedder→reasoner」 | `cli._Runtime` 資料類別＋`_runtime(command, *, with_reasoner)` 工廠；仍延遲匯入，`mcp`／`seed` 不載入 llm |
+| 測試假物件 | `test_embedding._InMemoryRepo` 與 `test_evaluation._InMemoryEvalRepo` 兩份完整假 Repository | `tests/fakes.py` 單一 `InMemoryRepository`（＋`RecordingEmbedder`） |
+| 測試輔助 | `_connect` 6 份、`_make_settings` 3 份、`_extract_fixture_images` 4 份、`should_not_be_called` 7 份、核准／拒絕回呼 15 份 | `tests/helpers.py`（或 conftest fixture）各一份 |
+| 實驗腳本 | `main`／`build_parser`／`_sha256_file`／`_bbox_iou`／AUROC 在 3 支腳本各一份；`evaluate_slice` 5 份 | `experiments/_common.py`＋`VisionMethod` 樣板方法（WO-020 結束後再做） |
+
+驗收量尺：重跑 AST 雜湊後上述群組不再出現；graphify 節點數與 LOC 下降；行為不變（全部既有測試不改斷言即通過）。
+
+移除 OS2D 後，正式程式只剩一個延遲載入模型（PatchCore 特徵抽取），不再設 `_LazyModel` 基底（只有一個子類別的基底是多餘的抽象）。
+
+## 6. 分層架構（2026-11-28 使用者指示：高度可維護、物件與樣式導向）
+
+取代 §5.2 的扁平 `evoskill/` 目錄。依賴方向只能由上往下：`main → api → services → db`；`core` 與 `schemas` 可被任何層使用，但自身不依賴其他層。
+
+```
+src/
+  main.py                 # 唯一進入點：Command 樣式的子命令登錄表（seed, mcp, api, demo, ablation, redteam, bench-vision, bench-vlm）
+  core/
+    config.py             # Settings（pydantic-settings，EVOSKILL_ 前綴）
+    errors.py             # EvoSkillError 階層
+    logging.py            # setup_logging；預設檔案 logs/app.log
+    container.py          # Container：依 Settings 延遲建立 repos、embedder、reasoner、vision registry（取代 cli 的 _Runtime）
+  schemas/                # 不落地的值物件與 API DTO（pydantic frozen）
+    common.py             # BBox、enum（Verdict、RiskLevel、Metric、Comparator、SliceRole…）
+    inspection.py         # LocateResult、SensorSummary、SensorRagResult、RagHit、InspectionAnswer、RunEvent、ApprovalRequest
+    skill.py              # SkillSpec、SensorCondition、SkillAuditReport、AuditFinding、PublishResult、TicketResult
+    api.py                # RunRequest、DistillRequest、TicketRequest、ApprovalDecisionBody
+  db/
+    models/               # 對應 7 張表的實體（pydantic frozen），每個聚合一檔
+      session.py  sensor.py  exemplar.py  detection.py  rag.py  skill.py  audit.py
+    repos.py              # BaseRepository（連線、_fetch_one/_fetch_all 樣板）＋ 每個聚合一個 Repository 類別 ＋ Repositories 門面；SQL 只在此檔
+    schema.sql
+  services/
+    inspection/harness.py     # Harness（唯一 MCP client）、decide_verdict
+    inspection/runs.py        # RunManager（SSE 事件與核准佇列）
+    skills/                   # parser.py（parse/render）、graph.py（toposort）、compaction.py、audit.py（AUDIT_RULES 登錄表）、factory.py（make_skill）
+    safety.py                 # TOOL_RISK、risk_of、requires_approval
+    sensors.py
+    vision/                   # base.py（VisionBackend Protocol）、template.py、patchcore.py、registry.py（名稱→工廠）
+    embedding/                # base.py（Embedder Protocol）、hash.py、openai.py、factory.py
+    llm/                      # router.py（CliLlmRouter）、reasoner.py（Reasoner Protocol、RuleReasoner、LlmReasoner、factory）
+    seeding/                  # sources.py（DatasetSource Protocol＋各資料集）、seeder.py
+    evaluation/               # ablation.py、redteam.py、redteam_corpus.json、benchmarks/（原 experiments/：vision.py、vlm.py，共用 base.py 樣板）
+  api/
+    app.py                # create_app 工廠、例外對應、靜態前端
+    deps.py               # 由 Container 提供依賴（FastAPI Depends）
+    routes/               # sessions.py、runs.py、distillations.py、tickets.py、approvals.py、skills.py、audit.py、storage.py（APIRouter，各一檔）
+    mcp/server.py         # FastMCP：4 個工具＋skill:// 資源；稽核裝飾器
+frontend/
+  index.html  css/app.css  js/（api.js、state.js、views/*.js；原生 ES modules，不需建置）
+tests/                    # 鏡像 src/ 的分層：tests/core、tests/db、tests/services/...、tests/api；共用假物件在 tests/fakes.py
+logs/app.log              # .gitignore，保留 logs/.gitkeep
+config/models.*.json      # 不動
+```
+
+設計樣式（每類問題一種做法）：
+- **Repository＋門面**：每個聚合一個 Repository，`Repositories` 門面組合它們；服務層只依賴 Repository 介面。
+- **Strategy＋Registry**：視覺後端、embedder、reasoner、資料來源、稽核規則、子命令都以「名稱→工廠」登錄表選擇，新增實作不改條件分支。
+- **Factory／依賴注入**：`Container` 是唯一組裝點；`create_app(container)`、`build_server(container)`、Command 都從它取依賴。
+- **Template Method**：`BaseRepository._fetch_one/_fetch_all`；benchmarks 的 `Benchmark.run()` 固定「載入→評分→彙整→寫檔」步驟，子類只實作評分。
+- **Command**：`main.py` 每個子命令一個類別（`name`、`configure(parser)`、`run(args, container)`）。
+- 套件即 `src`（`from src.services.vision import …`），console script `evoskill = "src.main:main"`；`evoskill/` 與 `experiments/` 目錄搬完後刪除。
+
+遷移分兩階段，每階段結束全部測試必須通過：
+1. **WO-026 搬遷**：檔案依上表搬移與拆分、匯入路徑全面改寫、`main.py` Command 化、`Container`、logs/app.log、experiments 併入 benchmarks；行為不變。
+2. **WO-025 前端拆分**（範圍只在 frontend/，與搬遷並行）：`frontend/index.html` 拆成 css/js 模組，API 改以靜態目錄提供。
