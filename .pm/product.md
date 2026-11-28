@@ -203,7 +203,13 @@ Skill 資源是 `skill://machining/{name}/SKILL.md`。兩者的組合／解析�
 **`config.Settings`**（pydantic-settings，前綴 `EVOSKILL_`，讀 `.env`）：`database_url`、`storage_dir`、
 `mcp_url`（預設 `http://127.0.0.1:8790/mcp`）、`embedder`（`hash`|`openai`）、`embedding_api_key`、`embedding_url`、
 `embedding_model`、`reasoner`（`rule`|`llm`）、`models_config`（路徑）、`vision_backend`（`template`）。
-`get_settings()` 為唯一取得點。`storage_uri(rel)->str`、`storage_path(uri)->Path`（拒絕跳出 `storage_dir`）、`write_atomic(path, data: bytes)->None`（全專案唯一的原子寫檔）。
+`get_settings()` 為唯一取得點。
+日誌：`config.setup_logging(settings, component)` 是全專案唯一的日誌設定點（`component` 為 `seed`｜`mcp`｜`api`｜`demo`），
+所有 CLI 子命令啟動時呼叫一次。輸出同時寫到 stderr 與 `Settings.log_file`（env `EVOSKILL_LOG_FILE`，預設 `app.log`，
+相對於工作目錄；設為空字串則只寫 stderr）。格式：`時間 等級 [component pid] logger: 訊息`；等級由 `Settings.log_level`（預設 `INFO`）決定。
+`mcp` 與 `api` 兩個行程以附加模式寫同一個檔案，不做輪替（多行程輪替不安全）。uvicorn 的啟動與存取日誌也導入同一組 handler
+（`uvicorn.run(..., log_config=None)`）。日誌不得包含 API 金鑰或 `rule_md` 全文。
+`storage_uri(rel)->str`、`storage_path(uri)->Path`（拒絕跳出 `storage_dir`）、`write_atomic(path, data: bytes)->None`（全專案唯一的原子寫檔）。
 
 **`errors`**：`EvoSkillError` ← `ValidationError`（輸入／SKILL.md 不合法）、`NotFoundError`、`SafetyError`（被閘門擋下）、
 `BackendError`（DB／MCP／LLM／視覺後端失敗）。模組只丟這些；`api.py` 統一對應 422／404／403／502，

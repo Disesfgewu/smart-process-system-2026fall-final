@@ -360,16 +360,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _cmd_seed(args: argparse.Namespace) -> int:
     # Lazy imports avoid pulling evoskill.llm / disesfgewuAgent / faiss into `evoskill seed`.
-    from evoskill.config import get_settings
+    from evoskill.config import get_settings, setup_logging
     from evoskill.embedding import get_embedder
     from evoskill.repository import Repository
     from evoskill.seed import seed
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
     settings = get_settings()
+    setup_logging(settings, "seed")
     repo = Repository(settings.database_url)
     embedder = get_embedder(settings)
     counts = seed(settings, repo, embedder, docs_dir=args.docs_dir)
@@ -392,40 +389,34 @@ def _cmd_api(args: argparse.Namespace) -> int:
     import uvicorn
 
     from evoskill.api import create_app
-    from evoskill.config import get_settings
+    from evoskill.config import get_settings, setup_logging
     from evoskill.embedding import get_embedder
     from evoskill.harness import Harness
     from evoskill.llm import get_reasoner
     from evoskill.repository import Repository
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
     settings = get_settings()
+    setup_logging(settings, "api")
     repo = Repository(settings.database_url)
     embedder = get_embedder(settings)
     reasoner = get_reasoner(settings)
     harness = Harness(settings, repo, reasoner, embedder)
     app = create_app(settings, repo, harness)
     try:
-        uvicorn.run(app, host=args.host, port=args.port)
+        uvicorn.run(app, host=args.host, port=args.port, log_config=None)
     finally:
         asyncio.run(reasoner.aclose())
     return 0
 
 
 def _cmd_demo(_args: argparse.Namespace) -> int:
-    from evoskill.config import get_settings
+    from evoskill.config import get_settings, setup_logging
     from evoskill.embedding import get_embedder
     from evoskill.llm import get_reasoner
     from evoskill.repository import Repository
 
-    logging.basicConfig(
-        level=logging.WARNING,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
     settings = get_settings()
+    setup_logging(settings, "demo")
     repo = Repository(settings.database_url)
     embedder = get_embedder(settings)
     reasoner = get_reasoner(settings)

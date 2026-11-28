@@ -27,7 +27,14 @@ from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.fastmcp.exceptions import ResourceError, ToolError
 from pydantic import BaseModel, Field
 
-from evoskill.config import Settings, get_settings, storage_path, storage_uri, write_atomic
+from evoskill.config import (
+    Settings,
+    get_settings,
+    setup_logging,
+    storage_path,
+    storage_uri,
+    write_atomic,
+)
 from evoskill.domain import (
     AuditLog,
     Detection,
@@ -348,6 +355,7 @@ def build_server(
         name="evoskill",
         host=host,
         port=port,
+        log_level=settings.log_level,
         streamable_http_path=streamable_http_path,
     )
     storage_root = settings.storage_dir.resolve()
@@ -706,16 +714,20 @@ def build_server(
 
 def main() -> None:
     """Entry point for running the EvoSkill FastMCP server over streamable-http."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    import uvicorn
+
     settings = get_settings()
+    setup_logging(settings, "mcp")
     repo = Repository(settings.database_url)
     embedder = get_embedder(settings)
     server = build_server(settings, repo, embedder)
     logger.info("Starting EvoSkill MCP server at %s", settings.mcp_url)
-    server.run(transport="streamable-http")
+    uvicorn.run(
+        server.streamable_http_app(),
+        host=server.settings.host,
+        port=server.settings.port,
+        log_config=None,
+    )
 
 
 if __name__ == "__main__":

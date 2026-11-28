@@ -1,8 +1,10 @@
-"""Application settings and storage URI helpers."""
+"""Application settings, unified logging setup, and storage URI helpers."""
 
 from __future__ import annotations
 
+import logging
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -14,6 +16,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from evoskill.errors import BackendError, ValidationError
 
 STORAGE_SCHEME = "storage://"
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+_MANAGED_HANDLER_ATTR = "_evoskill_managed_handler"
+_UVICORN_LOGGERS: tuple[str, ...] = (
+    "uvicorn",
+    "uvicorn.error",
+    "uvicorn.access",
+    "uvicorn.asgi",
+)
 
 
 class Settings(BaseSettings):
@@ -39,12 +49,30 @@ class Settings(BaseSettings):
     models_config: Path = Path("config/models.example.json")
     vision_backend: str = "template"
     vision_backend_by_process: dict[str, str] = Field(default_factory=dict)
+    log_file: str = "app.log"
+    log_level: LogLevel = "INFO"
 
     @field_validator("embedding_api_key", mode="before")
     @classmethod
     def _empty_key_to_none(cls, value: object) -> object:
         if isinstance(value, str) and value.strip() == "":
             return None
+        return value
+
+    @field_validator("log_file", mode="before")
+    @classmethod
+    def _normalize_log_file(cls, value: object) -> object:
+        if isinstance(value, Path):
+            return str(value)
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _normalize_log_level(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().upper()
         return value
 
     @field_validator("vision_backend_by_process")
@@ -66,6 +94,58 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return the cached application Settings instance."""
     return Settings()
+
+
+def setup_logging(settings: Settings, component: str) -> None:
+    """Configure root logging to stderr and (optionally) Settings.log_file.
+
+    This is the sole logging configuration entry point for the project. Calling it
+    repeatedly replaces previously installed EvoSkill handlers without duplicating
+    them. Uvicorn loggers are reset to propagate into the same handlers.
+    """
+    comp = component.strip()
+    if not comp:
+        raise ValidationError("Logging component name must not be empty")
+
+    level = getattr(logging, settings.log_level)
+    safe_comp = comp.replace("%", "%%")
+    formatter = logging.Formatter(
+        f"%(asctime)s %(levelname)s [{safe_comp} %(process)d] %(name)s: %(message)s"
+    )
+
+    new_handlers: list[logging.Handler] = []
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setLevel(level)
+    stderr_handler.setFormatter(formatter)
+    setattr(stderr_handler, _MANAGED_HANDLER_ATTR, True)
+    new_handlers.append(stderr_handler)
+
+    if settings.log_file:
+        log_path = Path(settings.log_file)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        file_handler = logging.FileHandler(log_path, mode="a", encoding="utf-8")
+        file_handler.setLevel(level)
+        file_handler.setFormatter(formatter)
+        setattr(file_handler, _MANAGED_HANDLER_ATTR, True)
+        new_handlers.append(file_handler)
+
+    root = logging.getLogger()
+    for existing in list(root.handlers):
+        if getattr(existing, _MANAGED_HANDLER_ATTR, False):
+            root.removeHandler(existing)
+            existing.close()
+
+    root.setLevel(level)
+    for handler in new_handlers:
+        root.addHandler(handler)
+
+    for name in _UVICORN_LOGGERS:
+        uv_logger = logging.getLogger(name)
+        for existing in list(uv_logger.handlers):
+            uv_logger.removeHandler(existing)
+            existing.close()
+        uv_logger.propagate = True
+        uv_logger.setLevel(logging.NOTSET)
 
 
 def _normalize_rel_path(rel: str | Path) -> str:

@@ -31,7 +31,7 @@ Repository (evoskill/repository.py) ──► PostgreSQL 16 + pgvector (localhos
 主要模組職責：
 
 - `evoskill/domain.py`：全專案唯一的領域型別定義（Pydantic v2 `frozen` 模型），供 DB、MCP、REST 與 SSE 共用。
-- `evoskill/config.py`：設定載入（`EVOSKILL_*`）、`storage://` URI 解析與原子寫檔。
+- `evoskill/config.py`：設定載入（`EVOSKILL_*`）、統一日誌設定（`setup_logging`）、`storage://` URI 解析與原子寫檔。
 - `evoskill/seed.py`：公開資料集下載、清洗、切片入庫與 NIST 製程文件切片。
 - `evoskill/cli.py`：`evoskill {seed,mcp,api,demo}` 命令列入口。
 
@@ -134,6 +134,28 @@ uv run evoskill demo
 | `EVOSKILL_VISION_BACKEND_BY_PROCESS` | `{}` | 依製程覆寫視覺後端的 JSON，例如 `{"assembly":"patchcore"}` |
 | `EVOSKILL_MCP_TOOL_TIMEOUT_S` | `120` | Harness 等待一般 MCP tool 回應的上限（秒） |
 | `EVOSKILL_MCP_PUBLISH_TIMEOUT_S` | `600` | Harness 等待發佈類 tool（含人工核准）的上限（秒） |
+| `EVOSKILL_LOG_FILE` | `app.log` | 後端日誌檔案路徑（相對於工作目錄；設為空字串則只寫入終端機 stderr） |
+| `EVOSKILL_LOG_LEVEL` | `INFO` | 後端日誌等級：`DEBUG`、`INFO`、`WARNING`、`ERROR`、`CRITICAL` |
+
+### 查看後端日誌
+
+`evoskill mcp`、`evoskill api`、`evoskill seed`、`evoskill demo` 皆透過單一設定點將日誌同時輸出至終端機 stderr 與 `EVOSKILL_LOG_FILE`（預設為工作目錄下的 `app.log`），uvicorn 的啟動與 HTTP 存取日誌也會一併導入同一組 handler。
+
+即時追蹤日誌：
+
+```bash
+tail -f app.log
+```
+
+日誌格式為 `時間 等級 [component pid] logger: 訊息`，例如：
+
+```text
+2026-11-28 10:20:00,123 INFO [mcp 48120] evoskill.mcp_server: Starting EvoSkill MCP server at http://127.0.0.1:8790/mcp
+2026-11-28 10:20:05,456 INFO [api 48135] uvicorn.access: 127.0.0.1:54321 - "GET /api/sessions HTTP/1.1" 200
+```
+
+- `mcp` 與 `api` 兩個常駐行程會以附加模式寫入同一個 `app.log`，可透過 `[component pid]`（`seed`、`mcp`、`api`、`demo` 與行程編號）區分來源。
+- 為避免多行程同時輪替檔案造成競爭，日誌檔**不做自動輪替**；長時間執行後請自行清理（如刪除或清空 `app.log`）。若不需寫檔，於 `.env` 設為 `EVOSKILL_LOG_FILE=` 即可。
 
 ### 改用 LLM 推理與更換 `agy` 模型
 

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import os
 import shutil
 import subprocess
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 import mcp.types as types
 import pytest
@@ -19,11 +22,13 @@ from evoskill.cli import (
     DEMO_AUTO_APPROVE_WARNING,
     DEMO_CLIENT_NAME_PREFIX,
     _cmd_api,
+    _cmd_demo,
+    _cmd_seed,
     build_parser,
     run_demo,
     score_predictions,
 )
-from evoskill.config import Settings
+from evoskill.config import _MANAGED_HANDLER_ATTR, Settings
 from evoskill.domain import RiskLevel, SessionStatus, Verdict
 from evoskill.embedding import HashEmbedder
 from evoskill.errors import NotFoundError, ValidationError
@@ -69,7 +74,7 @@ def test_cli_help_lists_seed_mcp_api_demo() -> None:
         assert f"evoskill {subcmd}" in sub_proc.stdout
 
 
-def test_cli_mcp_and_seed_paths_do_not_load_faiss_or_llm_modules() -> None:
+def test_cli_mcp_and_seed_paths_do_not_load_faiss_or_llm_modules(tmp_path: Path) -> None:
     forbidden = (
         "faiss",
         "disesfgewuAgent",
@@ -77,6 +82,7 @@ def test_cli_mcp_and_seed_paths_do_not_load_faiss_or_llm_modules() -> None:
         "evoskill.harness",
         "evoskill.api",
     )
+    probe_env = {**os.environ, "EVOSKILL_LOG_FILE": str(tmp_path / "probe.log")}
 
     mcp_probe = (
         "import sys, evoskill.cli\n"
@@ -99,6 +105,7 @@ def test_cli_mcp_and_seed_paths_do_not_load_faiss_or_llm_modules() -> None:
         capture_output=True,
         text=True,
         check=True,
+        env=probe_env,
     )
 
     seed_probe = (
@@ -120,6 +127,7 @@ def test_cli_mcp_and_seed_paths_do_not_load_faiss_or_llm_modules() -> None:
         capture_output=True,
         text=True,
         check=True,
+        env=probe_env,
     )
 
 
@@ -290,6 +298,15 @@ async def test_run_demo_prints_auto_approve_warning_and_tags_audit_logs(
     assert distill_logs[0].session_id is not None
 
 
+def _cleanup_managed_log_handlers(orig_level: int) -> None:
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if getattr(handler, _MANAGED_HANDLER_ATTR, False):
+            root.removeHandler(handler)
+            handler.close()
+    root.setLevel(orig_level)
+
+
 @pytest.mark.asyncio
 async def test_cli_demo_and_api_close_reasoner_on_exit(
     repo: Repository,
@@ -308,20 +325,82 @@ async def test_cli_demo_and_api_close_reasoner_on_exit(
     empty_settings = Settings(
         database_url=test_database_url,
         storage_dir=tmp_path / "empty-storage",
+        log_file=str(tmp_path / "api.log"),
     )
     demo_reasoner = _TrackingReasoner()
     with pytest.raises(NotFoundError):
         await run_demo(empty_settings, repo, demo_reasoner, HashEmbedder())
     assert demo_reasoner.closed == 1
 
-    # 2) _cmd_api closes reasoner when uvicorn.run exits
+    # 2) _cmd_api closes reasoner when uvicorn.run exits and disables uvicorn's log_config
     api_reasoner = _TrackingReasoner()
+    uvicorn_calls: list[dict[str, Any]] = []
     monkeypatch.setattr("evoskill.config.get_settings", lambda: empty_settings)
     monkeypatch.setattr("evoskill.llm.get_reasoner", lambda _cfg: api_reasoner)
-    monkeypatch.setattr("uvicorn.run", lambda *_a, **_kw: None)
+    monkeypatch.setattr(
+        "uvicorn.run",
+        lambda app, **kw: uvicorn_calls.append({"app": app, **kw}),
+    )
 
     args = build_parser().parse_args(["api"])
-    # Run _cmd_api on a thread because it calls asyncio.run(reasoner.aclose())
-    rc: int = await asyncio.to_thread(_cmd_api, args)
+    orig_level = logging.getLogger().level
+    try:
+        # Run _cmd_api on a thread because it calls asyncio.run(reasoner.aclose())
+        rc: int = await asyncio.to_thread(_cmd_api, args)
+    finally:
+        _cleanup_managed_log_handlers(orig_level)
+
     assert rc == 0
     assert api_reasoner.closed == 1
+    assert len(uvicorn_calls) == 1
+    assert uvicorn_calls[0]["log_config"] is None
+
+
+def test_cli_subcommands_setup_logging_and_uvicorn_log_config(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from evoskill import mcp_server
+
+    settings = Settings(
+        storage_dir=tmp_path / "storage",
+        log_file=str(tmp_path / "app.log"),
+        log_level="INFO",
+        _env_file=None,
+    )
+    setup_calls: list[tuple[Settings, str]] = []
+    uvicorn_calls: list[tuple[str, dict[str, Any]]] = []
+
+    def _record_setup(cfg: Settings, component: str) -> None:
+        setup_calls.append((cfg, component))
+
+    monkeypatch.setattr("evoskill.config.get_settings", lambda: settings)
+    monkeypatch.setattr("evoskill.config.setup_logging", _record_setup)
+    monkeypatch.setattr("evoskill.mcp_server.get_settings", lambda: settings)
+    monkeypatch.setattr("evoskill.mcp_server.setup_logging", _record_setup)
+    monkeypatch.setattr("evoskill.repository.Repository", lambda _url: object())
+    monkeypatch.setattr("evoskill.mcp_server.Repository", lambda _url: object())
+    monkeypatch.setattr("evoskill.embedding.get_embedder", lambda _cfg: HashEmbedder())
+    monkeypatch.setattr("evoskill.mcp_server.get_embedder", lambda _cfg: HashEmbedder())
+    monkeypatch.setattr("evoskill.llm.get_reasoner", lambda _cfg: RuleReasoner())
+    monkeypatch.setattr("evoskill.seed.seed", lambda *_a, **_kw: {"inspection_sessions": 0})
+
+    async def _fake_run_demo(*_a: Any, **_kw: Any) -> int:
+        return 0
+
+    monkeypatch.setattr("evoskill.cli.run_demo", _fake_run_demo)
+    monkeypatch.setattr(
+        "uvicorn.run",
+        lambda app, **kw: uvicorn_calls.append((type(app).__name__, kw)),
+    )
+
+    parser = build_parser()
+    assert _cmd_seed(parser.parse_args(["seed"])) == 0
+    mcp_server.main()
+    assert _cmd_api(parser.parse_args(["api"])) == 0
+    assert _cmd_demo(parser.parse_args(["demo"])) == 0
+
+    assert [comp for _cfg, comp in setup_calls] == ["seed", "mcp", "api", "demo"]
+    assert all(cfg is settings for cfg, _comp in setup_calls)
+    assert len(uvicorn_calls) == 2
+    assert all(kw.get("log_config") is None for _app_type, kw in uvicorn_calls)
