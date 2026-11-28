@@ -19,8 +19,12 @@ export class EvidenceCanvasView {
       evidenceOverlayImg: byId("evidence-overlay-img"),
       evidenceOverlayEmpty: byId("evidence-overlay-empty"),
       citationCountMeta: byId("citation-count-meta"),
+      locateCheck: el("div", "citation-item"),
       citationsContainer: byId("citations-container"),
     };
+
+    this.els.locateCheck.style.display = "none";
+    this.els.evidenceOverlayEmpty.parentNode.appendChild(this.els.locateCheck);
 
     this.store.subscribe(() => {
       this.renderOriginalImage();
@@ -74,6 +78,8 @@ export class EvidenceCanvasView {
       this.els.overlayImgMeta.textContent = "-";
     }
 
+    this.renderLocateCheck(view.locate);
+
     const hits = view.citations || [];
     this.els.citationCountMeta.textContent = hits.length + " 筆引用";
     if (hits.length === 0) {
@@ -98,5 +104,64 @@ export class EvidenceCanvasView {
       });
       this.els.citationsContainer.replaceChildren(...items);
     }
+  }
+
+  // Locate + VLM re-check summary. All values (esp. the VLM reason) are untrusted: textContent only.
+  renderLocateCheck(locate) {
+    const box = this.els.locateCheck;
+    if (!locate) {
+      box.style.display = "none";
+      box.replaceChildren();
+      return;
+    }
+    const rows = [];
+    const head = el("div", "citation-head");
+    head.appendChild(
+      el(
+        "span",
+        "",
+        "定位" +
+          (locate.backend ? "（" + locate.backend + "）" : "") +
+          "：" +
+          (locate.matched ? "命中" : "未命中")
+      )
+    );
+    head.appendChild(
+      el(
+        "span",
+        "",
+        "分數 " +
+          formatNum(locate.score, 3) +
+          (locate.threshold !== null && locate.threshold !== undefined
+            ? " / 門檻 " + formatNum(locate.threshold, 3)
+            : "")
+      )
+    );
+    rows.push(head);
+
+    const check = locate.visual_check;
+    if (check) {
+      const vlmHead = el("div", "citation-head");
+      vlmHead.appendChild(
+        el(
+          "span",
+          "",
+          "VLM 複判：" + (check.defect ? "瑕疵" : "良品") +
+            (check.backend ? "（" + check.backend + "）" : "")
+        )
+      );
+      vlmHead.appendChild(el("span", "", "信心 " + formatNum(check.confidence, 2)));
+      rows.push(vlmHead);
+      rows.push(el("p", "citation-text", "理由：" + String(check.reason || "未提供")));
+    }
+
+    let source = "無（未命中）";
+    if (locate.matched) source = "定位命中";
+    else if (locate.visual_check_hit) source = "VLM 複判觸發命中";
+    else if (check && check.defect) source = "無（VLM 信心未達門檻）";
+    rows.push(el("p", "citation-text", "視覺命中來源：" + source));
+
+    box.replaceChildren(...rows);
+    box.style.display = "block";
   }
 }

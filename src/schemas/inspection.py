@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, StrictBool, StrictStr, field_validator, model_validator
 
 from src.schemas.common import (
     ApprovalKind,
@@ -38,11 +38,60 @@ class SensorSummary(_FrozenModel):
     metrics: list[MetricSummary]
 
 
+VLM_REASON_MAX_CHARS = 500
+
+
+class VisualCheckRequest(_FrozenModel):
+    """Inputs for a multimodal re-check of one visual skill node (harness side only)."""
+
+    query_path: Path
+    exemplar_path: Path
+    reference_path: Path | None = None
+    skill_name: str
+    checklist: str
+
+
+class VisualCheckResult(_FrozenModel):
+    """The single validated form of an untrusted multimodal verdict {defect, confidence, reason}.
+
+    Used by the harness re-check and the VLM benchmark alike (``parse_vlm_response`` returns
+    it). Types are strict (no bool-as-number, no string-as-bool) and ``reason`` is stripped
+    and truncated to ``VLM_REASON_MAX_CHARS``.
+    """
+
+    defect: StrictBool
+    confidence: float = Field(ge=0.0, le=1.0, allow_inf_nan=False, strict=True)
+    reason: StrictStr = Field(max_length=VLM_REASON_MAX_CHARS)
+    backend: str = "vlm"
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _truncate_reason(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()[:VLM_REASON_MAX_CHARS]
+        return value
+
+
 class LocateResult(_FrozenModel):
+    """Visual evidence of one skill node.
+
+    ``bbox``/``score``/``overlay_uri``/``matched`` come from the MCP locate tool; the
+    harness enriches ``threshold``, ``backend``, ``visual_check`` and ``visual_check_hit``.
+    """
+
     bbox: BBox | None
     score: float
     overlay_uri: str | None
     matched: bool
+    threshold: float | None = None
+    backend: str | None = None
+    visual_check: VisualCheckResult | None = None
+    visual_check_hit: bool = False
+
+    @property
+    def visual_hit(self) -> bool:
+        """Node-level visual hit: locate matched or the VLM re-check confirmed a defect."""
+        return self.matched or self.visual_check_hit
 
 
 class ApprovalRequest(_FrozenModel):

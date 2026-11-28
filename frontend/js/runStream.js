@@ -167,6 +167,14 @@ export class RunStreamController {
       },
 
       node_finished: (ev, payload) => {
+        if (payload.locate) {
+          this.store.updateSessionEvidence(runSessionId, (rec) => {
+            rec.locate = Object.assign({}, payload.locate, {
+              visual_check: payload.visual_check || null,
+              skill: payload.skill || null,
+            });
+          });
+        }
         if (payload.skill) {
           this.store.updateSessionDag(runSessionId, (rec) => {
             rec.dagNodeStates.set(payload.skill, "done");
@@ -241,6 +249,9 @@ export class RunStreamController {
           rec.verdict = payload.verdict || null;
           if (payload.detection && payload.detection.overlay_uri) {
             rec.overlay = payload.detection;
+          }
+          if (payload.detection) {
+            rec.locate = payload.detection;
           }
           rec.sensor = payload.sensor || rec.sensor;
           rec.citations = Array.isArray(payload.citations)

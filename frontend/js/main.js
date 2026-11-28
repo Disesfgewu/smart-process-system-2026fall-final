@@ -3,6 +3,7 @@ import { RunStreamController } from "./runStream.js";
 import { Store } from "./state.js";
 import { AuditView } from "./views/AuditView.js";
 import { ChatView } from "./views/ChatView.js";
+import { DatasetBrowserView } from "./views/DatasetBrowserView.js";
 import { DistillFormView } from "./views/DistillFormView.js";
 import { EvidenceCanvasView } from "./views/EvidenceCanvasView.js";
 import { HeaderView } from "./views/HeaderView.js";
@@ -11,14 +12,40 @@ import { SensorTableView } from "./views/SensorTableView.js";
 import { SessionListView } from "./views/SessionListView.js";
 import { SkillGraphView } from "./views/SkillGraphView.js";
 import { SkillRegistryView } from "./views/SkillRegistryView.js";
+import { TabsView } from "./views/TabsView.js";
 import { TicketPanelView } from "./views/TicketPanelView.js";
+
+// Top-level tab registry; later tabs (batch tests, prompt training) are appended here.
+export const TABS = Object.freeze([
+  { id: "inspect", label: "檢驗", panelId: "tab-panel-inspect" },
+  { id: "datasets", label: "資料集", panelId: "tab-panel-datasets" },
+]);
+
+const DATASET_PAGE_SIZE = 48;
 
 export class App {
   constructor() {
     this.api = new ApiClient();
     this.store = new Store();
 
+    this._datasetsLoaded = false;
+
     this.views = {
+      tabs: new TabsView(this.store, {
+        tabs: TABS,
+        onActivate: (tabId) => this.onTabActivated(tabId),
+      }),
+      datasets: new DatasetBrowserView(this.store, {
+        imageUrl: (name, sampleId, variant) =>
+          this.api.datasetImageUrl(name, sampleId, variant),
+        onDatasetChange: (name) => {
+          this.store.setDatasetName(name);
+          return this.loadDatasetSamples(0);
+        },
+        onFiltersChange: () => this.loadDatasetSamples(0),
+        onPageChange: (offset) => this.loadDatasetSamples(offset),
+        onImport: (sample) => this.importDatasetSample(sample),
+      }),
       header: new HeaderView(this.store, {
         onRefreshAll: () => this.refreshAll(),
       }),
@@ -155,6 +182,51 @@ export class App {
     }
   }
 
+  onTabActivated(tabId) {
+    if (tabId === "datasets" && !this._datasetsLoaded) {
+      this._datasetsLoaded = true;
+      this.loadDatasets();
+    }
+  }
+
+  async loadDatasets() {
+    try {
+      const summaries = await this.api.listDatasets();
+      this.store.setDatasets(summaries);
+      await this.loadDatasetSamples(0);
+    } catch (err) {
+      this._datasetsLoaded = false;
+      this.views.datasets.setFeedback("載入資料集失敗：" + err.message, "err");
+    }
+  }
+
+  async loadDatasetSamples(offset) {
+    const name = this.store.datasetName;
+    if (!name) {
+      this.store.setDatasetPage(null);
+      return;
+    }
+    try {
+      const page = await this.api.listDatasetSamples(name, {
+        ...this.store.datasetFilters,
+        limit: DATASET_PAGE_SIZE,
+        offset,
+      });
+      this.store.setDatasetPage(page);
+      this.views.datasets.setFeedback("");
+    } catch (err) {
+      this.views.datasets.setFeedback("載入樣本失敗：" + err.message, "err");
+    }
+  }
+
+  async importDatasetSample(sample) {
+    const created = await this.api.importDatasetSample(sample.dataset, sample.sample_id);
+    this.store.setProcessFilter("all");
+    await this.loadSessions(created.session_id);
+    this.views.tabs.activate("inspect");
+    return created;
+  }
+
   async submitQuestion(sess, question) {
     try {
       const res = await this.api.startInspectRun(sess.session_id, question);
@@ -224,6 +296,7 @@ export class App {
   }
 
   async init() {
+    this.views.tabs.render();
     this.views.dag.render();
     this.views.evidence.render();
     this.views.sensor.render();

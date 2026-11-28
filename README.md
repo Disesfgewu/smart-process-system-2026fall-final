@@ -134,6 +134,19 @@ uv run evoskill demo
 - **開立維修工單**：檢驗結果為「疑似瑕疵」或「確認瑕疵」時，對話區下方會出現工單表單。送出後同樣走 L2 審核卡；摘要若含注入語句等內容會直接被判為 L3 拒絕。工單不另開資料表，以稽核紀錄保存（`tool=open_maintenance_ticket`，結果含 `ticket_id`）。
 - **混合檢索**：文件引用以「向量相似度排名」與「PostgreSQL 全文檢索排名」融合（Reciprocal Rank Fusion）排序，顯示的相似度仍是向量 cosine。
 
+### 資料集分頁
+
+頁首的分頁切換「檢驗」（上述畫面）與「資料集」。「資料集」列出本機 `storage/datasets/mvtec-loco-full/<category>/{train,test}/<label>/` 的全部樣本（目前 651 張：splicing_connectors 372、pushpins 279；TL-Caxton 不納入）：
+
+- 上方摘要：總數、各類別、各切分（含良品／瑕疵）、各異常類型，以及已在 seed 切片中的張數。
+- 篩選列：類別、切分（train／dev／holdout）、標籤（良品／瑕疵）、異常類型（無／邏輯／結構）；縮圖每頁 48 張，以「上一頁／下一頁」翻頁（縮圖優先使用 `resized_512/` 的縮小版）。
+- 每張縮圖標示切分、標籤、異常類型與「seed 切片」；點縮圖可放大看原圖。
+- 「匯入為待測」：以既有上傳流程建立 `pending` 的待測批次（`asset_code` 為 `dataset:<資料集>:<sample_id>`，splicing_connectors 的 `process_type` 為 `assembly`，其他類別為 `assembly-<category>`），完成後自動切回「檢驗」並選取該批次。重複匯入同一張會回到既有批次，不會再建一筆。
+
+API：`GET /api/datasets`（摘要）、`GET /api/datasets/{name}/samples`（`limit` ≤ 200、`offset`，可篩選 `category`／`split`／`label`／`anomaly_kind`）、`GET /api/datasets/{name}/samples/{sample_id}/image?variant=original|thumb`（只提供資料集根目錄內、副檔名為影像的檔案）、`POST /api/datasets/{name}/samples/{sample_id}/import`。`sample_id` 由路徑組成，例如 `splicing_connectors-test-logical_anomalies-000`，重掃也不變。
+
+**dev／holdout 切分**：LOCO 的 train 只有良品，保持為 `train`；test 依「類別＋標籤＋異常類型」分層，各層以固定種子 42 洗牌後一半（無條件捨去）分到 `dev`、其餘為 `holdout`。已抽進 seed 切片的影像（與 seed 下載快取 `storage/datasets/mvtec-loco/` 的 SHA-256 相同者，且 `slice_manifest.json` 有 `mvtec-loco` 紀錄）標為 `in_seed_slice`，一律放 `holdout`，不會進 `dev`。dev 用來訓練提示詞，holdout 只用於最後報成績。切分結果寫入 `results/splits/mvtec-loco.json`（位置可用 `EVOSKILL_DATASET_SPLITS_DIR` 調整），內容不含時間戳，同樣的檔案重跑得到逐位元相同的結果。目前為 train 120、dev 264（良品 128／瑕疵 136）、holdout 267（良品 129／瑕疵 138），其中 24 張在 seed 切片內。
+
 ## 設定
 
 設定集中在 `.env`（由 `.env.example` 複製，皆以 `EVOSKILL_` 為前綴）：
@@ -153,6 +166,8 @@ uv run evoskill demo
 | `EVOSKILL_MODELS_CONFIG` | `config/models.example.json` | LLM 模型設定檔路徑（`reasoner=llm` 時讀取） |
 | `EVOSKILL_VISION_BACKEND` | `template` | 預設視覺後端：`template`（OpenCV 模板比對）或 `patchcore`（few-shot 異常偵測，需選用相依） |
 | `EVOSKILL_VISION_BACKEND_BY_PROCESS` | `{}` | 依製程覆寫視覺後端的 JSON，例如 `{"assembly":"patchcore"}` |
+| `EVOSKILL_VLM_RECHECK` | `on_miss` | 視覺技能節點的多模態複判時機：`off`（不複判）、`on_miss`（定位未命中才複判）、`always`（每次都複判）；只有 `EVOSKILL_REASONER=llm` 會真的呼叫模型，`rule` 一律不表示意見 |
+| `EVOSKILL_VLM_MIN_CONFIDENCE` | `0.6` | VLM 判瑕疵且信心 ≥ 此值時，該節點視為視覺命中（範圍 0–1） |
 | `EVOSKILL_MCP_TOOL_TIMEOUT_S` | `120` | Harness 等待一般 MCP tool 回應的上限（秒） |
 | `EVOSKILL_MCP_PUBLISH_TIMEOUT_S` | `600` | Harness 等待發佈類 tool（含人工核准）的上限（秒） |
 | `EVOSKILL_LOG_FILE` | `logs/app.log` | 後端日誌檔案路徑（相對於工作目錄；設為空字串則只寫入終端機 stderr） |

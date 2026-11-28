@@ -576,3 +576,37 @@ config/models.*.json      # 不動
 遷移分兩階段，每階段結束全部測試必須通過：
 1. **WO-026 搬遷**：檔案依上表搬移與拆分、匯入路徑全面改寫、`main.py` Command 化、`Container`、logs/app.log、experiments 併入 benchmarks；行為不變。
 2. **WO-025 前端拆分**（範圍只在 frontend/，與搬遷並行）：`frontend/index.html` 拆成 css/js 模組，API 改以靜態目錄提供。
+
+### 6.1 VLM 複判（2026-11-28，使用者回報：自己蒸餾的技能對同一張圖仍判「未檢出」）
+
+根因：組裝製程用 PatchCore（`src/services/vision/patchcore.py` 的 `locate` 直接 `del exemplar`），只比較「與 16 張良品差多少」。工程師框的範本與寫的描述對判定沒有任何作用；`assembly-teach-01` 是邏輯異常（一邊 2 個接頭、一邊 5 個），每個接頭單看都正常，分數 0.34 < 門檻 0.6。
+
+設計：
+- `Reasoner` Protocol 新增 `visual_check(request: VisualCheckRequest) -> VisualCheckResult | None`。`RuleReasoner` 回傳 None（不表示意見，行為不變）；`LlmReasoner` 把「待測圖、範本裁切、一張同製程良品參考、技能描述（作為檢核清單）」交給多模態模型（agy CLI，模型讀本機圖檔路徑），要求只回 JSON `{defect, confidence, reason}`；解析失敗重問一次，仍失敗或逾時回傳 None 並記 WARNING，不讓檢驗失敗。
+- VLM 回應是不可信輸入：只取解析後的三個欄位，其餘只記錄。JSON 解析只有一份實作，放在 services/llm，benchmark 改為匯入它。
+- 呼叫時機由設定 `EVOSKILL_VLM_RECHECK`（`off`｜`on_miss`｜`always`，預設 `on_miss`）決定：視覺技能節點的 PatchCore／模板定位未命中時才複判。
+- 判定：視覺命中 =定位命中 或（VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE`，預設 0.6）。節點證據同時記錄兩者，回答寫明是誰觸發，例如「PatchCore 分數 0.34 低於門檻 0.6，未命中；VLM 複判為瑕疵（信心 0.92）：一邊 2 個接頭、一邊 5 個」。未命中時回答也寫出分數與門檻。
+- 新型別 `VisualCheckRequest`、`VisualCheckResult` 放 `src/schemas/inspection.py`；複判呼叫只在 harness（services/inspection），MCP 伺服器行程不載入 llm。
+- 前端：證據畫布的定位卡顯示 VLM 複判結果（判定、信心、理由）；不改其他畫面。
+
+### 6.2 全樣本瀏覽、批次測試、Prompt 最佳化訓練（2026-11-28 使用者指示）
+
+目標：在前端看到本機資料集的全部樣本（目前 651 張：splicing_connectors 372、pushpins 279），對任意子集跑批次測試，並用批次測試的成績當獎勵，自動改進技能的檢核清單（VLM 提示詞）。
+
+名詞與誠實說明：這裡的「RL Prompt Training」是以批次成績為獎勵的提示詞搜尋（OPRO／ProTeGi 一類：由 LLM 根據錯例提出改寫候選，評分後保留最佳），不更新任何模型權重，也不是梯度式強化學習。
+
+資料切分（避免拿測試答案調提示詞）：
+- LOCO 的 train 只有良品，無法拿來學瑕疵；因此把 test 依固定種子分成 dev（用來訓練提示詞）與 holdout（只用來報最終成績），比例 50／50，依類別與標籤分層抽樣。切分結果寫入檔案並可重現。
+- seed 已抽進資料庫的 58 張（inspection_sessions）一律排除在 dev 之外，避免與既有閉環量測重疊。
+- 訓練過程只能讀 dev；holdout 只在訓練結束後評一次，結果與 dev 成績並列。
+
+模組（依 §6 分層）：
+- `src/services/datasets/`：`DatasetCatalog`（掃描 storage/datasets 下的資料集，回傳 `SampleRecord`：category、split、label、anomaly_kind、相對路徑、sha256；含 dev／holdout 切分）。Strategy＋Registry：每個資料集一個 `DatasetAdapter`（先做 MVTec LOCO；TL-Caxton 依既定決策不納入）。
+- `src/services/evaluation/batch.py`：`BatchRunner`，對一組 `SampleRecord` 以指定「評估策略」（PatchCore、VLM＋檢核清單、PatchCore＋VLM 複判，沿用 WO-027 的 `Reasoner.visual_check`）逐張評分，產出 `BatchReport`（每筆結果、混淆矩陣、準確率、平衡準確率、各異常類型召回、平均耗時、無法解析數）。沿用 benchmarks 的 Template Method；結果寫 `results/batches/<id>.json`。支援並行上限、呼叫預算上限、中途取消、進度事件。
+- `src/services/evaluation/prompt_training.py`：`PromptTrainer`。狀態＝候選檢核清單；每回合：在 dev 小批次上評分 → 取錯例（含 VLM 理由）→ 由 LLM（tier 3）提出 k 個改寫 → 評分 → 保留最佳；終止條件：回合數、預算、連續無改善。輸出 `TrainingReport`（每回合每候選的獎勵、最佳候選、holdout 前後對照）。獎勵＝dev 上的平衡準確率。提示詞改寫視為不可信輸入：先過 Skill 稽核規則（L3 直接淘汰）。
+- 套用：最佳檢核清單不會自動生效；以「發佈新版技能」走既有 L2 審核卡（顯示新舊差異與 dev／holdout 成績），人工核准後才成為新版本。
+- API：`/api/datasets`、`/api/datasets/{name}/samples`（分頁、篩選 category／split／label）、`/api/datasets/{name}/samples/{id}/image`、`POST /api/datasets/{name}/samples/{id}/import`（建立待測 session）、`POST /api/batches`＋`GET /api/batches`＋`/api/batches/{id}/events`（SSE）、`POST /api/prompt-trainings`＋同樣的列表與事件。
+- CLI（自動化）：`evoskill batch …`、`evoskill train-prompt …`，可在無人值守下執行並寫出報告；核准發佈仍須人工。
+- 前端：新增「資料集」分頁（縮圖格狀、篩選、點選放大、匯入為待測）、「批次測試」分頁（選樣本範圍與策略、進度條、混淆矩陣、錯例清單）、「Prompt 訓練」分頁（獎勵曲線、候選清單與差異、holdout 成績、送審核）。
+
+順序：WO-027（VLM 複判）完成後依序做 WO-028 資料集瀏覽 → WO-029 批次測試 → WO-030 Prompt 訓練；實作由 Claude 子代理、審查由 agy（額度不足時改 codex）。真實 VLM 量測需 agy 額度。

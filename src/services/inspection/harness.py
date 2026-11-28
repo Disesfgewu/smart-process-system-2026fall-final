@@ -8,6 +8,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -27,6 +28,7 @@ from src.db.models import (
     AuditLog,
     Exemplar,
     InspectionAnswer,
+    InspectionSession,
     PublishResult,
     RagHit,
     SensorRagResult,
@@ -34,7 +36,12 @@ from src.db.models import (
 )
 from src.db.repos import Repositories
 from src.schemas.common import ApprovalKind, BBox, RiskLevel, RunEventType, SessionStatus, Verdict
-from src.schemas.inspection import ApprovalRequest, LocateResult, SensorSummary
+from src.schemas.inspection import (
+    ApprovalRequest,
+    LocateResult,
+    SensorSummary,
+    VisualCheckRequest,
+)
 from src.schemas.skill import SkillSpec, TicketResult
 from src.services.embedding.base import Embedder
 from src.services.inspection._mcp_client import (
@@ -80,6 +87,17 @@ def decide_verdict(
     if visual_hit or (has_conditions and effective_hold):
         return Verdict.SUSPECTED
     return Verdict.NOT_DETECTED
+
+
+def _visual_hit_source(detection: LocateResult | None) -> str | None:
+    """Which evidence triggered the node's visual hit: 'locate', 'vlm' or None."""
+    if detection is None:
+        return None
+    if detection.matched:
+        return "locate"
+    if detection.visual_check_hit:
+        return "vlm"
+    return None
 
 
 class Harness:
@@ -231,6 +249,78 @@ class Harness:
         )
         return payload
 
+    def _locate_backend_name(self, process_type: str) -> str:
+        """Name of the vision backend the MCP server resolves for process_type (same Settings)."""
+        cfg = self._settings
+        return cfg.vision_backend_by_process.get(process_type, cfg.vision_backend)
+
+    def _reference_image_path(self, session: InspectionSession) -> Path | None:
+        """First GOOD session image of the same process (deterministic order), if any."""
+        good = sorted(
+            (
+                sess
+                for sess in self._repo.list_sessions()
+                if sess.process_type == session.process_type
+                and sess.status == SessionStatus.GOOD
+                and sess.session_id != session.session_id
+            ),
+            key=lambda sess: (sess.created_at, str(sess.session_id)),
+        )
+        for sess in good:
+            path = storage_path(sess.image_uri, self._settings)
+            if path.is_file():
+                return path
+        return None
+
+    def _build_visual_check_request(
+        self,
+        session: InspectionSession,
+        spec: SkillSpec,
+    ) -> VisualCheckRequest:
+        if spec.exemplar_id is None:
+            raise ValidationError(f"Skill {spec.name!r} has no exemplar to re-check")
+        exemplar = self._repo.get_exemplar(spec.exemplar_id)
+        return VisualCheckRequest(
+            query_path=storage_path(session.image_uri, self._settings),
+            exemplar_path=storage_path(exemplar.crop_uri, self._settings),
+            reference_path=self._reference_image_path(session),
+            skill_name=spec.name,
+            checklist=spec.description,
+        )
+
+    async def _recheck_visual(
+        self,
+        session: InspectionSession,
+        spec: SkillSpec,
+        detection: LocateResult,
+    ) -> LocateResult:
+        """Run the configured VLM re-check and fold its verdict into the node evidence.
+
+        Visual hit = locate matched or (VLM defect and confidence >= vlm_min_confidence).
+        Any failure means "no opinion": the locate evidence is returned unchanged.
+        """
+        mode = self._settings.vlm_recheck
+        if mode == "off" or (mode == "on_miss" and detection.matched):
+            return detection
+        try:
+            request = self._build_visual_check_request(session, spec)
+            check = await self._reasoner.visual_check(request)
+        except Exception as exc:
+            logger.warning("VLM re-check skipped for skill %s: %s", spec.name, exc)
+            return detection
+        if check is None:
+            return detection
+        vlm_hit = check.defect and check.confidence >= self._settings.vlm_min_confidence
+        logger.info(
+            "VLM re-check skill=%s locate_matched=%s defect=%s confidence=%.2f vlm_hit=%s",
+            spec.name,
+            detection.matched,
+            check.defect,
+            check.confidence,
+            vlm_hit,
+        )
+        return detection.model_copy(update={"visual_check": check, "visual_check_hit": vlm_hit})
+
     def _select_skill_dag(self, process_type: str, question: str) -> list[Skill]:
         """Select up to 3 process-compatible skills and expand transitive requires via toposort."""
         query_emb = self._embedder.embed_text(question, role="query")
@@ -368,7 +458,15 @@ class Harness:
                             },
                             emit_event=_emit,
                         )
-                        node_detection = LocateResult.model_validate(raw_locate)
+                        node_detection = LocateResult.model_validate(raw_locate).model_copy(
+                            update={
+                                "threshold": threshold,
+                                "backend": self._locate_backend_name(session.process_type),
+                            }
+                        )
+                        node_detection = await self._recheck_visual(
+                            session, spec, node_detection
+                        )
 
                     node_sensor: SensorSummary | None = None
                     has_rag_query = spec.rag_query is not None and spec.rag_query.strip() != ""
@@ -417,6 +515,18 @@ class Harness:
                             "verdict": node_verdict.value if node_verdict is not None else None,
                             "has_exemplar": has_exemplar,
                             "visual_hit": visual_hit,
+                            "visual_hit_by": _visual_hit_source(node_detection),
+                            "locate": (
+                                node_detection.model_dump(mode="json", exclude={"visual_check"})
+                                if node_detection is not None
+                                else None
+                            ),
+                            "visual_check": (
+                                node_detection.visual_check.model_dump(mode="json")
+                                if node_detection is not None
+                                and node_detection.visual_check is not None
+                                else None
+                            ),
                             "n_conditions": n_conditions,
                             "conditions_hold": conditions_hold,
                         },

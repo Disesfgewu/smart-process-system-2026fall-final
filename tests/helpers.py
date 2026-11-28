@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import json
 import shutil
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -13,6 +15,7 @@ import pyarrow.parquet as pq
 from mcp import ClientSession
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
+from PIL import Image
 
 from src.api.mcp.server import build_server
 from src.core.config import Settings, storage_uri
@@ -41,6 +44,7 @@ def make_settings(
         "embedder": "hash",
         "reasoner": "rule",
         "vision_backend": "template",
+        "dataset_splits_dir": tmp_path / "results" / "splits",
     }
     params.update(overrides)
     return Settings(_env_file=None, **params)
@@ -211,3 +215,56 @@ class EventCollector:
 
 async def noop_emit(_event: RunEvent) -> None:
     """Async Harness Emit callback that ignores all emitted events."""
+
+
+# Fake MVTec LOCO layout: category -> source split -> label dir -> image count.
+FAKE_LOCO_LAYOUT: dict[str, dict[str, dict[str, int]]] = {
+    "splicing_connectors": {
+        "train": {"good": 4},
+        "test": {"good": 10, "logical_anomalies": 6, "structural_anomalies": 5},
+    },
+    "pushpins": {
+        "train": {"good": 3},
+        "test": {"good": 8, "structural_anomalies": 4},
+    },
+}
+
+
+def _tiny_png(index: int) -> bytes:
+    color = (index * 37 % 256, index * 91 % 256, index * 53 % 256)
+    buf = io.BytesIO()
+    Image.new("RGB", (8 + index % 5, 8), color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def build_fake_mvtec_loco(
+    storage_dir: Path,
+    *,
+    seed_files: tuple[str, ...] = (),
+) -> Path:
+    """Write a tiny fake ``datasets/mvtec-loco-full`` tree of distinct PNGs; return its root.
+
+    ``seed_files`` are relative paths (``splicing_connectors/test/good/000.png``) copied into the
+    seed-source cache ``datasets/mvtec-loco`` together with a slice manifest naming the source.
+    """
+    root = storage_dir / "datasets" / "mvtec-loco-full"
+    counter = 0
+    for category, splits in FAKE_LOCO_LAYOUT.items():
+        for split, labels in splits.items():
+            for label, count in labels.items():
+                for idx in range(count):
+                    data = _tiny_png(counter)
+                    counter += 1
+                    dest = root / category / split / label / f"{idx:03d}.png"
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(data)
+    if seed_files:
+        cache = storage_dir / "datasets" / "mvtec-loco"
+        for rel in seed_files:
+            _category, _, rest = rel.partition("/")
+            dest = cache / rest
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / rel, dest)
+        manifest = {"assembly-eval-01": {"source": "mvtec-loco", "role": "holdout"}}
+        (storage_dir / "slice_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return root

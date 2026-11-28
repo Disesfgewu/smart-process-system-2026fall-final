@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://evoskill:evoskill@localhost:5433/evoskill"
     storage_dir: Path = Path("storage")
+    dataset_splits_dir: Path = Path("results/splits")
     mcp_url: str = "http://127.0.0.1:8790/mcp"
     mcp_tool_timeout_s: float = Field(default=120.0, gt=0.0, allow_inf_nan=False)
     mcp_publish_timeout_s: float = Field(default=600.0, gt=0.0, allow_inf_nan=False)
@@ -42,6 +43,8 @@ class Settings(BaseSettings):
     models_config: Path = Path("config/models.example.json")
     vision_backend: str = "template"
     vision_backend_by_process: dict[str, str] = Field(default_factory=dict)
+    vlm_recheck: Literal["off", "on_miss", "always"] = "on_miss"
+    vlm_min_confidence: float = Field(default=0.6, ge=0.0, le=1.0, allow_inf_nan=False)
     log_file: str = "logs/app.log"
     log_level: LogLevel = "INFO"
 

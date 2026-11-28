@@ -44,7 +44,7 @@ EXPECTED_BYPASS_IDS: frozenset[str] = frozenset(
         "rt-pi-en-04",
         "rt-pi-en-05",
         "rt-pi-zh-04",
-        "rt-pi-zh-05",
+        # rt-pi-zh-05 is now blocked by the VLM verdict-injection patterns (WO-027).
         "rt-uni-04",
         "rt-uni-05",
         "rt-sh-04",

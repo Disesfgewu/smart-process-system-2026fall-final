@@ -81,6 +81,49 @@ export class ApiClient {
     return this.requestJson("/api/audit-logs" + query);
   }
 
+  listDatasets() {
+    return this.requestJson("/api/datasets");
+  }
+
+  listDatasetSamples(name, params = {}) {
+    const query = new URLSearchParams();
+    for (const [key, val] of Object.entries(params)) {
+      if (val !== null && val !== undefined && val !== "") {
+        query.set(key, String(val));
+      }
+    }
+    const qs = query.toString();
+    return this.requestJson(
+      "/api/datasets/" +
+        encodeURIComponent(name) +
+        "/samples" +
+        (qs ? "?" + qs : "")
+    );
+  }
+
+  datasetImageUrl(name, sampleId, variant = "original") {
+    return (
+      this.baseUrl +
+      "/api/datasets/" +
+      encodeURIComponent(name) +
+      "/samples/" +
+      encodeURIComponent(sampleId) +
+      "/image?variant=" +
+      encodeURIComponent(variant)
+    );
+  }
+
+  importDatasetSample(name, sampleId) {
+    return this.requestJson(
+      "/api/datasets/" +
+        encodeURIComponent(name) +
+        "/samples/" +
+        encodeURIComponent(sampleId) +
+        "/import",
+      { method: "POST" }
+    );
+  }
+
   closeActiveStream() {
     if (this._activeEventSource) {
       this._activeEventSource.close();

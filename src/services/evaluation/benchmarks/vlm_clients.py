@@ -16,13 +16,13 @@ from PIL import Image
 
 from src.core.config import write_atomic
 from src.schemas.common import BBox
+from src.schemas.inspection import VisualCheckResult
 from src.services.evaluation.benchmarks.base import SampleItem, compute_auroc
 from src.services.evaluation.benchmarks.vlm_prompts import (
     AGY_PRINT_TIMEOUT,
     DEFAULT_CLI_TIMEOUT,
     DEFAULT_MODELS_CONFIG_PATH,
     PATCHCORE_THRESHOLD,
-    RETRY_FORMAT_SUFFIX,
     UNPARSED_AUROC_SCORE,
     V3_CROP_MAX_SCALE,
     V3_CROP_TARGET_LONG_SIDE,
@@ -32,10 +32,9 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PatchCoreObservation,
     PromptStrategy,
     SampleEvalRecord,
-    VlmDecision,
     _crop_filename,
-    parse_vlm_response,
 )
+from src.services.llm.vlm_response import RETRY_FORMAT_SUFFIX, parse_vlm_response
 from src.services.vision.base import VisionBackend, crop
 
 logger = logging.getLogger(__name__)
@@ -272,7 +271,7 @@ async def evaluate_vlm_sample(
 
     raw_responses: list[str] = []
     durations: list[float] = []
-    decision: VlmDecision | None = None
+    decision: VisualCheckResult | None = None
     last_error: str | None = None
 
     for attempt_idx, prompt in enumerate(prompts):

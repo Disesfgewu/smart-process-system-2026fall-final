@@ -45,10 +45,8 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     DEFAULT_OUTPUT_PATH,
     DEFAULT_SEED,
     DEFAULT_TMP_DIR,
-    JSON_FORMAT_INSTRUCTION,
     PATCHCORE_NUM_REFERENCES,
     PATCHCORE_THRESHOLD,
-    RETRY_FORMAT_SUFFIX,
     UNPARSED_AUROC_SCORE,
     V3_CROP_MAX_SCALE,
     V3_CROP_TARGET_LONG_SIDE,
@@ -62,11 +60,14 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PureVlmStrategy,
     SampleEvalRecord,
     SkillChecklistVlmStrategy,
-    VlmDecision,
-    parse_vlm_response,
     render_dry_run,
     sample_category_split,
     validate_split_disjointness,
+)
+from src.services.llm.vlm_response import (
+    JSON_FORMAT_INSTRUCTION,
+    RETRY_FORMAT_SUFFIX,
+    parse_vlm_response,
 )
 from src.services.vision.base import VisionBackend
 from src.services.vision.patchcore import PatchCoreBackend
@@ -502,7 +503,6 @@ __all__ = [
     "VlmBenchmark",
     "VlmCallable",
     "VlmClient",
-    "VlmDecision",
     "build_agy_router_config",
     "build_patchcore_baseline_records",
     "build_parser",

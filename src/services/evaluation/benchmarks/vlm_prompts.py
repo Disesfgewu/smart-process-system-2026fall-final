@@ -1,16 +1,17 @@
-"""Data models, deterministic sampling, prompt strategies, and parser for VLM benchmark."""
+"""Data models, deterministic sampling, and prompt strategies for the VLM benchmark.
+
+The reply-format contract and JSON parser live in src.services.llm.vlm_response.
+"""
 
 from __future__ import annotations
 
-import json
-import math
 import random
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 from src.schemas.common import BBox
 from src.services.evaluation.benchmarks.base import (
@@ -22,6 +23,7 @@ from src.services.evaluation.benchmarks.base import (
     scan_loco_split_items,
     sha256_file,
 )
+from src.services.llm.vlm_response import JSON_FORMAT_INSTRUCTION, RETRY_FORMAT_SUFFIX
 
 DEFAULT_CATEGORIES: tuple[str, ...] = ("splicing_connectors", "pushpins")
 DEFAULT_N_PER_CLASS = 10
@@ -68,24 +70,6 @@ CATEGORY_CHECKLISTS: dict[str, str] = {
     ),
 }
 
-JSON_FORMAT_INSTRUCTION = (
-    "請勿修改任何檔案或執行 shell 指令，只需讀圖並判定。\n"
-    "請只回覆一個 JSON 物件（不要加上其他說明文字或 markdown 程式碼圍欄），格式如下：\n"
-    '{"defect": true 或 false, '
-    '"confidence": 0.0 到 1.0 的數字（對上述 defect 判定的信心分數，越確定越接近 1.0；'
-    '若判定為良品 defect=false 且非常確定，confidence 也應接近 1.0）, '
-    '"reason": "簡短中文說明判定依據"}'
-)
-
-RETRY_FORMAT_SUFFIX = (
-    "\n\n【格式修正重試】上一次回覆無法解析為合法 JSON 物件。"
-    "請務必只輸出單一純 JSON 物件，不要任何 markdown 圍欄、前綴或後綴說明，"
-    '必須包含鍵名與型別：{"defect": true|false, "confidence": 0.0..1.0, "reason": "..."}。'
-)
-
-_CODE_FENCE_RE = re.compile(r"```(?:json)?\s*([\s\S]*?)```", flags=re.IGNORECASE)
-
-
 class AnomalyKind(StrEnum):
     """Ground-truth subtype of an MVTec LOCO sample."""
 
@@ -128,15 +112,6 @@ class CategorySplit:
             + tuple((item, AnomalyKind.LOGICAL) for item in self.test_logical)
             + tuple((item, AnomalyKind.STRUCTURAL) for item in self.test_structural)
         )
-
-
-@dataclass(frozen=True)
-class VlmDecision:
-    """Validated JSON fields parsed from an untrusted VLM text response."""
-
-    defect: bool
-    confidence: float
-    reason: str
 
 
 @dataclass(frozen=True)
@@ -493,98 +468,6 @@ CONFIG_STRATEGIES: dict[EvalConfigName, PromptStrategy] = {
     EvalConfigName.V2: SkillChecklistVlmStrategy(),
     EvalConfigName.V3: PatchCoreVlmStrategy(),
 }
-
-
-def _validate_decision_payload(obj: Any) -> tuple[VlmDecision | None, str | None]:
-    if not isinstance(obj, dict):
-        return None, f"expected JSON object, got {type(obj).__name__}"
-
-    if "defect" not in obj:
-        return None, "missing required field 'defect'"
-    raw_defect = obj["defect"]
-    if not isinstance(raw_defect, bool):
-        return None, f"field 'defect' must be boolean, got {type(raw_defect).__name__}"
-
-    if "confidence" not in obj:
-        return None, "missing required field 'confidence'"
-    raw_conf = obj["confidence"]
-    if isinstance(raw_conf, bool) or not isinstance(raw_conf, (int, float)):
-        return None, f"field 'confidence' must be numeric, got {type(raw_conf).__name__}"
-    conf = float(raw_conf)
-    if not math.isfinite(conf) or conf < 0.0 or conf > 1.0:
-        return None, f"field 'confidence' must be finite in [0, 1], got {raw_conf!r}"
-
-    if "reason" not in obj:
-        return None, "missing required field 'reason'"
-    raw_reason = obj["reason"]
-    if not isinstance(raw_reason, str):
-        return None, f"field 'reason' must be string, got {type(raw_reason).__name__}"
-
-    return VlmDecision(defect=raw_defect, confidence=conf, reason=raw_reason.strip()), None
-
-
-def _extract_json_objects(text: str) -> list[Any]:
-    """Safely scan text for JSON objects using stdlib JSONDecoder.raw_decode."""
-    decoder = json.JSONDecoder()
-    found: list[Any] = []
-    pos = 0
-    length = len(text)
-    while pos < length:
-        brace_idx = text.find("{", pos)
-        if brace_idx == -1:
-            break
-        try:
-            obj, end_idx = decoder.raw_decode(text, brace_idx)
-        except json.JSONDecodeError:
-            pos = brace_idx + 1
-            continue
-        found.append(obj)
-        pos = max(end_idx, brace_idx + 1)
-    return found
-
-
-def parse_vlm_response(raw_text: str) -> tuple[VlmDecision | None, str | None]:
-    """Parse an untrusted VLM text response into a validated VlmDecision."""
-    if not isinstance(raw_text, str) or not raw_text.strip():
-        return None, "empty response"
-
-    stripped = raw_text.strip()
-    last_error = "no valid JSON object found"
-
-    try:
-        direct = json.loads(stripped)
-    except json.JSONDecodeError:
-        direct = None
-    if direct is not None:
-        decision, err = _validate_decision_payload(direct)
-        if decision is not None:
-            return decision, None
-        last_error = err or last_error
-
-    for match in _CODE_FENCE_RE.finditer(stripped):
-        block = match.group(1).strip()
-        if not block:
-            continue
-        try:
-            parsed_block = json.loads(block)
-        except json.JSONDecodeError:
-            candidates = _extract_json_objects(block)
-        else:
-            candidates = [parsed_block]
-        for candidate in candidates:
-            decision, err = _validate_decision_payload(candidate)
-            if decision is not None:
-                return decision, None
-            last_error = err or last_error
-
-    embedded = _extract_json_objects(stripped)
-    for candidate in reversed(embedded):
-        decision, err = _validate_decision_payload(candidate)
-        if decision is not None:
-            return decision, None
-        last_error = err or last_error
-
-    return None, last_error
 
 
 def render_dry_run(

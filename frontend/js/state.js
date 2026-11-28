@@ -3,6 +3,7 @@ export class Store {
     return {
       verdict: null,
       overlay: null,
+      locate: null,
       sensor: null,
       citations: [],
       dagNodes: [],
@@ -10,6 +11,10 @@ export class Store {
       dagNodeStates: new Map(),
       dagNodeVerdicts: new Map(),
     };
+  }
+
+  static emptyDatasetFilters() {
+    return { category: "", split: "", label: "", anomaly_kind: "" };
   }
 
   constructor() {
@@ -25,6 +30,13 @@ export class Store {
     this.pendingApprovalId = null;
     this.pendingApprovalKind = null;
     this.globalStatus = { label: "待機", kind: "" };
+    this.activeTab = "inspect";
+    // Dataset browser: summaries, active dataset, filters, current page, enlarged sample.
+    this.datasets = [];
+    this.datasetName = null;
+    this.datasetFilters = Store.emptyDatasetFilters();
+    this.datasetPage = { items: [], total: 0, limit: 48, offset: 0 };
+    this.datasetSelectedSample = null;
     // Per-session results (verdict, evidence, DAG); only the selected session's entry is rendered.
     this.sessionResults = new Map();
     this._listeners = new Set();
@@ -75,6 +87,45 @@ export class Store {
   setGlobalStatus(label, kind = "") {
     this.globalStatus = { label, kind };
     this._notify("status");
+  }
+
+  setActiveTab(tabId) {
+    if (this.activeTab === tabId) return;
+    this.activeTab = tabId;
+    this._notify("tab");
+  }
+
+  setDatasets(summaries) {
+    this.datasets = Array.isArray(summaries) ? summaries : [];
+    if (!this.datasets.some((d) => d.name === this.datasetName)) {
+      this.datasetName = this.datasets[0] ? this.datasets[0].name : null;
+    }
+    this._notify("datasets");
+  }
+
+  setDatasetName(name) {
+    this.datasetName = name || null;
+    this.datasetFilters = Store.emptyDatasetFilters();
+    this._notify("datasets");
+  }
+
+  getActiveDataset() {
+    return this.datasets.find((d) => d.name === this.datasetName) || null;
+  }
+
+  setDatasetFilter(key, value) {
+    this.datasetFilters = { ...this.datasetFilters, [key]: value || "" };
+    this._notify("datasetFilters");
+  }
+
+  setDatasetPage(page) {
+    this.datasetPage = page || { items: [], total: 0, limit: 48, offset: 0 };
+    this._notify("datasetPage");
+  }
+
+  setDatasetSelectedSample(sample) {
+    this.datasetSelectedSample = sample || null;
+    this._notify("datasetLightbox");
   }
 
   setBusy(busy) {

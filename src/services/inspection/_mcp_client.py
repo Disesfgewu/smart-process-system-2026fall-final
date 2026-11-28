@@ -140,7 +140,7 @@ def _extract_node_evidence(
 ) -> tuple[bool, bool, int, bool]:
     """Extract (visual_hit, has_exemplar, n_conditions, conditions_hold) for a DAG node."""
     has_exemplar = spec.exemplar_id is not None
-    visual_hit = detection is not None and detection.matched
+    visual_hit = detection is not None and detection.visual_hit
     n_conditions = len(spec.sensor_conditions)
     conditions_hold = (
         sensor is not None and all(holds(cond, sensor) for cond in spec.sensor_conditions)

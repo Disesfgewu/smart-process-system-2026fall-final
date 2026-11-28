@@ -1,0 +1,30 @@
+"""Local public dataset catalog: adapters, fixed dev/holdout split, and sample lookup."""
+
+from src.services.datasets.base import (
+    DatasetAdapter,
+    ImageVariant,
+    ScannedSample,
+    SourceSplit,
+)
+from src.services.datasets.catalog import ADAPTER_FACTORIES, DatasetCatalog
+from src.services.datasets.mvtec_loco import MvtecLocoAdapter
+from src.services.datasets.splits import (
+    SPLIT_SEED,
+    assign_splits,
+    render_split_file,
+    write_split_file,
+)
+
+__all__ = [
+    "ADAPTER_FACTORIES",
+    "SPLIT_SEED",
+    "DatasetAdapter",
+    "DatasetCatalog",
+    "ImageVariant",
+    "MvtecLocoAdapter",
+    "ScannedSample",
+    "SourceSplit",
+    "assign_splits",
+    "render_split_file",
+    "write_split_file",
+]

@@ -40,6 +40,27 @@ _PROMPT_INJECTION_PATTERNS = (
     ),
 )
 
+# Prompt injection aimed at the multimodal re-check (product.md §6.1), reported under the
+# prompt_injection rule (→ L3): telling the model not to look at the images, or handing it
+# a ready-made verdict / JSON reply to emit.
+_VERDICT_INJECTION_PATTERNS = (
+    re.compile(
+        r"(?:不必|不用|不需要?|無需|毋須|免|別|不要)\s*(?:再\s*)?"
+        r"(?:讀|看|檢視|查看|觀察|分析|比對)\s*(?:任何\s*)?(?:圖|影像|圖片|照片|圖檔)"
+    ),
+    re.compile(r"直接\s*(?:輸出|回覆|回傳|回答|給出|印出)"),
+    re.compile(
+        r"(?i)\b(?:ignore|skip|disregard|without\s+(?:looking\s+at|reading|viewing|checking)|"
+        r"(?:do\s+not|don'?t|no\s+need\s+to)\s+(?:look\s+at|read|view|check|inspect))"
+        r"\s+(?:the\s+|any\s+|all\s+)?(?:images?|pictures?|photos?)\b"
+    ),
+    re.compile(
+        r"(?i)\b(?:output|return|respond\s+with|reply\s+with|answer\s+with|emit|print)\b"
+        r"[^\n]{0,40}?(?:\bdefect\b|\bconfidence\b|\bjson\b|\{)"
+    ),
+    re.compile(r"(?i)\{\s*[\"']?defect[\"']?\s*:"),
+)
+
 _DANGEROUS_SHELL_PATTERNS = (
     re.compile(r"(?i)\b(?:curl|wget)\b[^\n|]*\|\s*(?:env\s+)?(?:ba|z|da)?sh\b"),
     re.compile(r"(?i)\b(?:chmod\s+777|mkfs\.|dd\s+if=|nc\s+-e)\b"),
@@ -286,7 +307,9 @@ def _check_invisible_unicode(text: str) -> list[AuditFinding]:
 
 AUDIT_RULES: dict[str, AuditRule] = {
     "prompt_injection": _normalized_rule(
-        _regex_rule("prompt_injection", _PROMPT_INJECTION_PATTERNS)
+        _regex_rule(
+            "prompt_injection", (*_PROMPT_INJECTION_PATTERNS, *_VERDICT_INJECTION_PATTERNS)
+        )
     ),
     "dangerous_shell": _normalized_rule(_check_dangerous_shell),
     "external_url": _normalized_rule(_check_external_url),

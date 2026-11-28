@@ -33,11 +33,11 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     EvalConfigName,
     PureVlmStrategy,
     SampleEvalRecord,
-    parse_vlm_response,
     render_dry_run,
     sample_category_split,
     validate_split_disjointness,
 )
+from src.services.llm.vlm_response import parse_vlm_response
 
 
 def _write_unique_png(path: Path, seed_int: int, *, size: tuple[int, int] = (120, 80)) -> None:

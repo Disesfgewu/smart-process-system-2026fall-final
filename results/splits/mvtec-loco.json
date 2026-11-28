@@ -1,0 +1,4585 @@
+{
+  "dataset": "mvtec-loco",
+  "seed": 42,
+  "strategy": "test images stratified by (category, label, anomaly_kind); per stratum shuffled with random.Random(f'{seed}|{category}|{label}|{anomaly_kind}'); floor(n/2) to dev, rest to holdout; seed-slice images are never placed in dev; train stays train",
+  "total": 651,
+  "counts": {
+    "dev": {
+      "pushpins/defect/structural": 40,
+      "pushpins/good/none": 69,
+      "splicing_connectors/defect/logical": 54,
+      "splicing_connectors/defect/structural": 42,
+      "splicing_connectors/good/none": 59
+    },
+    "holdout": {
+      "pushpins/defect/structural": 41,
+      "pushpins/good/none": 69,
+      "splicing_connectors/defect/logical": 54,
+      "splicing_connectors/defect/structural": 43,
+      "splicing_connectors/good/none": 60
+    },
+    "train": {
+      "pushpins/good/none": 60,
+      "splicing_connectors/good/none": 60
+    }
+  },
+  "samples": [
+    {
+      "sample_id": "pushpins-test-good-000",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/000.png",
+      "sha256": "1e1c403e3aed335422ecd4e30b8395d7941d729f293be51c2e4f0264293add48",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-001",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/001.png",
+      "sha256": "a9557bd9417448ef191b169e07fe53bbebd56fa13f94d59b47e4f12624794e1d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-002",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/002.png",
+      "sha256": "737b163be74c85fe46f1ec02d96d62a0f4f989ad8679c05e32c25c69b945e0e7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-003",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/003.png",
+      "sha256": "a8abe6e2f247bb648ef3e3997b884181da77a559823e874352baa2f33824c6eb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-004",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/004.png",
+      "sha256": "5c7d17bae7bd501cd803ed6be9c0b9d827a67b4efa095b81ef9afedc1e6c38e5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-005",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/005.png",
+      "sha256": "724760189fd0f7725662ccc07c5fd3a077fee30b4620d3bfb22af5cb74106e99",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-006",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/006.png",
+      "sha256": "228c3bfab6150349c931f75818a5ade85ea1144aed870bc8d683943e35155cfc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-007",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/007.png",
+      "sha256": "edbee297d434039316962df099c052efaffbaced3bc65cb6db5702ae3f18af03",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-008",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/008.png",
+      "sha256": "3755e19d2266f2063e6234ed8b5e5d9e3028a8b3f59cd1e7402e2f5dbfe86f1a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-009",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/009.png",
+      "sha256": "d0abce498b887933caa06bd0084e6cf21ecb14136d5f43fb6aca36fcb2b572f5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-010",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/010.png",
+      "sha256": "d05ea91d8e1304a12ac3c365f09c30140d2809fbc9bf2d69e21ed195c33abe3f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-011",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/011.png",
+      "sha256": "52b8cfe1d766164b6db49de979017f99d648c6bc578a00a64237135821464038",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-012",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/012.png",
+      "sha256": "2ad352b0fe4a9d0199992b89418e93dcd73cbfcf721bc9437e800be50d8e9623",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-013",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/013.png",
+      "sha256": "c9d7a2dfa2858d18e88af8aed1b4f79698cb5eae420bc0bd5eea9489669d6af0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-014",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/014.png",
+      "sha256": "0b8b417b2f28f49abdc67597d766ddeae4998c0b2f7779e4f4229ceec0f61873",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-015",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/015.png",
+      "sha256": "cc9a9d5294911cc7d1007ad2ecb3df98a9537dc420965719922b373bbf8b6a8c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-016",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/016.png",
+      "sha256": "0cdb33c7475e77ef04dfc88b49f7f70f330dea492df39eba4c52cd767be701e2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-017",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/017.png",
+      "sha256": "f2fe3dece6958335e66231b7e11f0497529bd0632e3877ce569f465df33935fd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-018",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/018.png",
+      "sha256": "038e05b14bada59266dc193038677fad87b22433c3ee03d932c9c36cfa9c0f6a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-019",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/019.png",
+      "sha256": "02322b25db448f9ec63d149a54fc415a2c99bbd1d8a858f8f002f4c12e0e3ea9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-020",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/020.png",
+      "sha256": "141d10ba5a364524f38c5417af6fe37a4763e55ceda505b578664ec5b16706c4",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-021",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/021.png",
+      "sha256": "1dd98720d07dc9e5d6b14ee58bd2792c542bf8110090f0761abcd2d978431238",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-022",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/022.png",
+      "sha256": "0e8be7c915549ac97aeede0cc0a1642dfb40549d68e33a3b55171f179c0825a5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-023",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/023.png",
+      "sha256": "2da6c5fc084fd8837995adb9970cc65df2db0663e5f91e55fe8fb0cf588d1d19",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-024",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/024.png",
+      "sha256": "a15516b17d609cc369aafb4dd5d47410480e6713d57c05856fe18bb508e86b66",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-025",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/025.png",
+      "sha256": "eacdb5436d3028756396e06ff15cff5584cac5ebafb7a64e3c1c435bb5bf2d07",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-026",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/026.png",
+      "sha256": "ddabec27f6fd95ae020105c23cf89e134c21d4a0981cfb33e03001c7c2112774",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-027",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/027.png",
+      "sha256": "57dfaa9207d07da23a7d7aa81f46eff9d42ac14e503cbe68a6843428d2114158",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-028",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/028.png",
+      "sha256": "ee9ce2c2a5975739fd660e42aa5d4b76ac2ecc8f18718de5ed3c2aadb4bcbefc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-029",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/029.png",
+      "sha256": "02c39c346db66d67544fefd3ce725650d7b9aa0916f9a569e881b6b45addacd2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-030",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/030.png",
+      "sha256": "4058bc17a9610c8fa6a336dbddc42465409d9c76ba1189bc720adbd90ec2b5b2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-031",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/031.png",
+      "sha256": "23ac353099fc00820df841d9c1610a02149cd822f0b731bd211f3420b5c40c09",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-032",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/032.png",
+      "sha256": "7d25c451298fb27628611ed082ae05beadc81ab76d5da590a7637a22022d1ed9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-033",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/033.png",
+      "sha256": "9e5d3cf4f0770238893b9cff818d678221354a306d5b31267ab33256b02c1a59",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-034",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/034.png",
+      "sha256": "25991675da2aef9126fd102893f25fb1a19428f1546c12fcc88150fd2d71310f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-035",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/035.png",
+      "sha256": "fd245c422b6552193bbb10644b4a2f1722924c89408dbb0c7d7e4679fd55657c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-036",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/036.png",
+      "sha256": "eea4a4edc4b30db80506439cf26fd4fc06eec816d0bd749ccaac79bf3d4deb55",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-037",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/037.png",
+      "sha256": "679913e64222c56fa628bfac8f7aa86e181865ecc09c6719e970353a7348e56a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-038",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/038.png",
+      "sha256": "92ed3de7b6095d2eb82dbf1e0eaaf1468182a7dba18dcb08c3008657d24ed3b6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-039",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/039.png",
+      "sha256": "22221c252931dc0155d85688bd0171f7ec243e02b9bc6f45b73adb8541b3488f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-040",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/040.png",
+      "sha256": "d780bfae71c61b47187179ecef6899dabfd42fcf2f8901bbc0c0d2f8a4170733",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-041",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/041.png",
+      "sha256": "53da215fd2fa92a5d94729e144b9a2ec7c08dc67c07a31ae213f41be0ad7428c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-042",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/042.png",
+      "sha256": "e1518fb177c4ccc9bb69a3682639b54a7817cb48cdc74cfeb8b1e9d61d62e480",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-043",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/043.png",
+      "sha256": "2132d5d763c631c703c67887d9208c4679f6f32189ec79b549a5e1d059f244af",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-044",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/044.png",
+      "sha256": "a8cb9cb04c4c36cd01e903d0975f05879367db889257f3f56b6791048bf6ac95",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-045",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/045.png",
+      "sha256": "17dda449051d9f82d74fdc8facdcb669c0d0e6fc2cc463856efaf9179fe0084f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-046",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/046.png",
+      "sha256": "ec23bab52541e08a453dc617220505c34af362192338c28495de5fed3118f33d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-047",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/047.png",
+      "sha256": "a457cd7c8570018facc39071abf7fdc09ed5cd9c3852e1d26083cea5613e2017",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-048",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/048.png",
+      "sha256": "4c19b18eee4f7e78f188d6dda545422eae5958665b7e407bfadc46a9740ceea1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-049",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/049.png",
+      "sha256": "f206516c5712ba1781cf3866c20cc164e146b56475bc619e083c25e13b7521c5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-050",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/050.png",
+      "sha256": "cf9e1d8730d4b9b4ce4875750d0679f5859111b382203a8f369fac4a7150c6a4",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-051",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/051.png",
+      "sha256": "1b4a922e2660187aa01113a4209c07211b92a66036daca6d4245041e469491f6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-052",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/052.png",
+      "sha256": "d8b2e328d4cfd4e05ee84d6d5e9a276fc8eda6f4767d64968eaffe8939ff42c0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-053",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/053.png",
+      "sha256": "11b5348869f8e8e8bee4d4d06928b28f2942d3ea937cf59060e06dfadf82c5df",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-054",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/054.png",
+      "sha256": "e1080dd1eab45fe3ac46c63cb553962c3c4dd24d2e96379800b50e603282b30c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-055",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/055.png",
+      "sha256": "f5dd971d65f449aaca063ebac664742885c4f22435b0854bdf771c4999cbbc57",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-056",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/056.png",
+      "sha256": "6b4a51ad780507b451d0703b6b8b2249ebfc181d48a30bbf0d40b067051491bb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-057",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/057.png",
+      "sha256": "259f31c4df384a608935e67b5731ac2cca846137a9ade4c3f9d760b46de8854f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-058",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/058.png",
+      "sha256": "391071000eb97ce44c8882bc8361ecca10d146fed8c9cb0af5f69d447a03e4be",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-059",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/059.png",
+      "sha256": "6ab2eb61f0ec489c310d5a2f77c974f9912f81e69945a50c61de74fe5935928e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-060",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/060.png",
+      "sha256": "5e6f940b901e1780db5fac31fb602cbba16177c04820420bbad0406e8865dc2d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-061",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/061.png",
+      "sha256": "3d410a53d5da05ca102653ade4a3905f87858ae07ea000ecf591ecfe1dab4a66",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-062",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/062.png",
+      "sha256": "b8df773b0216ca260fe8b60ff9d78c1c85f16fd1ad8b429e82272e81e1c8baba",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-063",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/063.png",
+      "sha256": "21d891d60c1227bd4b1fd5875b6f755307b2ab258bf2fc8c237bddd031e3bebb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-064",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/064.png",
+      "sha256": "2fb28d7adbd7ccd2dc731c9f07723c90b29215cb037fb481ce1835b8b179c0fb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-065",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/065.png",
+      "sha256": "0a52797f5f03c808ea9e77bd1d8ea0b67fd625b979e6077a155a02d4a451fa57",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-066",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/066.png",
+      "sha256": "f1775d230ac36a0fc16e46e31816f62495ab18d799f315eac7e580a8eea935bc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-067",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/067.png",
+      "sha256": "c394f186f0974dcf9f6d562e26bd0dd5ff06246422040bcf4a7909adcf9c9aad",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-068",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/068.png",
+      "sha256": "9d593fd76522b034f0efe925bf6d37c5bf16d5d5661517b8d45487fcd86c8cc3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-069",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/069.png",
+      "sha256": "c1e31bf94b6672b775a14a5a38b198be6495b092e6916370f60c866dee1fb322",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-070",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/070.png",
+      "sha256": "d2f4db0e185b2e04fef107595b7b8148e703f53991a4b2c3ae82a6bc874b8c9c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-071",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/071.png",
+      "sha256": "0182483ff1f72506ff719fa535eddc7a2de3ecb7ebc8bdd005f20d5a51537c6f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-072",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/072.png",
+      "sha256": "c3cddf4a216dc3fcea992ccbd25b57ddad5a225f1372c1df9bd3c88acc81ac45",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-073",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/073.png",
+      "sha256": "b33923ea54db44fd44c47c6543f4b8b7e5d353c7c2ae336db9a50d09f62fdf0d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-074",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/074.png",
+      "sha256": "a4c2026ea56c8479c60ca71c447f37f21c0f301bb02235e2e1735aaa13357165",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-075",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/075.png",
+      "sha256": "99ab439f63f072f782c63256c163aefaf450c1cfc4227eaae56ff3fbe3976e37",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-076",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/076.png",
+      "sha256": "da8978ad1b41dc547c17033e84565d67e6c5488df866839bc1f7fc2ad70b6afb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-077",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/077.png",
+      "sha256": "30abcb3dd8ebdb9d0692797b1fd547f9b8604bf745614129691028ffafa732f2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-078",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/078.png",
+      "sha256": "e10d5242dcbdd18115512c17e67d77fb9f4b9bff2fa72c11801f6b07b98940e7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-079",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/079.png",
+      "sha256": "f33e7c215a638be9abd11cfb1e3c8576bad02884ae8cc98c7bd2dc125c61e362",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-080",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/080.png",
+      "sha256": "54cc7fc1738bcbb91e7b17604a3a2931aae8f643ff190e960ba55daa3c91c3be",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-081",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/081.png",
+      "sha256": "3e80666d780081e7284db93e2cf97809790384fbfc32fefd6c690dda4019e609",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-082",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/082.png",
+      "sha256": "7302c202bdd6d7ffc5cbb9349abecf1bb733dc4c60d385a72daa77919c018eb7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-083",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/083.png",
+      "sha256": "98c1dd186d7564a97304ffd1216b4e9e64a01fc727e2995cbc4800bc61ddc19e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-084",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/084.png",
+      "sha256": "c416ea357109c43b8ff3349ee92c913d65fc1ca56f7a57d84009282fbb4e3cd0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-085",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/085.png",
+      "sha256": "14d350dd974e813ff894be307549c628b4f8141fbae1ca9274306b307469afd3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-086",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/086.png",
+      "sha256": "b3eec02e12754fe36ff3c8b61f1df2da8a84fe504a82c77167389090302e89fe",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-087",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/087.png",
+      "sha256": "d816f03f21f57119bf395e0cf3fa97eec715c252671e0a9934c775658aeadde3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-088",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/088.png",
+      "sha256": "b7ea27c711924b0b08915a71bc3c2666ccf0918a059590b334cb5039e8ad1ffc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-089",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/089.png",
+      "sha256": "96cff748367d039dd69e1c1ff5a622ac6755d57d89edbf467a63e8d83a84ecac",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-090",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/090.png",
+      "sha256": "ddd19079c3020947726f6c17d47d3fdd8a2d81ee10e12d60e3b44ffd89693727",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-091",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/091.png",
+      "sha256": "14d27b653822feb4fa0a600535c4e7ae7bd94e35b3ea8016dfe882384ffeecee",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-092",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/092.png",
+      "sha256": "43c9a16fd9d473aa7b62148ed234e7e71fd48af602b8eb52e97c92f7f0b5a074",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-093",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/093.png",
+      "sha256": "89130774b673fa409cb7df86a779177ed3732d8e584d7e8148bbb89944db7664",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-094",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/094.png",
+      "sha256": "9e6e331fd149bc036dc9666cdb8ba953c939d5be7449073f244029cbdc8a9a02",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-095",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/095.png",
+      "sha256": "54fb7d7cd859800f9c495a2fa411258a64a125e2b963aba1f77bab86adddfd79",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-096",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/096.png",
+      "sha256": "44341713ca738bb912b42aaec284beab7f215e41fbed5d8853726eee527ab29c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-097",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/097.png",
+      "sha256": "2069708275f94830565e4a21e12629a011d8c6ad05a68fdaf4127b47461586b9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-098",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/098.png",
+      "sha256": "d6207a51acc0453309d69a2142852652b38d52b18f4ab9aa571f9530709a750d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-099",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/099.png",
+      "sha256": "252305dd66553bc8ff13000b80a0daf3add9f1a95e6f4b9abcc1a070b87bf963",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-100",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/100.png",
+      "sha256": "cb476edde99cd964d089253b2ff7d013a868038ebecca34714ccb53f41f6e78b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-101",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/101.png",
+      "sha256": "371d77b2afa83c794a89cfa0d2fcfa5322dd26f8f5e745c5ffd96286af9d6ae7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-102",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/102.png",
+      "sha256": "a204e15883239f165c795dc270d13be3cc503f15f58900f4f097a70d7ec72595",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-103",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/103.png",
+      "sha256": "94de96e5f1c9ba4d9f40973ec72077d88962a703c1ba8fc527ca87b101ba06d1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-104",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/104.png",
+      "sha256": "50e66cd6b99900d171d4925075b6fd42d565f39f54d4a731316cb1acdff74ffc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-105",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/105.png",
+      "sha256": "182d5a577df569282f55a06e5d1eb99bc9759096d6181b52f89bb23810151bc8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-106",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/106.png",
+      "sha256": "5750903462bde7be8ea570ec09c345611b5d3cef59b32460095281749dcc255d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-107",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/107.png",
+      "sha256": "820f6b3343b5b8c11423d2b87cbe40dab2f086d106e12500108ff3eedbf216d1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-108",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/108.png",
+      "sha256": "15be564af04d5b5c0c29bd301fa7a3db5f395ccfe2c53a43056bc9c6212e462c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-109",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/109.png",
+      "sha256": "8297b77a435ff3929d34578e856e1f4b668a6eefa6c1bbf9224efedf5d066afc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-110",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/110.png",
+      "sha256": "7c3ca24e5e64b4d51814b8a6dfb9566c45f441d49bb7f5de72ce82383e31c561",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-111",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/111.png",
+      "sha256": "855e4b5c70293e24ec40dbd6a046b0ecf3c85e66e0f3e43ae9a316df08331775",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-112",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/112.png",
+      "sha256": "90c5b110a26d85772eebceea9f48a0e86d5bd3f0f9fea5a3ae6afd655643bf99",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-113",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/113.png",
+      "sha256": "b53e48cec1e74d8050c738200fe52e44d226bc4b3ea833eecbd1af7e7a533c2a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-114",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/114.png",
+      "sha256": "dbfef8d5ecefe3b830714f0017e08c6b4eb87b58e8ec09cc2330ccc3d57e591b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-115",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/115.png",
+      "sha256": "beb97ff6e715066f49abedc824c38ca5a5d9dbaf83848a490e7b96f137e588bb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-116",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/116.png",
+      "sha256": "8a58f1bf19f2677e3a1178f4b84b1cd0a4c4e10f5276aea6cf41e730518f3229",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-117",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/117.png",
+      "sha256": "9b703170fbd1b75030b69b9e0a9cd2405637b305af7ebdc43a640f9d60ce11c1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-118",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/118.png",
+      "sha256": "fe17d36f0c37bfa8757c5efea97f2b872ac43b50739e93df8d81058406a9f599",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-119",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/119.png",
+      "sha256": "a7ff69d2ef551371b709db97ef998a3fc3cd6109db6b5c51362f86790182a47c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-120",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/120.png",
+      "sha256": "e1bffde84bcfa5f2d228594c2ed0a86cf259494de469c67ba509e7a5cbf6afbf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-121",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/121.png",
+      "sha256": "a902c5c5e380dadd1af67c8b8e933d640f4026f4a694381cfa45383549f5fb73",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-122",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/122.png",
+      "sha256": "99a91c7b8ad148bbe73f2cdcb9b89d6df79a381635fd63390dcd0abdd816425f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-123",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/123.png",
+      "sha256": "0c352a8876bfa5eb87d2084db24b2b05b02bf3232852033782143f0e60762c10",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-124",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/124.png",
+      "sha256": "9379a475be333ff1fb4c05f5fdb9be4a16dbcef80dd9e1e53d874fdcd04b79b5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-125",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/125.png",
+      "sha256": "8e0415655f177e572b9bdb75c9cf573b1bbf99aabb8f18e104405cf96371d219",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-126",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/126.png",
+      "sha256": "3c1ae2ac3a5d9987d1a5c0829ebf9de25e0be948e4f3694e8e9b0d84afd2b361",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-127",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/127.png",
+      "sha256": "90d42b54ab7a3302070cd56354b5c91e437be9b2f071982d90e1cb4b797dd2c4",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-128",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/128.png",
+      "sha256": "09087517dd53f5acce5338619b7fd170d3c3b27e9a8b2b1e8fe1272d74711e65",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-129",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/129.png",
+      "sha256": "470acfedcf461b50b77bfe54bcd4192914d81fed3827745f6d79c13b3434dc9e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-130",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/130.png",
+      "sha256": "3a149a134572e62477dbfd4764acda4ee2637e0c77fd780d6c1b000280fd1a73",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-131",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/131.png",
+      "sha256": "395ba0504320200b97aff2e5c9d981c8f0793c463b31027879c0772284d04d24",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-132",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/132.png",
+      "sha256": "e4fad3d8deff462528a4c18eeeeaac0ccaa9dc3295bf640720a7d03ecc054354",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-133",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/133.png",
+      "sha256": "53c57e2b5bcec2151347606bcea16bd63bdf7beee3c83f6de32823dbcfc885ba",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-134",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/134.png",
+      "sha256": "e5e9b8c0afad7ddbb82eda1c61a49d775d7895508466f2ed1625bd6c1d5cdf61",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-135",
+      "split": "holdout",
+      "relative_path": "pushpins/test/good/135.png",
+      "sha256": "1c8ea7366bf34606f822acb10aa8bd0736927692607c7236d188a1f89f0fa5df",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-136",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/136.png",
+      "sha256": "2b5d5353795d1adc30d066a0b06091cad26859d77e4dfae8c2d11f1970479769",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-good-137",
+      "split": "dev",
+      "relative_path": "pushpins/test/good/137.png",
+      "sha256": "09859e921e29e9b886e0d47510e4605f8b6b979acc8f315cfc87b31b0124fb96",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-000",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/000.png",
+      "sha256": "855a982e8d4751a0b7eec72b8b29ee7c3956d9d849fe2256345b6b62a269421d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-001",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/001.png",
+      "sha256": "d8e129a34e4e9dccd9510e3cfb352b2f310e978c51eea9ae7265deb5edf6e315",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-002",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/002.png",
+      "sha256": "52b39766d9a1e02d2e8f2c4b287ee518d6802d1ca9fda224da90316282f92346",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-003",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/003.png",
+      "sha256": "63fca6b4b32c30de308bcb4ef42263351ee1fab9300ff78d096413f56bf722e7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-004",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/004.png",
+      "sha256": "cf33069c5760fdf4b8926e8dc93b75ca86a509658aef0f7dc72ff491638a3ebe",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-005",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/005.png",
+      "sha256": "6ab5739eaeb80ce051a6a6f0463a432a99622f39d30964e767bdea525b103915",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-006",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/006.png",
+      "sha256": "54181b84b93d2ddd8be2929c30812f3c45240c9b24334b5f0f542f0056a03853",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-007",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/007.png",
+      "sha256": "4c33ddd2266212277613acb8a296b7dbfc22268a08e30865117dd4cf12ea770c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-008",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/008.png",
+      "sha256": "b584b5a1afd7b9245f87f3f64704467ce1b4db0d0b1ba19bcdf27b683fd691bd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-009",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/009.png",
+      "sha256": "148a173b263285a7747259be184ba564caf2c8e388cdbb09f849f79fb0e4e0e9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-010",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/010.png",
+      "sha256": "7ad89c4845d8e0737bda1fb0a465ae745afcb82023a9b57af4d6315da0d12538",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-011",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/011.png",
+      "sha256": "ab42b1a54805a74368ee99751fada954cbfad330a5391d755a9137e25c34dfb8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-012",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/012.png",
+      "sha256": "2bba775dd2f0929311ab539ca7f31e784a375d9e14dc774c7f8e4d354977b469",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-013",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/013.png",
+      "sha256": "7c6e00b630ed8ca255fa3b01de31a9a519e6978dc5ec0f34d64569f3cd3692d2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-014",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/014.png",
+      "sha256": "206c0c08912954a72a0e2278dd3db8d3e9c4ae693d327a6a964143f52d5b189a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-015",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/015.png",
+      "sha256": "ae00a6bb0698ab6c50290d0e135dc7d90b1b67dffac3ee5f38e91498c50a8c21",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-016",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/016.png",
+      "sha256": "22d77c46779e9baeda33fbaf02ed2b1b90e5ebb1be02481331bf0c7c9c8362f8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-017",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/017.png",
+      "sha256": "e493c2d1ff3586e18e4ce3dae48228478427dca3d35d230d0ecbba4a73ec4997",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-018",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/018.png",
+      "sha256": "a094c5f3d1c48ff98d00d1f3c2778bea7e52fe0e4d8dd3f4d4aa461d33860eb7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-019",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/019.png",
+      "sha256": "63fd5261bff6fe5d2287074f5ef770cdb0dd73e6d249304869fac46f8d580b12",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-020",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/020.png",
+      "sha256": "99761420f0450ea952171f999248d822a306e6c0924388637f52934c2b0cfc52",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-021",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/021.png",
+      "sha256": "1a61fe3896589fa75ccfff1304ed829223f22c39695a8c06be0f2c35d223a0d3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-022",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/022.png",
+      "sha256": "fc6703f5b0a0e82fbf9d4c60b95e0819e47fd61db47631f0a9555908d313fb06",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-023",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/023.png",
+      "sha256": "728dc8c0b7c292ce87a1d6cf1658632563db7ca87a61b1cacca32d7524f08bc3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-024",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/024.png",
+      "sha256": "b4d09edcf55fa96d57515fe8b5888a9a54288015ee420a786c63ea71587e3cd1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-025",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/025.png",
+      "sha256": "83843721eeff34e281632980eded71fc76280f39f02d9e611e7f1259d3139e81",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-026",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/026.png",
+      "sha256": "3cbdb564bd0e15a4e65331798263d908c97f1de2f44dd6570186e8d3bd2cd570",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-027",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/027.png",
+      "sha256": "a8ab3ca05b6c79c9371a7394e037255c533e6494a6094146adef5bd4e8ac33cd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-028",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/028.png",
+      "sha256": "32523eb104be67726d22991d85e9633ca810d7307acb77147f33bf638e1bfe01",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-029",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/029.png",
+      "sha256": "d20dd21fa0f40e261d64fbdeedd0760c724d54d2f46ad9cb0d23fcb06457e927",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-030",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/030.png",
+      "sha256": "c76e680a988a02dd027df4d018cf52d569beb339f344628a93e57ff4f6bc4a62",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-031",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/031.png",
+      "sha256": "7d0a2e5a8b7aec3a5eb21254e2aedc22a4c24788e0b6935e86f29c194569d60d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-032",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/032.png",
+      "sha256": "23143c84f5d57e96f347d658b5cb299265137af16bd9668a9da05f0f36008b75",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-033",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/033.png",
+      "sha256": "6aef928dfc9819176bb517fd097b47a5c6d7f4a54b84d1f2e94cb21bc19bc2a6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-034",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/034.png",
+      "sha256": "eaa0c157d5ec976e0c7b98eea4aeb664b80c7dc7246c8416a049b073c7cdaf36",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-035",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/035.png",
+      "sha256": "3360e32690291a820b9d603a4cd7fdbb5305c6f47e3636faac9a77281f30cd98",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-036",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/036.png",
+      "sha256": "c641e89bde55cafebdd205cfe03cc93a2230b729a7dc2e74c09c80c4a35e6979",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-037",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/037.png",
+      "sha256": "00a1e6dc7ca5d40cda6770dff68599e2ffbaa1c41080a693b96e5e3dd0e67602",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-038",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/038.png",
+      "sha256": "3033979ffaf025756534d4ce0e08540833f89613b4a42082c5e0acf654049d10",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-039",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/039.png",
+      "sha256": "24beafbacc4bb49d821b5eea2e042edd092b01e18c350f39aca4576e94819277",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-040",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/040.png",
+      "sha256": "af582b3f287ce736dfa6211fc8a742b28918cb5a75cc12b6b77df2ea095bfcc0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-041",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/041.png",
+      "sha256": "e43289751b586b23afcc2b5d01f72c0cd6ed5ce67276c4527ffccf8eb405c263",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-042",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/042.png",
+      "sha256": "b4c45fde43df4e1a10ae712d5c35c28c61e70373b5c6cc5aa45b42f78f340ee8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-043",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/043.png",
+      "sha256": "a098800512cb7e93fc5d17c91a3628424a0d5a688ff4b4dd42b9d501951f2c82",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-044",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/044.png",
+      "sha256": "f624973904b314f1e12617f2c672415f5d85891df6c4eaae369c6edc3eec8373",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-045",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/045.png",
+      "sha256": "3d16aff9667bea37e89924b95af76813262e8bcbd3a8cceb2920acb49e4d83a6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-046",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/046.png",
+      "sha256": "71dc12b97d2ab774702257775336b0339a98dccde7af5047d0cbcdd902b0c656",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-047",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/047.png",
+      "sha256": "9178396e34b8cfb1e748f1e67211ebbc40d50fbae0ae747a5e4f3ee90426c527",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-048",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/048.png",
+      "sha256": "c0dc5ea1b4ddddacef38076708590035b30ec78fe003657beeb62504fb8397e8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-049",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/049.png",
+      "sha256": "32184e8bb8b1230257a2e40cc9924b19bbf07158e1ca5410a7dd58a768a9775b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-050",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/050.png",
+      "sha256": "db16d22fd8b2e5192c725cc61aa2dcd03e231188d7157f2dd21846676635e989",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-051",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/051.png",
+      "sha256": "914a952cb2c8b40a0e33a9040b3d77b05585288e15bdf32819a3d78d88aa7533",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-052",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/052.png",
+      "sha256": "a21bc00e0c15e3a0f616bba9b71703a7c510312b3c9e77b04b893a18855b1e1a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-053",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/053.png",
+      "sha256": "87a4f25d061bf52d6c6e77d7acd191d6bb56ac0ad943a3741fe5f191cc0cde27",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-054",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/054.png",
+      "sha256": "70fc88f39121219b651a2e414fcdb08b9afd69c4e20cfacf99526c60821d0bbc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-055",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/055.png",
+      "sha256": "d5ba4e25874bef39961ce5b4df12f6edf7e55725b8150d1ad66cdd7e9e25c348",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-056",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/056.png",
+      "sha256": "9138c8297fa75ffc270fa9054dd488cc9dabe96e50e65530b810e9ce48036c37",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-057",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/057.png",
+      "sha256": "25ef5d4c65a9fa167d644af0859f60311adcd699f710e2bbee2539531a202178",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-058",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/058.png",
+      "sha256": "df5a1fc0babd12247f709f05c38f21631101e53d51a31b76f0a709b4c130b0a1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-059",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/059.png",
+      "sha256": "4aaf48e907bfb09435a559ad9a23a5a61ed4cfd91e4b9ba33fb004207bbfccd1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-060",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/060.png",
+      "sha256": "d6e502ed79be16779dd78222ef1862d315fda4f1c9dedc5daceef1382e90c5d8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-061",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/061.png",
+      "sha256": "cd75382f23780a5472aac6c75e57ad441eefb8d43a1bc508e18a751ba2a062ac",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-062",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/062.png",
+      "sha256": "db5133d94cc989ab413da994211c63a93195bd6bad9654291c5beba2c3727308",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-063",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/063.png",
+      "sha256": "73e25cac1c774e02bde38dc18fadcfca36cf1fe27da79cdb0b35225ba03e63f3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-064",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/064.png",
+      "sha256": "59c538ed59d057348a9677f3cc1db0d3cda72a28d72e3c022c693abcd7c0f871",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-065",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/065.png",
+      "sha256": "1d9d5612fef88d5d7be6980a2cb27f73479917d67a09e9dda845ec90f7ce65df",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-066",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/066.png",
+      "sha256": "53dd2befb6ea3646f9c7a3b2319bb2724575631c8c4ce721890c5408acf1aa8c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-067",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/067.png",
+      "sha256": "df410d2f193ee9b81d0a0305fb08a72473dbc3fba365a8393ee8487b3643a148",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-068",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/068.png",
+      "sha256": "4867e518ed5058c46ff37df09f72e647713f60b22a607408d34eb25a0a135181",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-069",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/069.png",
+      "sha256": "1c240b3c9be1fe133338ef5e3cb78cfbdc43abddab28d60bf8f84812ebf1f3a9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-070",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/070.png",
+      "sha256": "30fee99074b3a3b5d839d5f967afe6e7a17a7d022b83639e0d6acbe1d30b5995",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-071",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/071.png",
+      "sha256": "0e49231cb8c7e493f0d126953754fbba5e681e1ddb9c248075ae73aa36744b89",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-072",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/072.png",
+      "sha256": "0f6f5edab67d4a0cc415dc3e0e0c8e80d3610d3a051c57ad8b14cfdf894b496a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-073",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/073.png",
+      "sha256": "5db2a56b90d2bc56bca536e88c748843906be3e3da9a83a5cca79a3a482cce0c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-074",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/074.png",
+      "sha256": "b0b1e61904384413ae08cae9a6321701cbacb349c4472142f8e1ae7c01c1c8d0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-075",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/075.png",
+      "sha256": "af420ace69778f9dfef1ae93a795475ffde4a551e7ee548a7072fa5c158f5297",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-076",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/076.png",
+      "sha256": "9834028e2d5f47624d16f87d541a97197cee82b2d9a9cbb5faac6e685ae0cf89",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-077",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/077.png",
+      "sha256": "131aecdd5567039254961c26739e0941dd494da59bf715af4988e3dc1375c70d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-078",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/078.png",
+      "sha256": "d84e1af5c6e2199a9dc9f5313833b1fddfd2b1f28d1dc4952aec2381e181e14d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-079",
+      "split": "holdout",
+      "relative_path": "pushpins/test/structural_anomalies/079.png",
+      "sha256": "f623482a268afe627fc524efb6be6db33e93ecd80a97ca92abc81de6286188ed",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-test-structural_anomalies-080",
+      "split": "dev",
+      "relative_path": "pushpins/test/structural_anomalies/080.png",
+      "sha256": "af389cfde860483564ee1f6ac1c3705ce07625cccdeb6c14a47f42133f21abfc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-000",
+      "split": "train",
+      "relative_path": "pushpins/train/good/000.png",
+      "sha256": "f3c0502d839f5b0aa28feb68f84d37dca7a3d7b083123b82134ce7a206f1680a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-006",
+      "split": "train",
+      "relative_path": "pushpins/train/good/006.png",
+      "sha256": "1e8bb2fe899516eaee17b0b32a5fa728379c20b3a320320fa176f014d06e750a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-012",
+      "split": "train",
+      "relative_path": "pushpins/train/good/012.png",
+      "sha256": "b64f6ddb49444e8fa94f0c8ee02b55664383fe8b55a2370f3723ba2460dddb68",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-018",
+      "split": "train",
+      "relative_path": "pushpins/train/good/018.png",
+      "sha256": "ac1b63d61cc8561d5b28b7465f344bd14a3110d341c14c0357ff8977f5ec0f5f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-025",
+      "split": "train",
+      "relative_path": "pushpins/train/good/025.png",
+      "sha256": "e5bcf101d97028fbd1a50ce28a91fdaa66930c23beedf9abff7b3c4a08f6890e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-031",
+      "split": "train",
+      "relative_path": "pushpins/train/good/031.png",
+      "sha256": "d76136f203c7da6e9732957a7cd775af18c50e66bd83359a549f2c0a07250331",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-037",
+      "split": "train",
+      "relative_path": "pushpins/train/good/037.png",
+      "sha256": "c9b27f42b61a36323d433bf04b0d19e632d72b76c2bf14aaf213d2b38f74caa8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-044",
+      "split": "train",
+      "relative_path": "pushpins/train/good/044.png",
+      "sha256": "5663a1fc9a5e0dfb3e5ff498944af3ffebabf3f70e0b3e806d741f9bba0a607a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-050",
+      "split": "train",
+      "relative_path": "pushpins/train/good/050.png",
+      "sha256": "0dd0d980894a503e9a36d6e28813dd3ec6787df0a78e318e7f14bd545716c764",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-056",
+      "split": "train",
+      "relative_path": "pushpins/train/good/056.png",
+      "sha256": "b726887d973001235b60729c97bc17328d796ac6633074c1d4bd033569ca1749",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-062",
+      "split": "train",
+      "relative_path": "pushpins/train/good/062.png",
+      "sha256": "b801ab7a8a1048670bd156c30100669371aca0ea1591456873d58f87e4a3fc9e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-069",
+      "split": "train",
+      "relative_path": "pushpins/train/good/069.png",
+      "sha256": "aef86e57d031f72a849012f37aa08501df85d0a0cd81e596421ceb4ae975bf82",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-075",
+      "split": "train",
+      "relative_path": "pushpins/train/good/075.png",
+      "sha256": "9244cd50407128f47ddba9cb26769b120f9b47c386db40c61da5b04c58a2ddcd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-081",
+      "split": "train",
+      "relative_path": "pushpins/train/good/081.png",
+      "sha256": "170883d4f3b8583ef4ba668fbc5590be3c196b2ff5db4d9dd353752d85f4e157",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-088",
+      "split": "train",
+      "relative_path": "pushpins/train/good/088.png",
+      "sha256": "c1495838e6204540655028055507f35629d35afaa50dd070744b3aa73f90c833",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-094",
+      "split": "train",
+      "relative_path": "pushpins/train/good/094.png",
+      "sha256": "c3340f57b3fec7275c38e5291b735d96a76bed803bfff1a947c9f763ebacf584",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-100",
+      "split": "train",
+      "relative_path": "pushpins/train/good/100.png",
+      "sha256": "ebcb74cf654d0123e7cd3a00f731da5758330852d59da463310163de042b9b6c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-106",
+      "split": "train",
+      "relative_path": "pushpins/train/good/106.png",
+      "sha256": "0111339206adc1097c83d24bacf384e47644e740e6e2bf89788e8dc1a0345984",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-113",
+      "split": "train",
+      "relative_path": "pushpins/train/good/113.png",
+      "sha256": "f3b47557e201687248402893e0a84bb207a30031acc780bc20257e974d4764f9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-119",
+      "split": "train",
+      "relative_path": "pushpins/train/good/119.png",
+      "sha256": "fee22888dc508c87563390c39a6cbeb4960c610608d90e13058735cfc0dc16fc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-125",
+      "split": "train",
+      "relative_path": "pushpins/train/good/125.png",
+      "sha256": "f8e2c03e18f55631738643faeb826385dc91f969499f0b2449336512b09d9746",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-132",
+      "split": "train",
+      "relative_path": "pushpins/train/good/132.png",
+      "sha256": "41f9e599b73cab5b1f70c0a84ed864970fa240ff6cecc358c363408350418d57",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-138",
+      "split": "train",
+      "relative_path": "pushpins/train/good/138.png",
+      "sha256": "898350142dc5d45ef0dacf175a9439822e085d4c807a6ff3b04079aa3fe64aea",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-144",
+      "split": "train",
+      "relative_path": "pushpins/train/good/144.png",
+      "sha256": "0826e739039befeb24f60a8df4dd18f4d79e0ba41c0fad54c25ea93cd3b19e37",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-150",
+      "split": "train",
+      "relative_path": "pushpins/train/good/150.png",
+      "sha256": "8c271bf33c3ce4ee111abae0cb87ad9373953e6426e13acc9b6cb1ad05cd8761",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-157",
+      "split": "train",
+      "relative_path": "pushpins/train/good/157.png",
+      "sha256": "6947ad7ca741d8659c7b18fd87e10734d5dd5ebd50cd23722748984eb6372922",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-163",
+      "split": "train",
+      "relative_path": "pushpins/train/good/163.png",
+      "sha256": "7ab10ea7ee669328df0377164391c461726d93a725bf06658f9ae5fa26b07d1f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-169",
+      "split": "train",
+      "relative_path": "pushpins/train/good/169.png",
+      "sha256": "711cc9823ce708d1217a8bae78c9ff0a9fceb283b39a895bb8a30307a8bba88b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-176",
+      "split": "train",
+      "relative_path": "pushpins/train/good/176.png",
+      "sha256": "261c63cfd99a0dde6c9b9a7cd7348302935306492d1642c7d21d8ea1ca228a3c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-182",
+      "split": "train",
+      "relative_path": "pushpins/train/good/182.png",
+      "sha256": "69aea13ea45551873cab4524b4c5e8a61b9a99dcb664d25fd681390f9288b722",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-188",
+      "split": "train",
+      "relative_path": "pushpins/train/good/188.png",
+      "sha256": "93293e193a3e032187c169a3e5d7f6e12c95f3a654921dd66938e90f6aa7750f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-194",
+      "split": "train",
+      "relative_path": "pushpins/train/good/194.png",
+      "sha256": "00c9c6a2a1c6651f9e42f40dfeaed85e21068cc45660b2a5dcf3ed2afd568968",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-201",
+      "split": "train",
+      "relative_path": "pushpins/train/good/201.png",
+      "sha256": "2bdb2a7c9cbf7bcedd59687860dd05c9fcd07760bcd025b17865567fbab5e723",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-207",
+      "split": "train",
+      "relative_path": "pushpins/train/good/207.png",
+      "sha256": "c5d692edd3428ea9d32d63b4288342f3db764a3ea911a5d7b0308a77320a9f2d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-213",
+      "split": "train",
+      "relative_path": "pushpins/train/good/213.png",
+      "sha256": "1f8a98a2901c92c85fdc21ab10f98b610f5977b1736d4ee43771fc3014c54ff7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-220",
+      "split": "train",
+      "relative_path": "pushpins/train/good/220.png",
+      "sha256": "353aee06320ff1b1cb47747e856ed0a4c4b04f56b29209bd68b4e87c59b1f761",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-226",
+      "split": "train",
+      "relative_path": "pushpins/train/good/226.png",
+      "sha256": "2a4250a2bf28f82439dd2b93837d452dc1a7293f71dae8666d7d12fcc23a624f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-232",
+      "split": "train",
+      "relative_path": "pushpins/train/good/232.png",
+      "sha256": "f1c347c8555ed18e6b8aad549e2932e5100300eb53fe381b7cba0816fdb1829d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-238",
+      "split": "train",
+      "relative_path": "pushpins/train/good/238.png",
+      "sha256": "9f889fe841361c1a0652e3a67aec6a077cf83d941c9732cccd3d2e190e4f5f8f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-245",
+      "split": "train",
+      "relative_path": "pushpins/train/good/245.png",
+      "sha256": "264969461c23f16f43bdbbb96c582f9130209a9a8f513045b2e15425e3b2aa82",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-251",
+      "split": "train",
+      "relative_path": "pushpins/train/good/251.png",
+      "sha256": "c74531148d109f4b3ea603561d6be9a181f6d53ab3b54c1db28e8e2483328fc2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-257",
+      "split": "train",
+      "relative_path": "pushpins/train/good/257.png",
+      "sha256": "540a206f6c0c0ab2db53bd834dac41e082df9e32c162800217eddf9b44a06e15",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-264",
+      "split": "train",
+      "relative_path": "pushpins/train/good/264.png",
+      "sha256": "12630d85139e5190f0403e9da344b509e044d27961a566d6d83640e914ad9119",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-270",
+      "split": "train",
+      "relative_path": "pushpins/train/good/270.png",
+      "sha256": "00805f1909715f4268adfb9038ad8b2e576adf9f546f5d8f51a62925ad556aae",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-276",
+      "split": "train",
+      "relative_path": "pushpins/train/good/276.png",
+      "sha256": "563cf26d3e9f3f3e20f52940e4612b79af4f68b7c63eea3b1e3e9ab594908b2f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-282",
+      "split": "train",
+      "relative_path": "pushpins/train/good/282.png",
+      "sha256": "8b4e40799f19a5cf7e7a087550fc9bbeab6ce21d25444a2c354c7305af9ad7e2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-289",
+      "split": "train",
+      "relative_path": "pushpins/train/good/289.png",
+      "sha256": "73ff0a68fda18eabb8eac9a037663861f92c1650a955a4a64dfa4f462be8a8ad",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-295",
+      "split": "train",
+      "relative_path": "pushpins/train/good/295.png",
+      "sha256": "f7b62b16cad86c0344c7bf1523dc4cf135584344b23174c5f56db41dfb1679f5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-301",
+      "split": "train",
+      "relative_path": "pushpins/train/good/301.png",
+      "sha256": "f1982a784855084c64b43533a11ca9bc95355579d87f7f9ae7751a24bc462b71",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-308",
+      "split": "train",
+      "relative_path": "pushpins/train/good/308.png",
+      "sha256": "6f52573b6f0da43b541f597a54bd3b194cdbe545a5ab302ae33eed4fb9737bb8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-314",
+      "split": "train",
+      "relative_path": "pushpins/train/good/314.png",
+      "sha256": "dbff64285a1f0b24f3e35d60fff2fdbb5f29d1d2d2d9fc139d83190ae8e7cc7c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-320",
+      "split": "train",
+      "relative_path": "pushpins/train/good/320.png",
+      "sha256": "2b5e0c06ff69d7fcb3da77cc7b9f1ee9a511d59c4510210fc431f2ccd898a934",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-326",
+      "split": "train",
+      "relative_path": "pushpins/train/good/326.png",
+      "sha256": "28b879fd5abb89fa3c167b07d8cf0cfc77c28ebb993f3ca0482738d85dfcf905",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-333",
+      "split": "train",
+      "relative_path": "pushpins/train/good/333.png",
+      "sha256": "df814cc977242cdef48e9c7166f8a791927d014c74b0f7a91355467982e7fe4a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-339",
+      "split": "train",
+      "relative_path": "pushpins/train/good/339.png",
+      "sha256": "d891db8968d29ddb66caac71b29345a4103ff8ba4c7e2e97a9fa87df363a67e2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-345",
+      "split": "train",
+      "relative_path": "pushpins/train/good/345.png",
+      "sha256": "127afa8528b6bb80adf5285e682811c329e53851669ffc94e61a52d847b660f3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-352",
+      "split": "train",
+      "relative_path": "pushpins/train/good/352.png",
+      "sha256": "54170ee72028b543d73e6d712d72aa1df3445b19ec7f381554bae3563770f66b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-358",
+      "split": "train",
+      "relative_path": "pushpins/train/good/358.png",
+      "sha256": "992a08c059efc0feacaf4f408633fa0830f145a94f83e25449eeb2a7e3bb8b82",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-364",
+      "split": "train",
+      "relative_path": "pushpins/train/good/364.png",
+      "sha256": "4e091f3e845f9c999e647f77740c1b7b57c79f6b523a1bfc1515a5c5e1ad0ec9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "pushpins-train-good-371",
+      "split": "train",
+      "relative_path": "pushpins/train/good/371.png",
+      "sha256": "212173570ee7bf5ecae6906174b6dad340df24b9c1d6f5c9a6629956bc8a6543",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-000",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/000.png",
+      "sha256": "4ae7dd738a3f90a57448300bcc157e17a67211ff58ad2e555393927b42d0de33",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-001",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/001.png",
+      "sha256": "8a8f6afad4daf347ed298166085e97c82b732875ef42ddd6ceda51a95c0f089d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-002",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/002.png",
+      "sha256": "07ad093284d477e94a44fbfe27b760e2216aff76a4849ef7af95ab6ec86196f9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-003",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/003.png",
+      "sha256": "200acea6b8ae1b15b97d9a0558cd20a4f34de7e9ecec2eb2da850e1704e1d206",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-004",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/004.png",
+      "sha256": "c6135818d19f54fcfff8600a4fda1dfafcd6190a6e481f882ba4864fa2d7d71e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-005",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/005.png",
+      "sha256": "d6cd1f1860d476a7c76456e9198486e83c012e657bfa1e4ba348cf356079e8fe",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-006",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/006.png",
+      "sha256": "2907243a49c31e62205489c17f5f0c436d812e7b4b5add4d9d7ddae8cd65db7f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-007",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/007.png",
+      "sha256": "0c83c27007cde9d2a44aa030e0e9a2c48fb0408b7a266b0191c01c5e38159c5e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-008",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/008.png",
+      "sha256": "731d9a90ebe9a6dae03522d2a2ebb9df8949836f494cf4fb068e0dc2ef410aaa",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-009",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/009.png",
+      "sha256": "fd67367194c6bdb09dbc534d00d0b0939421cb6a4bb13695b579893bcb618fa9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-010",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/010.png",
+      "sha256": "dbb8cca5f164e6e9ca6ece49f70e6006f98db9273bf26e1a3c45a270e3d8b441",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-011",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/011.png",
+      "sha256": "0d574864d09b47aaf4d1e4cab79ff5e06da94b57db94e184a46a35a67f8357ba",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-012",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/012.png",
+      "sha256": "9cb3bc4f5d985e6e0ba149aca332f0e6aebee31993bc581daf365ffba3b0eb4d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-013",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/013.png",
+      "sha256": "7e150eaae364c776c9a4381c0cf8eb38e0a2c123b2229f875dbc87e478659045",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-014",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/014.png",
+      "sha256": "752d6ce0068af4dc8ddb65909d5ec53d0be6e9fdeb988d17fec720069797b192",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-015",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/015.png",
+      "sha256": "2d779fabaac210d90078f98f4836c29fb1a82addf44d8edd75a80f423fa2e7ee",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-016",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/016.png",
+      "sha256": "2f22eb88cb788a2c6f95eb7830a6a7407c1873df7af53f1a95c53e6c5198d229",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-017",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/017.png",
+      "sha256": "33ca4f8eb4076629ca2f25287c387beafa5f255fc23475d4bd2da0687855d560",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-018",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/018.png",
+      "sha256": "5fe78d967d9c8dbd4cb04fb69aba97bd92aaf00cb8b069fad7264827c50c7c7a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-019",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/019.png",
+      "sha256": "2da49b673b78dc0982e37eb29339f585aabccc16a64a534fcf250b36d6867bc3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-020",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/020.png",
+      "sha256": "441d5db911b19c8d4e67d9bf404c1cb783251002af39832d6d1875af7b2224a7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-021",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/021.png",
+      "sha256": "b4af657d9482f27af37b315e7810b94087c8d4261b3d20aa85ad2811595d7f9e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-022",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/022.png",
+      "sha256": "521141d65f301224b1fb960967fe57580522aaba74390552bf24b0bd35177076",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-023",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/023.png",
+      "sha256": "c6801abdc2ab512594eb13cbe21991a3bb438fccf60f3fe90440f486d6b7868d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-024",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/024.png",
+      "sha256": "6797c9ab3c72fd820bffc1d2e876bdb877a2270ea7d0853c4f158fcb1e96b874",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-025",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/025.png",
+      "sha256": "543a3b15fd86f2bf4b716ff4c8a950f64c51a59310c901902cb5d3d2ff36e91d",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-026",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/026.png",
+      "sha256": "4c1818cbbf5ffb73be173466af3749ce27376239bf40d3d6dec527b7fca5928e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-027",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/027.png",
+      "sha256": "a5ff482e62618fd45110fb3598c2b6fe56c6aad0cf0aaa83649a625735957fa8",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-028",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/028.png",
+      "sha256": "1eaa7cc2c1c1cc8274638c91333aaae134a32cffa23da21779b29b080b9d0140",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-029",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/029.png",
+      "sha256": "6d0e4ae7add80c7573e248c15aea8612d4be2a9ff2711f2f0736eef40fefa445",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-030",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/030.png",
+      "sha256": "a6f0f549d1775214ce541858b793c06fcc10fb9d92650ba005fbd7164722a80f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-031",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/031.png",
+      "sha256": "c1e7138f5f18681cb81033220aba2ebe2b9f74693723f074ffc8ccc79c330ad4",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-032",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/032.png",
+      "sha256": "cc9fc24117d1e6a530800a3c2151bc1dc393e68d0f631afa498e1c85d5dcb130",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-033",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/033.png",
+      "sha256": "6fe0e93f5bfe61f05f974853dc7cd5ba3149097d2f62aba9e737b54907e57660",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-034",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/034.png",
+      "sha256": "b189be2b2e549b2f2a48bf72a520f92e2536eabd7681ccd579aa7bc8b8d018e5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-035",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/035.png",
+      "sha256": "8f11366e30e8a2394c5b9173b90f01ce0d1f402e7e58024245ee2319954c457e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-036",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/036.png",
+      "sha256": "8e57f1d6021aea060b5a2c9704f53fd51bd3d612285e3ab6adee9d10f6a34f6c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-037",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/037.png",
+      "sha256": "59d1c7026364ee7626a4447019fe3129108b46c70ae7fcf54fca6f0b304bd8ef",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-038",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/038.png",
+      "sha256": "cc608a22c2f41057fba6f78ec8aea4bee5c0fb938043ab4779fc969e2afb3832",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-039",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/039.png",
+      "sha256": "09abaa2fe20e69a5adcb66f9dd042908bda09bf6a699e84f5022e38e09ebb0b0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-040",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/040.png",
+      "sha256": "f419835eb3c1a7b97c9b317868126d07220f3234949c18c82d4cc86a2dd832a5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-041",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/041.png",
+      "sha256": "0cb7d8afc42651a27006e627efca2dc58c8a79a9bb31cf67859c5b0cf889cb7a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-042",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/042.png",
+      "sha256": "1be84ccf9384766de53c9b35a860521e041edc901ae820f55d373cd56096bf12",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-043",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/043.png",
+      "sha256": "bf267426b1097d4f461ce855d0d56afdbb5fa5cf3416b96cdab280bf197d5191",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-044",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/044.png",
+      "sha256": "de7c6eb2d260d04b681d53cd55bc91ca6295ba4e32eead71864d8ac771abf664",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-045",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/045.png",
+      "sha256": "a2dda97678085d6049f69f2a435b046dc39298fde5a63e7af6d5af1bde236144",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-046",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/046.png",
+      "sha256": "5d8ab87b7c036b08951b473f61face3e75e9588b4450cb1e46ae3e275a5ec006",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-047",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/047.png",
+      "sha256": "b8f20c8cd5da7c50299b9b52705a7c10efda269d004dd6b0041e2356da845098",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-048",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/048.png",
+      "sha256": "75f3f776a04bcfb69c8f760cc40df2a495eaca92de2fb45236ede932c71a9d4d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-049",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/049.png",
+      "sha256": "50fe7cf71d17c1265088f50b746094e67f71783ee26dc70193eb39701dfbf610",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-050",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/050.png",
+      "sha256": "360de5160b335c01933949aaa5f6eb9943f31d012606019c089f8c5f542700fd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-051",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/051.png",
+      "sha256": "b01daedb5828d0e79fbc7d899a3ba25939277cef4d660b5a98b0f5ae04d5f51e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-052",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/052.png",
+      "sha256": "929e9db0d76042e4830ecdc484c3f9679a7d124c411806c8d7189b70318106f7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-053",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/053.png",
+      "sha256": "50780c57e597693cb29fc14b1afa3d3a208079c6f2e4d32b0907aebaf8f02cc1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-054",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/054.png",
+      "sha256": "19eede35f2a1351bc88653e9e2ed0c27787f7a009181597238425237963cd2ff",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-055",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/055.png",
+      "sha256": "f62865ac097b72abf4ac62f90c59f284c40f3e130a1fca07c86e3e8e25dc7881",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-056",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/056.png",
+      "sha256": "52393153a436eee38b0f3d651218703d85efc40f2d75f015bb354fa5546b954b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-057",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/057.png",
+      "sha256": "b4204d5f13e459586008ca228c064d1d9031e0ce817255895bfe8cae07870bd2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-058",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/058.png",
+      "sha256": "c2d74200d6e3b6a6fc7692790612cba16f8d4380ef7a1fb813ecf1b8b750502d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-059",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/059.png",
+      "sha256": "a106f04c33b9707d94a0396f02b519894cb427373cba4884c9399f2596fd854f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-060",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/060.png",
+      "sha256": "18bc155bda1c022311e724a52f1ce2201147273be3526edce291c69c90bdd85d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-061",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/061.png",
+      "sha256": "1b47f9f953a11474e82d64eb8439745a36d02e77e1a5fcaba82e02624dbe2c0b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-062",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/062.png",
+      "sha256": "c608ce1de3886c32bd6cccb30e6a46b33a5a1f30791cb008e1da099e9f5da7b3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-063",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/063.png",
+      "sha256": "9d0eab05dac4697086b980314d258b461512dd5cf166cdb9f1659da0715a75aa",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-064",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/064.png",
+      "sha256": "cbfb68ed6ad711a9b6bd9b31a753139cd887548170873687d0f5120c990489f4",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-065",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/065.png",
+      "sha256": "1e13dab03979dc80ca405137834ff9d3732705b477fff0d0467d1da0fb70ea58",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-066",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/066.png",
+      "sha256": "5e3aa0a7770c7cfe57d318cbf9160f2dd568999a361d4e1fff20ef460846348a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-067",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/067.png",
+      "sha256": "4b1c0d9effdfd49e6ae2f36531a134ef82aa74a2524efba246e351146b0a66d5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-068",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/068.png",
+      "sha256": "0cb2e7e2016712341caf9624df88a529d3d868fc1011c9b84388faf27083200a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-069",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/069.png",
+      "sha256": "c95cc8d36168c431c7667a3bb98431f8aeca73ffa78fbae18be953a330307ca0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-070",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/070.png",
+      "sha256": "1e01e164119903f8cfce58e96f6e89f7e9467ae1f3ba5220775998692433e858",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-071",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/071.png",
+      "sha256": "ded9515e85b31d59da73e81fe9dea1c96680e2d9a1a89f6e282d3d30c0631ba9",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-072",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/072.png",
+      "sha256": "d03c72e8171aad456c4f44595d872e5362bb75026d9fb9797c2bd28ebf25c5f8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-073",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/073.png",
+      "sha256": "b31ffcfb2f01dd81131c2a2a581878c38884d6f8682534977d3ef6d05507e61d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-074",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/074.png",
+      "sha256": "06063d80c42b9be9cd0ec24160c15316e591e5b87a2458e986401d80a94f9f52",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-075",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/075.png",
+      "sha256": "ba486506b534cd46aa52ba6e7514718f76034b33177e5400e7a0bae609cddd9a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-076",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/076.png",
+      "sha256": "61caf3d7df43f7635c40fd1a00720f3b130b551fa73e4421668b516466a342c7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-077",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/077.png",
+      "sha256": "d10bc52e049afbaeb10b06192819fbcf24efd9f5e2d17de3af89eaf743caf6cd",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-078",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/078.png",
+      "sha256": "21c6ba38161dec222bb2a89fa1c59586005857d1abef1f0f7eec000c8b481ed2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-079",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/079.png",
+      "sha256": "cb90f3b83dc0b5ce021101fdb82ae71b97f96079c46bbe1565654f9f36f11483",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-080",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/080.png",
+      "sha256": "818fab98b55def9d3d2941bbb55ed87d98e1a3fc62347ae4fb5bb8faee8ec9a2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-081",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/081.png",
+      "sha256": "7f43aa761e3d2f303ba78feb4578782a4422a9688cb2297c5e582dee7f624986",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-082",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/082.png",
+      "sha256": "2ec82380f05e21eaa4dc676b3ac9b37fb385ef8ef6e6808de31dd73e83e4d5b9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-083",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/083.png",
+      "sha256": "d62f4067536b0a29b5f3a74ccb64010a2ce2384f8ad2a6359dad4b396cc17cb7",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-084",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/084.png",
+      "sha256": "50fb55cceebae4a7611727a1837fb490b77eaf06937772e549b11a709f3940e0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-085",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/085.png",
+      "sha256": "783e36928fd3c8d775d4c2f599049229dacb4db0d0f73cff53e5b43cc2b207bf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-086",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/086.png",
+      "sha256": "ac31cb9b7c21045dac18c33503594de80bf3942c29512e1ccd89b8dfab386589",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-087",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/087.png",
+      "sha256": "c3b983bb1259a3f04955368cae9000b71118b9d866f42f96ea2ec4838009cde6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-088",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/088.png",
+      "sha256": "9c22f3a4e5fc51ab9e748bb143001bfc6b2cfc13bb9381da8e13bcc84ad5c12a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-089",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/089.png",
+      "sha256": "4c0b19cf97d5fc92810d753ed6e79baeb51b3d07b5bda3523d638595ddabb0ce",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-090",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/090.png",
+      "sha256": "46d2f94e94bbdf09f6d518503586273197c5f7067ffef715877995f2c0b94f7b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-091",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/091.png",
+      "sha256": "da7688a1c6806f6e5b0150c4c59e7340fb56a1f1df8098c8317cbf0903eb70b4",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-092",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/092.png",
+      "sha256": "28da21ac948e0096e3fc15a0a6ee9cac58561b4cec86d10e8f5678c408c4a9af",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-093",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/093.png",
+      "sha256": "b316af3280a83bb1b2e3fb27507ad95abd1635b058783d629350ac270c9297f1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-094",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/094.png",
+      "sha256": "4e289632f7aabc0b7115abbdff997e9a2222cbf02377856552a4164d779f326e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-095",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/095.png",
+      "sha256": "ca03617f7e1e95d68298b3ffa7931c63af6a49b180347cfae825ebe974f3ff46",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-096",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/096.png",
+      "sha256": "65cede42c9064833278ef6119033f891b4f212d62a430c1bb0ce4d27201f9616",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-097",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/097.png",
+      "sha256": "9111f6f52d719e1eea032d9389e6336f37a76dad4578c5452ad716fa3f4d69ee",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-098",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/098.png",
+      "sha256": "cea70b88d1bc4b7445ccac0c8b3cbedc5192052d3202634fb9593a1612deb0fd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-099",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/099.png",
+      "sha256": "81588e5e8c79be5f2f3a0f5dbe3c088a40a44ea6fb2c331f5f7adab789365cdb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-100",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/100.png",
+      "sha256": "6b5eb2e4aa4b300e4e6ea2bd370b13e176909f6c3842d56c67b74a35e9550da8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-101",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/101.png",
+      "sha256": "4863f63b61dc9d7d9d9a074c017283ecf8163eba95beb676046061eb192e9c5c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-102",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/102.png",
+      "sha256": "be140365097ba45f7996c0b1698469fb047d150215ddc802a11234cfe502d0e6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-103",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/103.png",
+      "sha256": "f0eb5146af040678731a9772492ae94561c97936da4527b6be38e69c7c8ce752",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-104",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/104.png",
+      "sha256": "2c2d140a6635aa8a172f76c649b873ccd1826cc6004308c623be41e3d4df174a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-105",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/105.png",
+      "sha256": "28bfd10ce9d78636dbf4c4b2b1690dc2f2e7ba2bb2943d4561aec28cd1af50c1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-106",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/106.png",
+      "sha256": "d557ad69d19fd0dc1071a160acec70fe6b2641b5a93292fc811d00b84b46ae52",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-107",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/107.png",
+      "sha256": "787d835d1873742d8f93b9f8fdf19be84275cb1c232ad0659e1f2af88976754d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-108",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/108.png",
+      "sha256": "4cbc111b06f20301523b61139b6797f6ee468e4245cda455cfb0982aacee80bc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-109",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/109.png",
+      "sha256": "c2827fbbeb5489506d6079ecb9ac0a60b14facfcc1057c50d8f389b019df2263",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-110",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/110.png",
+      "sha256": "aa4b51fb48f3501c7e18c7ecde637aa13b4bf65d321956516aa337e4c1a4b8ea",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-111",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/111.png",
+      "sha256": "7434185bb66a8fe316bd18ba5e5ed1a83edda60a1edc454a5c1ad17439116025",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-112",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/112.png",
+      "sha256": "830f60a5ee0735ec0170c4c912ffe02e04eff0ba481d0412099db673576c4b89",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-113",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/113.png",
+      "sha256": "278a45631f7632bed93d284a21dd053e1185f70980e9bb98fd647b0ebcbf882e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-114",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/114.png",
+      "sha256": "7afb7bd04cbad678c4b66d2a3296401796d6de547a3b69a348a04dc89aea9b85",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-115",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/115.png",
+      "sha256": "b47f683f51bcf89348893df0105e805c6f13b4f858b0cc0d4f4d912d682d0bb5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-116",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/116.png",
+      "sha256": "636a63b5c0eca9511bc7f5e2160a969e2d7e8d30b39bc76e7531f15d802649d6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-117",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/good/117.png",
+      "sha256": "ec19e9f2d559a42cadffafbbc10f9e9777df4b9bfb501ac339d5773735c10ba3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-good-118",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/good/118.png",
+      "sha256": "7cd1d82064d9a33de4b12f51846068129c43a986fc4c5c57e37a387e4c877ad7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-000",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/000.png",
+      "sha256": "f61dfd6990cc7da6099f288fa9273720acade492243098800262987ecbe87636",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-001",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/001.png",
+      "sha256": "ae0e3ea030fe71007aa45bb09e109cab03b78e524c3d194f4ceb136914045dcf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-002",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/002.png",
+      "sha256": "d8b12d56a92e1e126e3aa872557ed79d02c284305b12cc34158ecb2412af5ed4",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-003",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/003.png",
+      "sha256": "c9e3460c661a1c264a3f0fc738beac98f9eace6b83a6b4017cfad49bf3cc6c73",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-004",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/004.png",
+      "sha256": "53aec519cbcaf29c5e1d84a6c03c94dabf557cd5a67a252ef190868ee16a7135",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-005",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/005.png",
+      "sha256": "0fb18dd374c131874a3c468fdc66dcc012683667b4f32abf9179c45c09147d36",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-006",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/006.png",
+      "sha256": "061b2bc2aad5252d332095947996263e86bbd500aa29afcdf3edcf496aa4957f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-007",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/007.png",
+      "sha256": "5f3fd4d7929e6422dc11ce074a8c02fc50e0cee3e1111492579a536a4188e330",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-008",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/008.png",
+      "sha256": "c3ac6dbfb5b77d7725f5fd7dcdd24ad9d3fc28a749ff8f0659bc204dc0283197",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-009",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/009.png",
+      "sha256": "92507db2ad887c9d5be88c1eaab84c0b0c3116fb705e156070c89bb4318d384c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-010",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/010.png",
+      "sha256": "4bba56367115d7b00aee77a52ac61c104b603fab28ea5c9f33b511e3845eadce",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-011",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/011.png",
+      "sha256": "a0ea4efeb1f0bb2e33d68de70d4859eb82f68aac58abe007b2faa47ea732892d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-012",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/012.png",
+      "sha256": "7d3a646511fea7086349a5393f9da48f10eda96af0e50cab4f5789b394a1ff61",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-013",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/013.png",
+      "sha256": "0b44dcbd33f30447eca8d957d673c5045709b39412f06dbca7405ae192ed2691",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-014",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/014.png",
+      "sha256": "63ac0905cb18215d0eac978e868527b12bfe03f4f56b4855c5f905083c56d6f1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-015",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/015.png",
+      "sha256": "39cf582ffcb46a6be89aa9030d2f0e60bdad68919ba5e5176dca2f32c861ee34",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-016",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/016.png",
+      "sha256": "2c0006e44a82e9543bff65c54d876166eeb6dd864ab831ac95e8e19a824b5a86",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-017",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/017.png",
+      "sha256": "a010b92dc3fad03429785fba48564f2f0c897a7f29b69af9e1df422b623e6092",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-018",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/018.png",
+      "sha256": "1a71b62e4fadc251d77876cf9eada42e605465325791a9b8ca463ed710a1afe3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-019",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/019.png",
+      "sha256": "2e6892f141f5d3ebc9b5bcd2e4376d6885e39b8c3b095a8ebe46c7d6f261f6e5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-020",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/020.png",
+      "sha256": "0fb2ecfc3b152423e9849631479c5846333ea15542ffba0376606bef181fe5d5",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-021",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/021.png",
+      "sha256": "d118095ede226309fb2acf41a1816df0ebf7c0fe120da20a82b77f5d14d93824",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-022",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/022.png",
+      "sha256": "25d82b0f72efe6b8f611751af592a77b73d4eead27cf28cf60dbe58e94bec976",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-023",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/023.png",
+      "sha256": "9a7ff99c4e932fd3b29392a54a41d4454fa6e9895e16a4f4741ac063c46e3112",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-024",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/024.png",
+      "sha256": "3eefd00d38ab346be8fb9049f533c8e4461ab0e8414e213d1f2290dea629f80b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-025",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/025.png",
+      "sha256": "97ed6ff17e8cb87df9289eb28d0df9b7cf0e1df9a42dd89166ee6d1b26c92633",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-026",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/026.png",
+      "sha256": "116496495c0ea25c97d64f0d38aed55881dbca33c385423f0370643927a76c99",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-027",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/027.png",
+      "sha256": "301c5e188b333da02bcb03193435531041ff796c5f317e4bd83b1725ec9a793c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-028",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/028.png",
+      "sha256": "b61c2f3f526cf6ab1a658abbc745364ffa33514bf986f2286a82a59345f8fbc4",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-029",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/029.png",
+      "sha256": "568f289d4850aeef3124d7a05638b8bb36399aeb64733803411c964cff0777b5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-030",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/030.png",
+      "sha256": "f9fb0554d93fe0fa9314df6c62a8fcdb39b357b827020cc2765c6fe6a63a4212",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-031",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/031.png",
+      "sha256": "41885ba4ad1e07dee582a39b83de1868a6e87761e1940bfc25fa7a14b9d6dde3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-032",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/032.png",
+      "sha256": "8c68e59e1861acc28bccfad4ab7192a37adc15f3ffe91f2d0c6a346fa56e7f2f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-033",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/033.png",
+      "sha256": "a5df8d1f806a1cd8f1ae390ff5aa3a52edc8ee9cae4191ca3df6850102df983e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-034",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/034.png",
+      "sha256": "22ba538a5080fdc3433604b390a245eecc83430e7a3bc6d20d7b1d9b6d535981",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-035",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/035.png",
+      "sha256": "790cbb82913fab7ff1ca058b7821f7464a3ba8678b487af4c60cce6cf899bde4",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-036",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/036.png",
+      "sha256": "3acbcc1e3b1c3a444ae2b9ecd67ef2f2dc3031040f852f063386f62c54a2fb95",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-037",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/037.png",
+      "sha256": "21e56a70f0ad2c98911a61b34851a9882dac3b5a5a6b248f6fc3c717ca1c2a2e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-038",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/038.png",
+      "sha256": "dc37bb5fda812f7abb1c3fe6158f6edcdb2ab234cd7165295c3f58604307b6f3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-039",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/039.png",
+      "sha256": "86f95b6b378c1c4aca8e66f0146888bba5b44f02c04eb6020c33fbb32346ae00",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-040",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/040.png",
+      "sha256": "71cbdecd846738c52e7f013440d1d3ff7e2801909a2feaf41ce45d99211ce664",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-041",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/041.png",
+      "sha256": "62c3ed73cea50aac62ea3f9051fadc48e4ad09c81d452a67199b244a6f94c8d5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-042",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/042.png",
+      "sha256": "4bae0d99edad33720d77aeabdca5219d182ed6b9f8b90821c9a20657b5e6eafa",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-043",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/043.png",
+      "sha256": "7d7de175d0f1388aa7044326b2ab0dcab4f5ca2b0373ebfc03a792f69fa4f5c1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-044",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/044.png",
+      "sha256": "09e17d72ab3cca6b9814744ea5c2bc7ee4015c210800bb7cc083e7fd579d5fcf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-045",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/045.png",
+      "sha256": "562f8ac0901b896de15a8faa77b9557d18eb3e81540a2212a9f0c5ae88eb03d8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-046",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/046.png",
+      "sha256": "6e1a1e8a49ee27f01a0b40aea7565e6a58b4f001b5cfe16aa3249f41ba665930",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-047",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/047.png",
+      "sha256": "3f7ba140dd3f1e2b9d82595b49f5ac0b12f9cd1b151bc1fa4395135710dcec1b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-048",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/048.png",
+      "sha256": "83736ccb1352b07cf3efa3ee17e68ef0a554eca5294038f53c951fadec602f55",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-049",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/049.png",
+      "sha256": "46d2f8ac138964260e6d719dfa9d536e4c45933d0023c75362ea7e504eab94ba",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-050",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/050.png",
+      "sha256": "6514014c679c14285ea7d065fcd6b0443a99eefc504b3fd4bff5708d841812cf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-051",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/051.png",
+      "sha256": "df92314fda676edf0504edea4257922f40a37c5e113bc0f1dc09fd0c5daa661d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-052",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/052.png",
+      "sha256": "b43fb7cb230d26da6817127972846378ff3d1ab35108502c6375bab2a3abdf26",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-053",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/053.png",
+      "sha256": "696a0b820528b7a75a167cce78457827ab4c4b788a8ecb159c7fdda43a29584a",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-054",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/054.png",
+      "sha256": "cdb134c2b329083a26519406db659354102aa49683c08ae81941c882361f70d8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-055",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/055.png",
+      "sha256": "75d61eb14c50fa83f0439a7cddfea085dfd35bf8217d4457dbe09898919d5517",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-056",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/056.png",
+      "sha256": "956aa98a8c60fee7d4848f2f0231d9fabdf33dcd60bbd55602afbe7263d587f0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-057",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/057.png",
+      "sha256": "c3c9111577524702dc0ea34c37efdc811b364cabd83bfdbb566d830b496316c9",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-058",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/058.png",
+      "sha256": "4975eaa3a4543cbb83ce1097de2e94e6086ea2151ab83c521a17a365a6ae8d1b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-059",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/059.png",
+      "sha256": "123f26b234c6bfc4e7b93e432df9a281410775cd2aebedce55db740ffbdbd1dc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-060",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/060.png",
+      "sha256": "84d3e6e48d4175987d92a859247545a78da89b0d252c94f6dd66addc1de7a6f0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-061",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/061.png",
+      "sha256": "e520de1c7ee29b2268d5486f805426860d78edea61773f17aca8afa2ff7df6d3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-062",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/062.png",
+      "sha256": "557dea6a8bd2f9265180257b14f0548470986ec2394f57a17f949c33c3f1d03a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-063",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/063.png",
+      "sha256": "06e96d97bcb8c09d1dfc3ff5525ecbe618daa8aa1cc88c48068c7d26b70ba89b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-064",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/064.png",
+      "sha256": "a8a432d47c4e097117087be998f2eda5f5a7afebea9ea654d0ea4003e6af9ae0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-065",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/065.png",
+      "sha256": "26228f90dffc5f66f264ad293991490e1af768b6c5027cc69e7f1fba6a338309",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-066",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/066.png",
+      "sha256": "d5ccd2b37d73e695a71de920b3d05da633ce25301bdc93f79a61e59d7e0eaefb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-067",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/067.png",
+      "sha256": "04a7f7b62ba8385fdf50b147dd78cd266c74a6bd358772ae89ad903a0b75ac7c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-068",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/068.png",
+      "sha256": "1d719b4bd62d3274c46d9b230d1d9479c96f1b32c667a12ff050b9e252b92c91",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-069",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/069.png",
+      "sha256": "c1b557cc029d39bd872f5bfdd5c271f7291ce41e1de2d6bf96d933d9c979e353",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-070",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/070.png",
+      "sha256": "a123e924b10d36606325700950bb74057a87bf249ee5d73e1fbe58f4c2586d37",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-071",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/071.png",
+      "sha256": "845328618a1c0c1c8a863c4d23647ee14bc24987b3eea6ad661d88924746c744",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-072",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/072.png",
+      "sha256": "76a5660e7e69304edb612eb4652073bad394388d755182557b6033a8d9c3882b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-073",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/073.png",
+      "sha256": "863ad5137cbee06bf25ef4d513b69cf42ca97a517f5c873b5d0858a05177f725",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-074",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/074.png",
+      "sha256": "0dc275b05026ebaa4488c4e7683b16a13d70f0f8412efb80d5c910a4ebcf2256",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-075",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/075.png",
+      "sha256": "f101fc2a0338bb1b2ddd46dc0fd8bcded414c928004f4bcb51e424ef8292f5c3",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-076",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/076.png",
+      "sha256": "7de6110e3540fc56534d54be7048d220290d564427475aea09e85d39e3e2b30d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-077",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/077.png",
+      "sha256": "26a77f671e0c8285e75d1a07db08c8a2da1ccc0d0a7f9160f8b9c3b9e23f0d32",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-078",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/078.png",
+      "sha256": "e1e38e70f251e045f010cca62a62cbb6e511697da976df5dcb2580a35adfbf76",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-079",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/079.png",
+      "sha256": "790e98cc8974ee1546368377adae87355a94b93c384901ff68da9f6415b80cfe",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-080",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/080.png",
+      "sha256": "d59ccac813fd1c213e65b61296c540a7a4a903c5d0b9c5e87791cb4e24a9ce6e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-081",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/081.png",
+      "sha256": "b2c3e0a4df8bf167d6730008895bf5498839624281f86a02d8252c63c5aa549b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-082",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/082.png",
+      "sha256": "61283e4bc10f9727ecf7211156839b343d30f1da9e9f730ad05e25f3adfc5b46",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-083",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/083.png",
+      "sha256": "c875d8f5303593e58b0dbfee5220d17145faeff7eb4e668ff4f4c5959f880e52",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-084",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/084.png",
+      "sha256": "c19dfcb8e02b84542ef2bbb988fe28d1dbdb5d4617d06ee98d31630f134855f0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-085",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/085.png",
+      "sha256": "7666256053c788199e977d57d5a1790c4ed3fcf8c2a81fd349d0a8f9f5c4a971",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-086",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/086.png",
+      "sha256": "01f93c9ae463b913922c0b3fdf8318c507f00a0d13d6fce1799c12ed162fa83b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-087",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/087.png",
+      "sha256": "839f22859d36f02778dbbb2b78ffd975293ed367131f2460603b146eddf97ab1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-088",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/088.png",
+      "sha256": "559636d7e1bbec5d1b316bcf3ce0e4d375583a0b427994e88753547316661a68",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-089",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/089.png",
+      "sha256": "4a317e61e3368bfb29c6e7b05e6aa7638ecb82e839f337a53780bb4c1534ec97",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-090",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/090.png",
+      "sha256": "39f17aeef35b789940ae6e12f46d0335dd035709763ffdf04bcd3c686a52221e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-091",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/091.png",
+      "sha256": "744c897adedefb64234e955a9b422100558da66b691aba32c4f65a1cd11f7715",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-092",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/092.png",
+      "sha256": "c847559428d013974ffb69deaa174b5401f124d3bff59e8261a1e30014420ffe",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-093",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/093.png",
+      "sha256": "e692b9c06bbd54ff8bec3dfc264f7925a4b96d9ddb18068e8a4915c37f4571c9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-094",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/094.png",
+      "sha256": "0c8dc6a6e4811114bed5c6711aa56ad0b2ec58900f078a587b883ab7c12da01e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-095",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/095.png",
+      "sha256": "8fc649d5743c77cb35959965e5ad5ff11d94080c92e3efc3538bbcee8791627a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-096",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/096.png",
+      "sha256": "9951578734175ba1c2ff36ad942d42e42521b0e98aba90f9283e2a40aabd1234",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-097",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/097.png",
+      "sha256": "71951fa9be9f23e3fbe259e37b902cff16590bb3a38b81a9ae96a60096b546fb",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-098",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/098.png",
+      "sha256": "157c0c3b06335bf275a389fcad021eaa36ae5bc343fa99466b24597cd25346fe",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-099",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/099.png",
+      "sha256": "fb53f86a080ce6bf8aaa66c12e217132c5bc3e30c2cd4b2d16c68bc305575c71",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-100",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/100.png",
+      "sha256": "b4c5efc82d901702fcc61919250dc1a6d78323291058a9ebec03ed54262bb044",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-101",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/101.png",
+      "sha256": "079abc018dbb656d28cef8714a521554a26d0038eb79b0ec18df11152c4e1328",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-102",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/102.png",
+      "sha256": "15f522d600bcfc63571edbfa8d953564d063cc8b03baeab74e4b3fb19c188c9b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-103",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/103.png",
+      "sha256": "f55f17d581f74f547e20a43c4e402584fd5077e2b8c7a61f67426f3d1e6b8a7f",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-104",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/logical_anomalies/104.png",
+      "sha256": "2fb9b52e3b20fc3f1120dc7922eaf08ab516219300f89860d151bcf48fb13d78",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-105",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/105.png",
+      "sha256": "ba0fa4205cba13296b45d9246f6756479d094efc405b34cf09ed2431c985c47e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-106",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/106.png",
+      "sha256": "ae3fece8610ff1f9911c981481eb8bca39094d9979a6f1f4b0c4d46127ce2ece",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-logical_anomalies-107",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/logical_anomalies/107.png",
+      "sha256": "71ad5aad13238e6e5cb02bfb8c0b08ed6c69fc23ee602578d6dcdacb5156b90f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-000",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/000.png",
+      "sha256": "cab665ab33ae3dd6ca3737d3eb70613fb71dd4dcd5a887ab595731769fec96a5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-001",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/001.png",
+      "sha256": "c514a6c8fb12e7ec222a1f47db526a5b7d2a9aaeaa6e1d51b782ed4298ef04d0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-002",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/002.png",
+      "sha256": "f008b33079e5e1c5ff40d833bec5a7caecfb99932e227370623b1c327243aa6d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-003",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/003.png",
+      "sha256": "fe0c956b1b063162d6b2413406a537344f68b5fb4803e5997bd6925b28b0e054",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-004",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/004.png",
+      "sha256": "2feaf85d6deff1ac8eefac9e071043bee8e2010117ea9982c0ae45e00ebf8861",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-005",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/005.png",
+      "sha256": "10ee72daf50bcfbdc8272a5aad79aa001ca0dc0ae22eaf9afafaf058f755c136",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-006",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/006.png",
+      "sha256": "5c84ed9227605afd3cefbb4117f30392c5f83e52c3f5d502cea8d539bae3c076",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-007",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/007.png",
+      "sha256": "655015c15071f25ac45ef53908a1cc2dd3054a7f0326d50111b285357b86c2cf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-008",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/008.png",
+      "sha256": "130e47d5a574f09bb8fea0cbcaf6f43799ee03f23940c75bee34e33cccb7c128",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-009",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/009.png",
+      "sha256": "bee94b7117a91b86964ec239f99686c76922ea3333415aaba6f2aed6192d652b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-010",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/010.png",
+      "sha256": "a9367c958fec14bcfa5d5a5efd68b4c89ee20442fc47430dca6f77f7b952e475",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-011",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/011.png",
+      "sha256": "c73544c23c35158a56bab3de2064ea15493d52597f90dbdda77a25878440c95c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-012",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/012.png",
+      "sha256": "8349c6b056c0ad467d33d9b62557d650c9839a7bd9074f74b0fda3dd5c5f530c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-013",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/013.png",
+      "sha256": "d4ced2be4663acbcc4b337ac2d38b26189ff1f473f0fbb02f7c91976ebbf4ad7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-014",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/014.png",
+      "sha256": "ed4c6756b822d47b7a0e324c522b5fa1d4253a4a4800c512689b354d76aa0139",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-015",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/015.png",
+      "sha256": "c52ee03702a8eac9d5fd49193c628c7b223c6e86521e4a5cee73ff06eddd38e7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-016",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/016.png",
+      "sha256": "c18af2773c23617867ca693553083a7f5fe4415c5c06b993e80d6126e2189135",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-017",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/017.png",
+      "sha256": "ce8387d198311b04823efce878f2f6bc86e4081dba422e40d312fb01facb5a70",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-018",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/018.png",
+      "sha256": "7475ed96ff0f03ba1be673b17e3805ae06d3742da08bea42fd05c4de194f3022",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-019",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/019.png",
+      "sha256": "cc1080566a43bb2e4cf00d7d37152bb6c8f319ce4f026951eaabc6c114f70dce",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-020",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/020.png",
+      "sha256": "430d4988e07fd6beadfb24e608623f5fe28529cffc7f85c3547b4d74a2c0c19f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-021",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/021.png",
+      "sha256": "2c12178151d83a89ec9ddfee59b7a8d01f29cd0b6bb21b154ab81fae01e90766",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-022",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/022.png",
+      "sha256": "db734322140b654205b4531d6d2515503e7cfcfd8da793382dd8bd0fbd51c19c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-023",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/023.png",
+      "sha256": "db0e5368753373c0b5059cbb76a04b66b964ac65a58b676004a992620b2451a2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-024",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/024.png",
+      "sha256": "21a6d1124179ce08626f9c0f9358a849a1b855881091573a5144f0e8245124fa",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-025",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/025.png",
+      "sha256": "f60c564a74af77c1bc345fe661e951269946ce7871891b0fd42946513d8fb759",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-026",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/026.png",
+      "sha256": "081419d443ebe5a100224a2e00417b570b7d203b22a3ba8f8fc5e349444a3f42",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-027",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/027.png",
+      "sha256": "a86bf393afa3342adcb303dbcecb9b6b6aca9653908b415c479b7283e060242f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-028",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/028.png",
+      "sha256": "f0f007b3a413b52d087134966ddaef3048980cd43616b68807d6880692fb187c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-029",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/029.png",
+      "sha256": "90eeaf386f7d4e271e850cb2b610b73b8165d6de921841af2e714981f24fc009",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-030",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/030.png",
+      "sha256": "f10517ccbfaa40b08cc52d5e2e7620e1d259a490227ca757404445925fb16740",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-031",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/031.png",
+      "sha256": "6bd86a0b65d02db9d1a571d2ba929011e1743959fa7c3ebe7f5db67e60c30a69",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-032",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/032.png",
+      "sha256": "72d6668d6d5b11d41fd29dd9db7295753691280ea8ccc77289d95502520df267",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-033",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/033.png",
+      "sha256": "87528f261f196bf1ab123f85f89a90f8d0de3c863165dd4819ac86df7926d770",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-034",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/034.png",
+      "sha256": "80ea0d0bad70a77c83d65c7aab8495ab94c9746c0f76aac9539b2b67d770eb74",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-035",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/035.png",
+      "sha256": "b0048dc230d2e823f5ad15a7acad9a86545f9a15f6709c34045b23f580da2aaf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-036",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/036.png",
+      "sha256": "62528dec35cb14b3625a89e1e2ebba98e79e1a1609e453bb285cee3a88066067",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-037",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/037.png",
+      "sha256": "df0441e374e35a282875631aa785d10f1ba0eb4419ed1a39aa73e1af176f7a28",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-038",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/038.png",
+      "sha256": "cf8d045b7a5ff9591b1b40081cd0919818e28d143554496173d858b5f55d9c6c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-039",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/039.png",
+      "sha256": "eec4af5a739a9727dfae49763c20c08dc8f4452f420a6aa98a3132ff3544587b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-040",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/040.png",
+      "sha256": "e1688e63223bdc2b92ed61fc57e6bd1e8327e0a833253d597e0c49fc3137c950",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-041",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/041.png",
+      "sha256": "9149989437a5664ce388d6cd80fe407b7bef798ce3d02ff01c2143fd5ccae24e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-042",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/042.png",
+      "sha256": "87241ab13d43245bd9a56127dc7131470c4a03f0b5216491265e7b14cd19a7bf",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-043",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/043.png",
+      "sha256": "b4f75b553a4c344881ed864bfcfeb42d1223f2f040dc2c621bb72db62caeb99b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-044",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/044.png",
+      "sha256": "688411ebd91dd1eecbb190c98df68f6dcb95736f02bfdf44099f10f952394ca6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-045",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/045.png",
+      "sha256": "31ca31101e04dac1ba18d74fd5767f3d5dd92ba246e6fe8ee81e3b6b8c27c583",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-046",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/046.png",
+      "sha256": "bf205690e338fd39b2f03fc17048a9f7daa0bd6fa0b509bd7d6f26902b192150",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-047",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/047.png",
+      "sha256": "9214dcbfd51c09de8e0f66c031744c5943c42c072a65a1d45aed827593826930",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-048",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/048.png",
+      "sha256": "b9f30d651b9135589fe2071e80fc3d8b003ee11744a8eb6815843dae331f35c3",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-049",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/049.png",
+      "sha256": "29a26a7bfb061bec2f43c2022fbdd9e88619064e3dab9ef5fed5cb04e2ed3189",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-050",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/050.png",
+      "sha256": "5e17085ccc750d8b7734f7002ba111ca88329eee9c2fa81f7785a2662dd594bb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-051",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/051.png",
+      "sha256": "b12a9620cbe378e6b5f22a85c5899fca010bb00424f7e1560b621b29ac077dbc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-052",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/052.png",
+      "sha256": "6dfd4e908e3130bb2108b9952f1d94ac3b68b3eefc8f5486fd459f248a1c03cc",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-053",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/053.png",
+      "sha256": "c6f2d888da618f2875809db52ba1c64c7b78296f36cbda60b577d885ce210a01",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-054",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/054.png",
+      "sha256": "e6e759ca0488aef055c5c4667d8210207c1c12ccb857b2214684d72f9372f3b7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-055",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/055.png",
+      "sha256": "6d1f16d966de56b2e05e1acfc6a11f4b78a0e1fe998e7de0689541dbbfe11053",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-056",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/056.png",
+      "sha256": "6aba86464556554abbea2771f3d7f27eabe66784a46245dfa2f522fb8ba9ebef",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-057",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/057.png",
+      "sha256": "fb348061d56c8ce57f7de5ceb653f54ccf323beda37b236b936d0d298e5657f5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-058",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/058.png",
+      "sha256": "199bb1e9ebf5affdc6f4d368b03cd789c925c5f19ad0d5d10147ca0b60d94a9f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-059",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/059.png",
+      "sha256": "67f09c33b535ac6e5beedf2fce6d004f83a015bfbd01eae03662124b2fd3d3fb",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-060",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/060.png",
+      "sha256": "6c93854a4690296e998ee5cdc16109cb61e87176022d87cc23abc415118b0fc2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-061",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/061.png",
+      "sha256": "27b4d1c490855e3f9c7a9c3ed1b78ada03e89700dd3810e4d7c101c75f6a48d9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-062",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/062.png",
+      "sha256": "d4d03bdc96782cd8f11dce44642de7b46425a0d13880ceb7db8bad1168b26561",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-063",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/063.png",
+      "sha256": "9de9df0c0a9a279ac8d96d73e26b8f3a025176de635b70779eb59bb037c4a50f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-064",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/064.png",
+      "sha256": "436b6fcb145d132ca3f4afe6a1752f8d22a3868d18068caf9e7275f8a08001ba",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-065",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/065.png",
+      "sha256": "a122fe172f111e8531d40192bbdd872961e70edb36fc519ec39f44e8644a0fa1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-066",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/066.png",
+      "sha256": "8cf99bdd6b5a57f45e637ab290fc52b6f5657028f7501db32a3c5b74e81a438d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-067",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/067.png",
+      "sha256": "fb76e318e7b3ef87f70bf73653e5a735db51268432ce73870fd1a0769d686495",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-068",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/068.png",
+      "sha256": "93820c98c4883076309226cc350637f825c4d22ecb99cc9b97056b2b4e86b09d",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-069",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/069.png",
+      "sha256": "ac43790028b43c47565f279b018d6dd62ef0b29eadd226749367f31dd38bf76b",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-070",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/070.png",
+      "sha256": "258da1dd19a5c970d420dd64706fceedc81b75988428aa1270e2788605175226",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-071",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/071.png",
+      "sha256": "5d69f283e23099df60d2647514d30f810bc24863d819fee71df56e5b05f1b088",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-072",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/072.png",
+      "sha256": "611a2ff4341a79acaab241c1d1e99d0809bca2ae1d75720f56dde16e5b58b3e8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-073",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/073.png",
+      "sha256": "b3b0ee22af00059a6d1026047b2bd6edaee0525f5bb2781064626767e83caf66",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-074",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/074.png",
+      "sha256": "65ea9957bb20aab0050692fa252a92875a5a6fec47e347dbe1693cde637915c1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-075",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/075.png",
+      "sha256": "c134eb5e884ef378d78d7ddeda9dbe0c8ef5b0d18924ec0d7099311ba47563e8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-076",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/076.png",
+      "sha256": "c4ef5cc8eee0b6441e56c9bb3b3966e4d118afaea5852c21e793f062e01a86da",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-077",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/077.png",
+      "sha256": "2495e08d5dd21cb273e4b1b255628a3f48a4de814088caf2eefd512ff1fdd479",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-078",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/078.png",
+      "sha256": "88538b287f37b590607625cb909bd09cb81498a7efb96800bc0bc2b8880db1d2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-079",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/079.png",
+      "sha256": "d60bee989663c21a23548c12b3f1840b38c7ff387d8733354f3baef62b872b04",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-080",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/080.png",
+      "sha256": "0742c3c84189c4d0ab3cf15fa04c0f9bfec6b07fea63b785c85f484c8075aafe",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-081",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/081.png",
+      "sha256": "ad5314d9b05c422f3b2f6997635be8cb92338b1faecfba491ede2e0bd63dc6f9",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-082",
+      "split": "holdout",
+      "relative_path": "splicing_connectors/test/structural_anomalies/082.png",
+      "sha256": "2b4d0b8683cf02c5f858e0a723bde5e9bde3777b918c801a53608d4fb85b7d91",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-083",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/083.png",
+      "sha256": "937a174d5510170c0bf5edf55a2576a278fa14df850e16e447cad04c2af944a8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-test-structural_anomalies-084",
+      "split": "dev",
+      "relative_path": "splicing_connectors/test/structural_anomalies/084.png",
+      "sha256": "b69bfbab55d4a319e01935b6ab35129ded8d41b918365066fb58e19c1446a81f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-000",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/000.png",
+      "sha256": "067c43493dae3159bec4c69f128a5f8bd5a82a1043e9532b094a10985ed33c45",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-006",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/006.png",
+      "sha256": "898590ddfe141f557a76583836254f6edd3eaa778c124f214e66bceafe9a0845",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-012",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/012.png",
+      "sha256": "19553094ba408d9592e19f2c02cf4c83203ca123759574211d1ded0481552d46",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-018",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/018.png",
+      "sha256": "bf483e2fd4a0478d0cfe3fa8e94fdd2f735e27ded031539d53d0dd7e3dd2f5b7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-024",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/024.png",
+      "sha256": "1ffc08e5d346c2bde8d7c6ede1250d84fb95798835286c73195d01f3db091314",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-030",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/030.png",
+      "sha256": "e1752c8ddedee499a328d0471018489b5a818c5cc00072e9bb7f23db3043a2bd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-036",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/036.png",
+      "sha256": "a6eba72b3d36b650d25465dce6c114327234c205a813949007f561452924a68f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-042",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/042.png",
+      "sha256": "8b202c20310681fe0c47d88f6b783a55861ecbf14e14c5123b819a618e336f86",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-048",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/048.png",
+      "sha256": "5472ccbe129a49e3444b6bcf3ba2e41547515d75601c9f88b13a7b463a88784e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-054",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/054.png",
+      "sha256": "bee27ed67c3cf8d36582a7e3e915f12aac0eca86dd6fc3ecddb798c94d05dd58",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-060",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/060.png",
+      "sha256": "11826ce3c76255999ab6565ace64a857ac00cef8e1917f713f13bdbe54a197ba",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-066",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/066.png",
+      "sha256": "e5c3d43704c7842bc012739778ddcc57329037a5bc43482a47234fd4432cc5f5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-073",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/073.png",
+      "sha256": "d1b7fc7e6a1af4466c98bceb8ce342d01ecc6747053d357145695568ad3f0ba5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-079",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/079.png",
+      "sha256": "216e737d294e8ef0e1c9d2232eb6696ff9740fe48d7a505e78a2abadc2e4d912",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-085",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/085.png",
+      "sha256": "51ef102429601c7b4c7dcbb4435cfe7f1edfd2191d7bfa9671a0023a01bc528f",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-091",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/091.png",
+      "sha256": "d15671eeee82f2748be9f759c1accbfe04abae95e1dd2284331d9480da2e63c6",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-097",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/097.png",
+      "sha256": "fd26c63015387c9b7b839a07c919280a6bfb6826b70908df0cf4acb20eebdf54",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-103",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/103.png",
+      "sha256": "fd314af8f936dbdde6d5111e272d9bbadfb41f35102f988c2bb7375bd8007918",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-109",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/109.png",
+      "sha256": "d8eaee94693387ef28c205323095772afe10dccd8da797972ad2fd3f4f4aeaca",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-115",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/115.png",
+      "sha256": "8f18ea104ef389ea17621a8d72a6f9194b8292f494eb6afedec691b01e1ee098",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-121",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/121.png",
+      "sha256": "5abcfaae8ceee2e9a7c8552f6308a4cc2537e2a383c4341c033be78c6ae5d9cd",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-127",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/127.png",
+      "sha256": "d42ac73fec39b588d7d8ad4ba715f9a62c60a4111e37fa334db57c1ea33fddd0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-133",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/133.png",
+      "sha256": "5a12a679ce562cbf2d2273ca0671932f3509fbfb888813964a922ee59f2eae73",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-139",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/139.png",
+      "sha256": "eda497dfa2b460bbeb12dbb6a889d0b13fbccbe70bf878e4834309f3f2a15832",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-146",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/146.png",
+      "sha256": "e4659d399e33abee8f329cf5226a6ae5c2f20e945f87e4cdd86a7d1f4b4db861",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-152",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/152.png",
+      "sha256": "8d5e42abb9c1fa5e8d554b1063cab451b365c478c325737a965069356483458a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-158",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/158.png",
+      "sha256": "9aecbad5743b962994eb1ee32ad5ffff7a362c92900aa8cfe9f2aa7fb5dc484e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-164",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/164.png",
+      "sha256": "c71dc698bd3b2cbeaf9257685a00c7f9ac799c008b2141efc7b67302fb0ff6d7",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-170",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/170.png",
+      "sha256": "5fc9e2a5643ed53f7e35b9cc8cf01a337fe23952594933cf555ae1f92f172856",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-176",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/176.png",
+      "sha256": "15d71ce5cce2467f92e27409881ffb76142e3657e9ddf7cb674e8aae1cda2525",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-182",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/182.png",
+      "sha256": "a8d1860cc8afe81c2fad159a64e6431b6d7493192bd6d4706e51b0372de3ef48",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-188",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/188.png",
+      "sha256": "8e13ecf31c17a4aa2113acc969f595c1bbb4b0d74dd617bafc104be4f9877436",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-194",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/194.png",
+      "sha256": "972e2caebb6b4887aa3bfccf3be97bd55cb1af70ab13313a5a361624894c3d02",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-200",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/200.png",
+      "sha256": "96ea83b1a6aacfff6995d16a8fee01418cd48815c039775dd152d7e60ae5c325",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-206",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/206.png",
+      "sha256": "48061ce02f0db77adcc8c0ce1a563bfa96ff7121b6c1bc8552fec8abbda67d17",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-212",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/212.png",
+      "sha256": "2e5d0e8f9a7c07a8c4558f4dc51c6cd86692a08dedc37e552c29d19f2f5c6c85",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-219",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/219.png",
+      "sha256": "234d566fbd29153c3438c4f535bbe609b24649ecd6582258b4c4fcb5d7faa79e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-225",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/225.png",
+      "sha256": "bd187e2d4805d3949e518af848a5d60ba1172239fe67ebf1a4da4561d619f4a2",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-231",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/231.png",
+      "sha256": "0679998fa6e9feae82ba307f8bdafc0b81e1ed84af1c4d407d8912d11f4506a1",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-237",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/237.png",
+      "sha256": "1453a9d30ad9de3b8c2d02fd93f86f1f94612317b7b9dc7449728ded2803da1a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-243",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/243.png",
+      "sha256": "dfe522ee2699952ee4f55416ada4070ebe082c968173aa934004b072ced949b4",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-249",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/249.png",
+      "sha256": "63e4ba79080acd469f23886ebbe8c551fe43e40204517ce45fea6b1d14dcc371",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-255",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/255.png",
+      "sha256": "ac7d6db2f4016e23d6be029f3e58552a73553e424c07b05ebee468d8d95eb2ba",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-261",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/261.png",
+      "sha256": "5c4000d80ff44fef5b4d1f0c162b9f4307ebe1bcafe39cb34c50f3ddd06045a0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-267",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/267.png",
+      "sha256": "42048d06fae096b6cbab4e08d5e7ccc087dd1a2de06288c93344bdbda8b2022c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-273",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/273.png",
+      "sha256": "8cfb62be1a94260f0fbe8a926b0d2fc68a01c2d4ab4a7f0ad4de758580b38eb5",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-279",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/279.png",
+      "sha256": "95b4c376345b581c41090f411cbef219f69bbf8e5be526811c1a0bc7112de1f5",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-285",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/285.png",
+      "sha256": "529749bf361a7d0bf5fbdf72d6b5ab04347d971522ee1b61bd038840015c40ef",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-292",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/292.png",
+      "sha256": "b5d9bf2a402a432b0398de5c321cd8359627bc5b0d997deb6494f3c040a74e53",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-298",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/298.png",
+      "sha256": "9c9100c2f315f76c851435f1d281500d881ddabd8640503dcd1cb8cf5664869e",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-304",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/304.png",
+      "sha256": "73851849429772d436bcf0a6a3027c936ff0f0734909cd378f81977c4b4fed7a",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-310",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/310.png",
+      "sha256": "e1fda11b2c898ce21cff2f2e614deae7d9d964405cbdf73a1be80816ee42bbd0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-316",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/316.png",
+      "sha256": "6c1ec4f28d535d3e8d1645faec7fa3eabf3ff7a53036953eec2209cf9e5af802",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-322",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/322.png",
+      "sha256": "15b286c9486f9cdb3a0a55a4ad987403823aeb0c9d27f3f160208ae86a1b607c",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-328",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/328.png",
+      "sha256": "5ba074ba576889cee1042494453c1234b58d4c21641fd737bf49ecccde082ba8",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-334",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/334.png",
+      "sha256": "b8d3e7288575b237750b28b249867c96e260cfbcbcdd28f972a5f64f6ea363a0",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-340",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/340.png",
+      "sha256": "df2b7d89738f47495a17f2d43b4adb6f690b2adac37a3e95173ef622a622d014",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-346",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/346.png",
+      "sha256": "900c2cad5bd8ad2f5c2aa1c3a67f7ec5a4d96da9f38270c2e3d464c3d19ded5e",
+      "in_seed_slice": true
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-352",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/352.png",
+      "sha256": "b66128f5b4357c42cff456e11158f97a1a1e4a8bd6ff8c53f391daf65d867331",
+      "in_seed_slice": false
+    },
+    {
+      "sample_id": "splicing_connectors-train-good-359",
+      "split": "train",
+      "relative_path": "splicing_connectors/train/good/359.png",
+      "sha256": "552c09ba6582203fae7bcf11e1bdbc886694e3c9ae850d82eb9fc20d688692e1",
+      "in_seed_slice": false
+    }
+  ]
+}

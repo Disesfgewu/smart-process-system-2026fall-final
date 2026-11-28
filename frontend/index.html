@@ -14,13 +14,14 @@
     <h1>EvoSkill-MCP</h1>
     <span class="subtitle">智慧加工單樣本異常檢驗與技能蒸餾控制台</span>
   </div>
+  <nav id="app-tabs" class="app-tabs" role="tablist" aria-label="主畫面分頁"></nav>
   <div class="topbar-right">
     <span id="global-status" class="status-pill">待機</span>
     <button id="refresh-all-btn" type="button" class="btn btn-sm">重新整理資料</button>
   </div>
 </header>
 
-<main class="workspace">
+<main id="tab-panel-inspect" class="workspace" data-tab-panel="inspect" role="tabpanel">
   <!-- 左欄：待測清單與上傳、對話提問、蒸餾表單、L2 審核卡 -->
   <section class="pane-left" aria-label="檢驗操作與對話">
     <!-- 1. Session 清單與上傳表單 -->
@@ -273,6 +274,65 @@
     </div>
   </section>
 </main>
+
+<!-- 資料集分頁：本機資料集全部樣本、dev／holdout 切分、匯入為待測 -->
+<main id="tab-panel-datasets" class="dataset-workspace" data-tab-panel="datasets" role="tabpanel" hidden>
+  <div class="panel accent-primary">
+    <div class="panel-head">
+      <h2>資料集瀏覽</h2>
+      <div class="dataset-head-right">
+        <label for="dataset-select" class="panel-meta">資料集</label>
+        <select id="dataset-select"></select>
+      </div>
+    </div>
+    <div id="dataset-summary" class="dataset-summary"></div>
+    <p class="panel-meta dataset-note">dev 用於訓練提示詞，holdout 只用於最終成績；已在 seed 切片中的樣本不會被分到 dev。</p>
+  </div>
+
+  <div class="panel">
+    <form id="dataset-filter-form" class="dataset-filters">
+      <div class="field">
+        <label for="dataset-filter-category">類別</label>
+        <select id="dataset-filter-category" name="category"></select>
+      </div>
+      <div class="field">
+        <label for="dataset-filter-split">切分</label>
+        <select id="dataset-filter-split" name="split"></select>
+      </div>
+      <div class="field">
+        <label for="dataset-filter-label">標籤</label>
+        <select id="dataset-filter-label" name="label"></select>
+      </div>
+      <div class="field">
+        <label for="dataset-filter-anomaly">異常類型</label>
+        <select id="dataset-filter-anomaly" name="anomaly_kind"></select>
+      </div>
+    </form>
+    <div class="dataset-pager">
+      <button id="dataset-prev-btn" type="button" class="btn btn-sm">上一頁</button>
+      <span id="dataset-page-info" class="panel-meta">-</span>
+      <button id="dataset-next-btn" type="button" class="btn btn-sm">下一頁</button>
+      <span id="dataset-feedback" class="feedback"></span>
+    </div>
+    <div id="dataset-grid" class="dataset-grid" aria-live="polite"></div>
+  </div>
+</main>
+
+<div id="dataset-lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="dataset-lightbox-title" hidden>
+  <div class="lightbox-card">
+    <div class="panel-head">
+      <h2 id="dataset-lightbox-title">樣本</h2>
+      <button id="dataset-lightbox-close" type="button" class="btn btn-sm">關閉</button>
+    </div>
+    <img id="dataset-lightbox-img" alt="資料集樣本放大圖">
+    <div id="dataset-lightbox-meta" class="dataset-tags"></div>
+    <div id="dataset-lightbox-path" class="panel-meta mono"></div>
+    <div class="form-actions">
+      <button id="dataset-import-btn" type="button" class="btn btn-primary btn-sm">匯入為待測</button>
+      <span id="dataset-import-feedback" class="feedback"></span>
+    </div>
+  </div>
+</div>
 
 <script type="module" src="/static/js/main.js"></script>
 </body>
