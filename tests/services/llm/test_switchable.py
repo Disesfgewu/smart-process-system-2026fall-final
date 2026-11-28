@@ -191,7 +191,7 @@ async def test_llm_reasoner_from_selection_uses_registry_models(tmp_path: Path) 
 
 @pytest.mark.asyncio
 async def test_container_llm_reasoner_is_switchable_over_its_registry(tmp_path: Path) -> None:
-    from src.core.container import Container
+    from src.container import Container
     from tests.helpers import make_settings
 
     container = Container(

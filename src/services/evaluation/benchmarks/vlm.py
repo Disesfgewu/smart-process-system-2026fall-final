@@ -145,23 +145,108 @@ class VlmBenchmark(AsyncBenchmark[list[CategorySplit], _VlmScoreOutcome]):
                 logger.warning("%s", warn)
         return splits
 
+    def _resolve_patchcore_backend(self, needs_v3: bool) -> tuple[VisionBackend | None, str | None]:
+        """Injected or freshly built PatchCore backend, or (None, reason) when V3 can skip it."""
+        if self._patchcore_backend is not None:
+            return self._patchcore_backend, None
+        try:
+            return PatchCoreBackend(), None
+        except BackendError as exc:
+            if needs_v3:
+                raise
+            logger.warning(
+                "PatchCore standalone baseline skipped (not required for %s): %s",
+                [c.value for c in self._configs],
+                exc,
+            )
+            return None, str(exc)
+
+    def _score_patchcore_split(
+        self,
+        split: CategorySplit,
+        backend: VisionBackend,
+        *,
+        save_crops: bool,
+    ) -> tuple[dict[str, PatchCoreObservation], MetricsSummary, list[SampleEvalRecord]]:
+        """PatchCore observations, baseline summary and records for one split."""
+        pc_observations = run_patchcore_for_split(
+            split,
+            backend,
+            tmp_dir=self._tmp_dir,
+            save_crops=save_crops,
+        )
+        pc_records = build_patchcore_baseline_records(
+            split,
+            pc_observations,
+            threshold=PATCHCORE_THRESHOLD,
+        )
+        pc_summary = compute_metrics(split.category, "PatchCore", pc_records)
+        logger.info(
+            "%s [PatchCore t=%.1f] acc=%.4f auroc=%s tp/fp/tn/fn=%d/%d/%d/%d",
+            split.category,
+            PATCHCORE_THRESHOLD,
+            pc_summary.accuracy,
+            _fmt_opt_float(pc_summary.auroc),
+            pc_summary.tp,
+            pc_summary.fp,
+            pc_summary.tn,
+            pc_summary.fn,
+        )
+        return pc_observations, pc_summary, pc_records
+
+    def _resolve_vlm_client(self) -> VlmClient:
+        if self._vlm_client is None:
+            return AgyCliVlmClient(
+                self._model_name,
+                providers_config_path=self._providers_config_path,
+            )
+        if callable(self._vlm_client):
+            return CallableVlmClient(self._vlm_client)
+        return self._vlm_client
+
+    async def _score_vlm_config(
+        self,
+        split: CategorySplit,
+        cfg: EvalConfigName,
+        client: VlmClient,
+        pc_observations: dict[str, PatchCoreObservation] | None,
+    ) -> list[SampleEvalRecord]:
+        """Evaluate every test sample of one split under one VLM config."""
+        strategy = CONFIG_STRATEGIES[cfg]
+        cfg_records: list[SampleEvalRecord] = []
+        for item, kind in split.test_samples:
+            obs = (
+                pc_observations[item.sample_id]
+                if strategy.requires_patchcore and pc_observations is not None
+                else None
+            )
+            rec = await evaluate_vlm_sample(
+                item,
+                kind,
+                split,
+                strategy,
+                client,
+                patchcore_obs=obs,
+            )
+            cfg_records.append(rec)
+            logger.info(
+                "%s [%s] %s (%s) -> defect=%s conf=%s unparsed=%s (%.2fs)",
+                split.category,
+                cfg.value,
+                item.sample_id,
+                kind.value,
+                rec.predicted_defect,
+                rec.confidence,
+                rec.unparsed,
+                sum(rec.call_durations_sec),
+            )
+        return cfg_records
+
     async def score(self, loaded: list[CategorySplit]) -> _VlmScoreOutcome:
         needs_v3 = EvalConfigName.V3 in self._configs
-        resolved_pc_backend = self._patchcore_backend
-        patchcore_unavailable_reason: str | None = None
-
-        if resolved_pc_backend is None:
-            try:
-                resolved_pc_backend = PatchCoreBackend()
-            except BackendError as exc:
-                if needs_v3:
-                    raise
-                patchcore_unavailable_reason = str(exc)
-                logger.warning(
-                    "PatchCore standalone baseline skipped (not required for %s): %s",
-                    [c.value for c in self._configs],
-                    exc,
-                )
+        resolved_pc_backend, patchcore_unavailable_reason = self._resolve_patchcore_backend(
+            needs_v3
+        )
 
         summaries: list[MetricsSummary] = []
         results_by_category: dict[str, dict[str, list[dict[str, Any]]]] = {
@@ -174,91 +259,36 @@ class VlmBenchmark(AsyncBenchmark[list[CategorySplit], _VlmScoreOutcome]):
         # Phase 1: Run PatchCore across all splits before initializing CliLlmRouter
         # (prevents native dylib load-order conflicts between PyTorch and CLI router deps).
         for split in loaded:
-            if resolved_pc_backend is not None:
-                pc_observations = run_patchcore_for_split(
-                    split,
-                    resolved_pc_backend,
-                    tmp_dir=self._tmp_dir,
-                    save_crops=needs_v3,
-                )
-                pc_obs_by_category[split.category] = pc_observations
-                pc_records = build_patchcore_baseline_records(
-                    split,
-                    pc_observations,
-                    threshold=PATCHCORE_THRESHOLD,
-                )
-                pc_summary = compute_metrics(split.category, "PatchCore", pc_records)
-                summaries.append(pc_summary)
-                results_by_category[split.category]["PatchCore"] = [
-                    _serialize_record(r) for r in pc_records
-                ]
-                patchcore_baseline_status[split.category] = {"status": "ok"}
-                logger.info(
-                    "%s [PatchCore t=%.1f] acc=%.4f auroc=%s tp/fp/tn/fn=%d/%d/%d/%d",
-                    split.category,
-                    PATCHCORE_THRESHOLD,
-                    pc_summary.accuracy,
-                    _fmt_opt_float(pc_summary.auroc),
-                    pc_summary.tp,
-                    pc_summary.fp,
-                    pc_summary.tn,
-                    pc_summary.fn,
-                )
-            else:
+            if resolved_pc_backend is None:
                 reason = patchcore_unavailable_reason or "PatchCore backend unavailable"
                 patchcore_baseline_status[split.category] = {
                     "status": "unavailable",
                     "reason": reason,
                 }
                 patchcore_notes[split.category] = reason
+                continue
+            pc_observations, pc_summary, pc_records = self._score_patchcore_split(
+                split, resolved_pc_backend, save_crops=needs_v3
+            )
+            pc_obs_by_category[split.category] = pc_observations
+            summaries.append(pc_summary)
+            results_by_category[split.category]["PatchCore"] = [
+                _serialize_record(r) for r in pc_records
+            ]
+            patchcore_baseline_status[split.category] = {"status": "ok"}
 
         owns_vlm_client = self._vlm_client is None
-        if self._vlm_client is None:
-            client: VlmClient = AgyCliVlmClient(
-                self._model_name,
-                providers_config_path=self._providers_config_path,
-            )
-        elif callable(self._vlm_client):
-            client = CallableVlmClient(self._vlm_client)
-        else:
-            client = self._vlm_client
+        client = self._resolve_vlm_client()
 
         # Phase 2: Run VLM configurations across all splits.
         try:
             for split in loaded:
                 pc_observations = pc_obs_by_category.get(split.category)
                 for cfg in self._configs:
-                    strategy = CONFIG_STRATEGIES[cfg]
-                    cfg_records: list[SampleEvalRecord] = []
-                    for item, kind in split.test_samples:
-                        obs = (
-                            pc_observations[item.sample_id]
-                            if strategy.requires_patchcore and pc_observations is not None
-                            else None
-                        )
-                        rec = await evaluate_vlm_sample(
-                            item,
-                            kind,
-                            split,
-                            strategy,
-                            client,
-                            patchcore_obs=obs,
-                        )
-                        cfg_records.append(rec)
-                        logger.info(
-                            "%s [%s] %s (%s) -> defect=%s conf=%s unparsed=%s (%.2fs)",
-                            split.category,
-                            cfg.value,
-                            item.sample_id,
-                            kind.value,
-                            rec.predicted_defect,
-                            rec.confidence,
-                            rec.unparsed,
-                            sum(rec.call_durations_sec),
-                        )
-
-                    cfg_summary = compute_metrics(split.category, cfg.value, cfg_records)
-                    summaries.append(cfg_summary)
+                    cfg_records = await self._score_vlm_config(
+                        split, cfg, client, pc_observations
+                    )
+                    summaries.append(compute_metrics(split.category, cfg.value, cfg_records))
                     results_by_category[split.category][cfg.value] = [
                         _serialize_record(r) for r in cfg_records
                     ]

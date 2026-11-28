@@ -521,16 +521,17 @@ SOURCES: dict[str, DatasetSource]      # "tl-caxton", "mvtec-loco"
 
 ## 6. 分層架構（2026-11-28 使用者指示：高度可維護、物件與樣式導向）
 
-取代 §5.2 的扁平 `evoskill/` 目錄。依賴方向只能由上往下：`main → api → services → db`；`core` 與 `schemas` 可被任何層使用，但自身不依賴其他層。
+取代 §5.2 的扁平 `evoskill/` 目錄。依賴方向只能由上往下：`main → api → services → db`；組裝層 `container.py` 與 `main.py` 同層，延遲匯入 services 與 db，只被 `main.py`（與測試）匯入；`core` 與 `schemas` 可被任何層使用，但自身不依賴其他層。
 
 ```
 src/
   main.py                 # 唯一進入點：Command 樣式的子命令登錄表（seed, mcp, api, demo, ablation, redteam, bench-vision, bench-vlm）
+  container.py            # 組裝層（與 main.py 同層）：Container 依 Settings 延遲建立 repos、embedder、reasoner、vision registry（取代 cli 的 _Runtime）
   core/
     config.py             # Settings（pydantic-settings，EVOSKILL_ 前綴）
     errors.py             # EvoSkillError 階層
     logging.py            # setup_logging；預設檔案 logs/app.log
-    container.py          # Container：依 Settings 延遲建立 repos、embedder、reasoner、vision registry（取代 cli 的 _Runtime）
+    version.py            # __version__（各層共用）
   schemas/                # 不落地的值物件與 API DTO（pydantic frozen）
     common.py             # BBox、enum（Verdict、RiskLevel、Metric、Comparator、SliceRole…）
     inspection.py         # LocateResult、SensorSummary、RunEvent、ApprovalRequest

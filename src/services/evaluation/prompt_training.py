@@ -673,6 +673,47 @@ def format_candidate_line(candidate: CandidateResult) -> str:
     )
 
 
+def _dev_reward_lines(report: TrainingReport) -> list[str]:
+    """Dev reward per candidate and the running best reward per round (empty before scoring)."""
+    if report.initial is None:
+        return []
+    lines = ["Dev rewards (balanced accuracy):", format_candidate_line(report.initial)]
+    lines.extend(format_candidate_line(c) for c in report.candidates)
+    rounds: dict[int, float | None] = {0: report.initial.reward}
+    best_key = reward_key(report.initial.metrics)
+    best_reward = report.initial.reward
+    for cand in report.candidates:
+        if cand.metrics is not None and reward_key(cand.metrics) > best_key:
+            best_key, best_reward = reward_key(cand.metrics), cand.reward
+        rounds[cand.round] = best_reward
+    lines.append(
+        "Best reward per round: "
+        + ", ".join(f"r{r}={_fmt(v)}" for r, v in sorted(rounds.items()))
+    )
+    return lines
+
+
+def _holdout_lines(report: TrainingReport) -> list[str]:
+    """Initial vs best checklist metrics on the holdout split (empty when not evaluated)."""
+    if report.holdout_initial is None or report.holdout_best is None:
+        return []
+    hi, hb = report.holdout_initial, report.holdout_best
+    rows = [
+        ("balanced_accuracy", hi.balanced_accuracy, hb.balanced_accuracy),
+        ("accuracy", hi.accuracy, hb.accuracy),
+        *(
+            (f"recall[{kind}]", hi.recall_by_kind.get(kind), hb.recall_by_kind.get(kind))
+            for kind in sorted(set(hi.recall_by_kind) | set(hb.recall_by_kind))
+        ),
+        ("good_false_alarm_rate", hi.good_false_alarm_rate, hb.good_false_alarm_rate),
+    ]
+    width = max(len(name) for name, _a, _b in rows)
+    return [
+        f"Holdout ({len(report.holdout_samples)} samples): initial -> best",
+        *(f"  {name.ljust(width)} : {_fmt(a)} -> {_fmt(b)}" for name, a, b in rows),
+    ]
+
+
 def format_training_summary(report: TrainingReport, report_path: Path | None = None) -> str:
     spec = report.spec
     lines = [
@@ -683,40 +724,13 @@ def format_training_summary(report: TrainingReport, report_path: Path | None = N
     ]
     if report.error:
         lines.append(f"Error: {report.error}")
-    if report.initial is not None:
-        lines.append("Dev rewards (balanced accuracy):")
-        lines.append(format_candidate_line(report.initial))
-        lines.extend(format_candidate_line(c) for c in report.candidates)
-        rounds: dict[int, float | None] = {0: report.initial.reward}
-        best_key = reward_key(report.initial.metrics)
-        best_reward = report.initial.reward
-        for cand in report.candidates:
-            if cand.metrics is not None and reward_key(cand.metrics) > best_key:
-                best_key, best_reward = reward_key(cand.metrics), cand.reward
-            rounds[cand.round] = best_reward
-        lines.append(
-            "Best reward per round: "
-            + ", ".join(f"r{r}={_fmt(v)}" for r, v in sorted(rounds.items()))
-        )
+    lines.extend(_dev_reward_lines(report))
     if report.best is not None:
         tag = (
             f"candidate #{report.best.candidate_id}" if report.improved else "initial checklist"
         )
         lines.append(f"Best: {tag} reward={_fmt(report.best.reward)}")
-    if report.holdout_initial is not None and report.holdout_best is not None:
-        hi, hb = report.holdout_initial, report.holdout_best
-        rows = [
-            ("balanced_accuracy", hi.balanced_accuracy, hb.balanced_accuracy),
-            ("accuracy", hi.accuracy, hb.accuracy),
-            *(
-                (f"recall[{kind}]", hi.recall_by_kind.get(kind), hb.recall_by_kind.get(kind))
-                for kind in sorted(set(hi.recall_by_kind) | set(hb.recall_by_kind))
-            ),
-            ("good_false_alarm_rate", hi.good_false_alarm_rate, hb.good_false_alarm_rate),
-        ]
-        lines.append(f"Holdout ({len(report.holdout_samples)} samples): initial -> best")
-        width = max(len(name) for name, _a, _b in rows)
-        lines.extend(f"  {name.ljust(width)} : {_fmt(a)} -> {_fmt(b)}" for name, a, b in rows)
+    lines.extend(_holdout_lines(report))
     if report_path is not None:
         lines.append(f"Report: {report_path}")
     return "\n".join(lines)

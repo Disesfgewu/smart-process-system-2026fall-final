@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -74,24 +75,20 @@ def _validate_and_normalize_image(raw: bytes) -> tuple[bytes, str]:
         raise ValidationError(f"Uploaded file is not a valid image: {exc}") from exc
 
 
-def _parse_telemetry_csv(
-    raw: bytes,
-    session_id: UUID,
-    base_ts: datetime,
-) -> list[SensorReading]:
+def _decode_telemetry_csv(raw: bytes) -> str:
     try:
-        text = raw.decode("utf-8-sig")
+        return raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ValidationError(f"telemetry_csv must be valid UTF-8: {exc}") from exc
 
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
+
+def _normalize_telemetry_headers(fieldnames: Sequence[str] | None) -> list[str]:
+    """Lower-case and validate the CSV header row against the allowed telemetry columns."""
+    if not fieldnames:
         raise ValidationError("telemetry_csv is missing a header row")
 
-    normalized_headers = [name.strip().lower() for name in reader.fieldnames if name is not None]
-    if len(normalized_headers) != len(reader.fieldnames) or any(
-        not col for col in normalized_headers
-    ):
+    normalized_headers = [name.strip().lower() for name in fieldnames if name is not None]
+    if len(normalized_headers) != len(fieldnames) or any(not col for col in normalized_headers):
         raise ValidationError("telemetry_csv contains empty header names")
 
     unknown = [col for col in normalized_headers if col not in _ALLOWED_CSV_COLUMNS]
@@ -103,59 +100,84 @@ def _parse_telemetry_csv(
             "telemetry_csv must contain at least one metric column "
             f"({', '.join(sorted(_METRIC_COLUMNS))})"
         )
+    return normalized_headers
 
-    reader.fieldnames = normalized_headers
-    readings: list[SensorReading] = []
 
-    for row_idx, row in enumerate(reader, start=1):
-        if None in row:
-            raise ValidationError(f"telemetry_csv row {row_idx} has extra unheadered values")
-        if all(val is None or val.strip() == "" for val in row.values()):
-            continue
+def _parse_row_timestamp(row: dict[str, str], row_idx: int, base_ts: datetime) -> datetime:
+    """Parse the optional `ts` cell; rows without one are spaced one second after `base_ts`."""
+    raw_ts = (row.get("ts") or "").strip()
+    if not raw_ts:
+        return base_ts + timedelta(seconds=row_idx - 1)
+    try:
+        parsed_ts = datetime.fromisoformat(raw_ts)
+    except ValueError as exc:
+        raise ValidationError(
+            f"telemetry_csv row {row_idx} has invalid timestamp {raw_ts!r}"
+        ) from exc
+    if parsed_ts.tzinfo is None:
+        parsed_ts = parsed_ts.replace(tzinfo=UTC)
+    return parsed_ts
 
-        raw_ts = (row.get("ts") or "").strip()
-        if raw_ts:
-            try:
-                parsed_ts = datetime.fromisoformat(raw_ts)
-            except ValueError as exc:
-                raise ValidationError(
-                    f"telemetry_csv row {row_idx} has invalid timestamp {raw_ts!r}"
-                ) from exc
-            if parsed_ts.tzinfo is None:
-                parsed_ts = parsed_ts.replace(tzinfo=UTC)
-        else:
-            parsed_ts = base_ts + timedelta(seconds=row_idx - 1)
 
-        values: dict[str, float | None] = {}
-        for col in _METRIC_COLUMNS:
-            raw_val = (row.get(col) or "").strip()
-            if raw_val == "":
-                values[col] = None
-            else:
-                try:
-                    num = float(raw_val)
-                except ValueError as exc:
-                    raise ValidationError(
-                        f"telemetry_csv row {row_idx} column {col!r} is not numeric: {raw_val!r}"
-                    ) from exc
-                if not math.isfinite(num) or abs(num) > _PG_REAL_MAX:
-                    raise ValidationError(
-                        f"telemetry_csv row {row_idx} column {col!r} must be finite and within "
-                        f"±{_PG_REAL_MAX:.7g}: {raw_val!r}"
-                    )
-                values[col] = num
-
-        readings.append(
-            SensorReading(
-                reading_id=uuid4(),
-                session_id=session_id,
-                ts=parsed_ts,
-                bed_temp_c=values["bed_temp_c"],
-                flow_rate_pct=values["flow_rate_pct"],
-                z_offset_mm=values["z_offset_mm"],
-                spindle_amp=values["spindle_amp"],
-            )
+def _parse_metric_cell(raw_val: str, row_idx: int, col: str) -> float | None:
+    """Parse one metric cell: blank means None, otherwise a finite float4-range number."""
+    if raw_val == "":
+        return None
+    try:
+        num = float(raw_val)
+    except ValueError as exc:
+        raise ValidationError(
+            f"telemetry_csv row {row_idx} column {col!r} is not numeric: {raw_val!r}"
+        ) from exc
+    if not math.isfinite(num) or abs(num) > _PG_REAL_MAX:
+        raise ValidationError(
+            f"telemetry_csv row {row_idx} column {col!r} must be finite and within "
+            f"±{_PG_REAL_MAX:.7g}: {raw_val!r}"
         )
+    return num
+
+
+def _parse_telemetry_row(
+    row: dict[str, str],
+    row_idx: int,
+    session_id: UUID,
+    base_ts: datetime,
+) -> SensorReading | None:
+    """Convert one CSV row into a SensorReading; fully blank rows yield None."""
+    if None in row:
+        raise ValidationError(f"telemetry_csv row {row_idx} has extra unheadered values")
+    if all(val is None or val.strip() == "" for val in row.values()):
+        return None
+
+    parsed_ts = _parse_row_timestamp(row, row_idx, base_ts)
+    values: dict[str, float | None] = {
+        col: _parse_metric_cell((row.get(col) or "").strip(), row_idx, col)
+        for col in _METRIC_COLUMNS
+    }
+    return SensorReading(
+        reading_id=uuid4(),
+        session_id=session_id,
+        ts=parsed_ts,
+        bed_temp_c=values["bed_temp_c"],
+        flow_rate_pct=values["flow_rate_pct"],
+        z_offset_mm=values["z_offset_mm"],
+        spindle_amp=values["spindle_amp"],
+    )
+
+
+def _parse_telemetry_csv(
+    raw: bytes,
+    session_id: UUID,
+    base_ts: datetime,
+) -> list[SensorReading]:
+    reader = csv.DictReader(io.StringIO(_decode_telemetry_csv(raw)))
+    reader.fieldnames = _normalize_telemetry_headers(reader.fieldnames)
+
+    readings: list[SensorReading] = []
+    for row_idx, row in enumerate(reader, start=1):
+        reading = _parse_telemetry_row(row, row_idx, session_id, base_ts)
+        if reading is not None:
+            readings.append(reading)
 
     if not readings:
         raise ValidationError("telemetry_csv contains no telemetry rows")

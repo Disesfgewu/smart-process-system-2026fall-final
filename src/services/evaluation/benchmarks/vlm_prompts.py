@@ -218,6 +218,73 @@ def validate_split_disjointness(split: CategorySplit) -> None:
             seen_test_hashes.add(digest)
 
 
+def _validate_split_args(category: str, n_per_class: int, n_patchcore_refs: int) -> None:
+    if category not in CATEGORY_CHECKLISTS:
+        raise ValueError(
+            f"Unsupported category {category!r}; expected one of {tuple(CATEGORY_CHECKLISTS)}"
+        )
+    if n_per_class < 1:
+        raise ValueError(f"n_per_class must be >= 1, got {n_per_class}")
+    if n_patchcore_refs < 1:
+        raise ValueError(f"n_patchcore_refs must be >= 1, got {n_patchcore_refs}")
+
+
+def _seeded_sample(
+    pool: Sequence[SampleRecord], seed: int, key: str, n: int
+) -> tuple[SampleRecord, ...]:
+    """Shuffle `pool` with a seed derived from (seed, key) and take the first `n` records."""
+    rng = random.Random(deterministic_seed(seed, key))
+    shuffled = list(pool)
+    rng.shuffle(shuffled)
+    return tuple(shuffled[:n])
+
+
+def _allocate_anomaly_quota(
+    category: str,
+    n_per_class: int,
+    n_logical_available: int,
+    n_structural_available: int,
+    warnings: list[str],
+) -> tuple[int, int]:
+    """Split the anomaly quota half logical / half structural, backfilling from the other pool.
+
+    Appends shortfall warnings to `warnings`; raises ValueError when both pools together
+    cannot fill `n_per_class`.
+    """
+    target_logical = n_per_class // 2
+    target_structural = n_per_class - target_logical
+
+    n_logical = min(n_logical_available, target_logical)
+    n_structural = min(n_structural_available, target_structural)
+
+    if n_logical < target_logical:
+        warnings.append(
+            f"{category}: test/logical_anomalies has {n_logical_available} image(s) "
+            f"(< target {target_logical}); filling remaining anomaly quota from "
+            "test/structural_anomalies"
+        )
+    if n_structural < target_structural:
+        warnings.append(
+            f"{category}: test/structural_anomalies has {n_structural_available} image(s) "
+            f"(< target {target_structural}); filling remaining anomaly quota from "
+            "test/logical_anomalies"
+        )
+
+    remaining = n_per_class - (n_logical + n_structural)
+    extra_struct = min(n_structural_available - n_structural, remaining)
+    n_structural += extra_struct
+    remaining -= extra_struct
+    extra_logic = min(n_logical_available - n_logical, remaining)
+    n_logical += extra_logic
+    remaining -= extra_logic
+    if remaining > 0:
+        raise ValueError(
+            f"Category {category} has only {n_logical_available + n_structural_available} "
+            f"anomalous test images total (requested n_per_class={n_per_class})"
+        )
+    return n_logical, n_structural
+
+
 def sample_category_split(
     datasets_root: Path,
     category: str,
@@ -227,14 +294,7 @@ def sample_category_split(
     n_patchcore_refs: int = PATCHCORE_NUM_REFERENCES,
 ) -> CategorySplit:
     """Deterministically draw train/good references and balanced test images for one category."""
-    if category not in CATEGORY_CHECKLISTS:
-        raise ValueError(
-            f"Unsupported category {category!r}; expected one of {tuple(CATEGORY_CHECKLISTS)}"
-        )
-    if n_per_class < 1:
-        raise ValueError(f"n_per_class must be >= 1, got {n_per_class}")
-    if n_patchcore_refs < 1:
-        raise ValueError(f"n_patchcore_refs must be >= 1, got {n_patchcore_refs}")
+    _validate_split_args(category, n_per_class, n_patchcore_refs)
 
     cat_dir = Path(datasets_root) / category
     if not cat_dir.is_dir():
@@ -283,62 +343,20 @@ def sample_category_split(
             f"(requested {n_per_class})"
         )
 
-    good_rng = random.Random(deterministic_seed(seed, f"{category}:test_good"))
-    good_shuffled = list(test_good_clean)
-    good_rng.shuffle(good_shuffled)
-    sampled_good = tuple(good_shuffled[:n_per_class])
-
-    target_logical = n_per_class // 2
-    target_structural = n_per_class - target_logical
-
-    n_logical = min(len(logical_clean), target_logical)
-    n_structural = min(len(structural_clean), target_structural)
-    remaining = n_per_class - (n_logical + n_structural)
-
-    if n_logical < target_logical:
-        warnings.append(
-            f"{category}: test/logical_anomalies has {len(logical_clean)} image(s) "
-            f"(< target {target_logical}); filling remaining anomaly quota from "
-            "test/structural_anomalies"
-        )
-    if n_structural < target_structural:
-        warnings.append(
-            f"{category}: test/structural_anomalies has {len(structural_clean)} image(s) "
-            f"(< target {target_structural}); filling remaining anomaly quota from "
-            "test/logical_anomalies"
-        )
-
-    if remaining > 0:
-        extra_struct = min(len(structural_clean) - n_structural, remaining)
-        n_structural += extra_struct
-        remaining -= extra_struct
-    if remaining > 0:
-        extra_logic = min(len(logical_clean) - n_logical, remaining)
-        n_logical += extra_logic
-        remaining -= extra_logic
-    if remaining > 0:
-        raise ValueError(
-            f"Category {category} has only {len(logical_clean) + len(structural_clean)} "
-            f"anomalous test images total (requested n_per_class={n_per_class})"
-        )
-
-    logic_rng = random.Random(deterministic_seed(seed, f"{category}:test_logical"))
-    logic_shuffled = list(logical_clean)
-    logic_rng.shuffle(logic_shuffled)
-    sampled_logical = tuple(logic_shuffled[:n_logical])
-
-    struct_rng = random.Random(deterministic_seed(seed, f"{category}:test_structural"))
-    struct_shuffled = list(structural_clean)
-    struct_rng.shuffle(struct_shuffled)
-    sampled_structural = tuple(struct_shuffled[:n_structural])
+    sampled_good = _seeded_sample(test_good_clean, seed, f"{category}:test_good", n_per_class)
+    n_logical, n_structural = _allocate_anomaly_quota(
+        category, n_per_class, len(logical_clean), len(structural_clean), warnings
+    )
 
     split = CategorySplit(
         category=category,
         good_exemplar=good_exemplar,
         patchcore_references=patchcore_references,
         test_good=sampled_good,
-        test_logical=sampled_logical,
-        test_structural=sampled_structural,
+        test_logical=_seeded_sample(logical_clean, seed, f"{category}:test_logical", n_logical),
+        test_structural=_seeded_sample(
+            structural_clean, seed, f"{category}:test_structural", n_structural
+        ),
         dataset_root=Path(datasets_root),
         warnings=tuple(warnings),
     )

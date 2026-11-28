@@ -174,11 +174,38 @@ class JsonlEventWriter:
 # --- metrics (the single implementation) ----------------------------------------------------
 
 
+_EVALUATED_STATUSES = (BatchItemStatus.SCORED, BatchItemStatus.UNPARSED)
+
+
+def _count_status(items: Sequence[BatchItemResult], status: BatchItemStatus) -> int:
+    return sum(1 for i in items if i.status is status)
+
+
+def _anomaly_kinds(evaluated: Sequence[BatchItemResult]) -> list[AnomalyKind]:
+    """Distinct non-NONE anomaly kinds among evaluated items, sorted by value."""
+    return sorted(
+        {i.anomaly_kind for i in evaluated if i.anomaly_kind is not AnomalyKind.NONE},
+        key=lambda k: k.value,
+    )
+
+
+def _batch_auroc(evaluated: Sequence[BatchItemResult]) -> float | None:
+    """AUROC when every evaluated item has a score and both classes are present, else None."""
+    scores = [i.anomaly_score for i in evaluated]
+    labels = [1 if i.label is SampleLabel.DEFECT else 0 for i in evaluated]
+    if not (evaluated and all(s is not None for s in scores) and 0 < sum(labels) < len(labels)):
+        return None
+    return compute_auroc(np.asarray(labels, dtype=np.int64), np.asarray(scores, dtype=np.float64))
+
+
+def _mean_latency(items: Sequence[BatchItemResult]) -> float | None:
+    timed = [i.latency_s for i in items if i.status is not BatchItemStatus.UNSCORED]
+    return (sum(timed) / len(timed)) if timed else None
+
+
 def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
     """Confusion matrix and rates over SCORED/UNPARSED items via the shared benchmark tally."""
-    evaluated = [
-        i for i in items if i.status in (BatchItemStatus.SCORED, BatchItemStatus.UNPARSED)
-    ]
+    evaluated = [i for i in items if i.status in _EVALUATED_STATUSES]
     tally = tally_predictions(
         (
             item.label is SampleLabel.DEFECT,
@@ -187,33 +214,21 @@ def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
         )
         for item in evaluated
     )
-    kinds = sorted(
-        {i.anomaly_kind for i in evaluated if i.anomaly_kind is not AnomalyKind.NONE},
-        key=lambda k: k.value,
-    )
-    auroc: float | None = None
-    scores = [i.anomaly_score for i in evaluated]
-    labels = [1 if i.label is SampleLabel.DEFECT else 0 for i in evaluated]
-    if evaluated and all(s is not None for s in scores) and 0 < sum(labels) < len(labels):
-        auroc = compute_auroc(
-            np.asarray(labels, dtype=np.int64), np.asarray(scores, dtype=np.float64)
-        )
-    timed = [i.latency_s for i in items if i.status is not BatchItemStatus.UNSCORED]
     return BatchMetrics(
         n_total=len(items),
         n_evaluated=len(evaluated),
-        n_unscored=sum(1 for i in items if i.status is BatchItemStatus.UNSCORED),
-        n_error=sum(1 for i in items if i.status is BatchItemStatus.ERROR),
+        n_unscored=_count_status(items, BatchItemStatus.UNSCORED),
+        n_error=_count_status(items, BatchItemStatus.ERROR),
         tp=tally.tp,
         fp=tally.fp,
         tn=tally.tn,
         fn=tally.fn,
         accuracy=tally.accuracy,
         balanced_accuracy=tally.balanced_accuracy,
-        recall_by_kind={kind.value: tally.recall(kind) for kind in kinds},
+        recall_by_kind={kind.value: tally.recall(kind) for kind in _anomaly_kinds(evaluated)},
         good_false_alarm_rate=tally.good_false_alarm_rate,
-        auroc=auroc,
-        mean_latency_s=(sum(timed) / len(timed)) if timed else None,
+        auroc=_batch_auroc(evaluated),
+        mean_latency_s=_mean_latency(items),
         vlm_calls=sum(i.vlm_requests for i in items),
         unparsed=sum(1 for i in items if i.vlm_called and i.vlm is None),
     )
@@ -269,27 +284,47 @@ def _skill_exemplar(skill: Skill, repo: Repositories, settings: Settings) -> Pat
     return storage_path(exemplar.crop_uri, settings)
 
 
-def _resolve_checklists(
-    spec: BatchSpec,
+def _checklist_from_skill(
+    skill_name: str,
+    categories: Sequence[str],
+    repo: Repositories,
+    settings: Settings,
+) -> tuple[dict[str, ChecklistSource], float | None]:
+    """One named skill supplies checklist, exemplar and threshold for every category."""
+    try:
+        skill = repo.get_skill(skill_name)
+    except NotFoundError as exc:
+        raise ValidationError(f"Unknown skill: {skill_name!r}") from exc
+    source = ChecklistSource(
+        skill_name=skill.spec.name,
+        checklist=skill.spec.description,
+        exemplar_path=_skill_exemplar(skill, repo, settings),
+    )
+    return {cat: source for cat in categories}, skill.spec.threshold
+
+
+def _exemplar_owner(skills: Sequence[Skill], process_type: str) -> Skill | None:
+    """First (newest) skill of the process that has a visual exemplar."""
+    return next(
+        (
+            s
+            for s in skills
+            if s.spec.process_type == process_type and s.spec.exemplar_id is not None
+        ),
+        None,
+    )
+
+
+def _checklist_from_text(
+    checklist_text: str | None,
+    categories: Sequence[str],
     samples: Sequence[SampleRecord],
     catalog: DatasetCatalog,
     repo: Repositories,
     settings: Settings,
 ) -> tuple[dict[str, ChecklistSource], float | None]:
-    categories = sorted({r.category for r in samples})
-    if spec.checklist_skill is not None:
-        try:
-            skill = repo.get_skill(spec.checklist_skill)
-        except NotFoundError as exc:
-            raise ValidationError(f"Unknown skill: {spec.checklist_skill!r}") from exc
-        source = ChecklistSource(
-            skill_name=skill.spec.name,
-            checklist=skill.spec.description,
-            exemplar_path=_skill_exemplar(skill, repo, settings),
-        )
-        return {cat: source for cat in categories}, skill.spec.threshold
-
-    text = (spec.checklist_text or "").strip()
+    """Audited free-text checklist; each category borrows its process's newest exemplar."""
+    text = (checklist_text or "").strip()
     findings = audit(text)
     if findings:
         rules = sorted({f.rule for f in findings})
@@ -298,14 +333,7 @@ def _resolve_checklists(
     sources: dict[str, ChecklistSource] = {}
     for cat in categories:
         process_type = catalog.process_type(next(r for r in samples if r.category == cat))
-        owner = next(
-            (
-                s
-                for s in skills
-                if s.spec.process_type == process_type and s.spec.exemplar_id is not None
-            ),
-            None,
-        )
+        owner = _exemplar_owner(skills, process_type)
         if owner is None:
             raise ValidationError(
                 f"checklist_text needs a published visual skill for process {process_type!r} "
@@ -317,6 +345,19 @@ def _resolve_checklists(
             exemplar_path=_skill_exemplar(owner, repo, settings),
         )
     return sources, None
+
+
+def _resolve_checklists(
+    spec: BatchSpec,
+    samples: Sequence[SampleRecord],
+    catalog: DatasetCatalog,
+    repo: Repositories,
+    settings: Settings,
+) -> tuple[dict[str, ChecklistSource], float | None]:
+    categories = sorted({r.category for r in samples})
+    if spec.checklist_skill is not None:
+        return _checklist_from_skill(spec.checklist_skill, categories, repo, settings)
+    return _checklist_from_text(spec.checklist_text, categories, samples, catalog, repo, settings)
 
 
 def resolve_batch(

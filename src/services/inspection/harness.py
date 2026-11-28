@@ -7,7 +7,7 @@ import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,7 +17,6 @@ import mcp.types as types
 from mcp import ClientSession
 from pydantic import ValidationError as PydanticValidationError
 
-from src import __version__
 from src.core.config import Settings, storage_path, storage_uri
 from src.core.errors import (
     BackendError,
@@ -26,6 +25,7 @@ from src.core.errors import (
     SafetyError,
     ValidationError,
 )
+from src.core.version import __version__
 from src.db.models import (
     AuditLog,
     Exemplar,
@@ -126,6 +126,90 @@ def _visual_hit_source(detection: LocateResult | None) -> VisualHitSource | None
     if detection.visual_check_hit:
         return "vlm"
     return None
+
+
+def _skills_selected_payload(ordered_skills: Sequence[Skill]) -> dict[str, Any]:
+    """SKILLS_SELECTED event body: DAG nodes and their `requires` edges."""
+    return {
+        "nodes": [
+            {
+                "name": skill.spec.name,
+                "version": skill.spec.version,
+                "risk_level": skill.spec.risk_level.value,
+                "has_exemplar": skill.spec.exemplar_id is not None,
+            }
+            for skill in ordered_skills
+        ],
+        "edges": [
+            [skill.spec.name, dep] for skill in ordered_skills for dep in skill.spec.requires
+        ],
+    }
+
+
+def _node_finished_payload(
+    spec: SkillSpec,
+    verdict: Verdict | None,
+    detection: LocateResult | None,
+    *,
+    visual_hit: bool,
+    has_exemplar: bool,
+    n_conditions: int,
+    conditions_hold: bool,
+) -> dict[str, Any]:
+    """NODE_FINISHED event body for one executed skill node."""
+    visual_check = detection.visual_check if detection is not None else None
+    return {
+        "skill": spec.name,
+        "verdict": verdict.value if verdict is not None else None,
+        "has_exemplar": has_exemplar,
+        "visual_hit": visual_hit,
+        "visual_hit_by": _visual_hit_source(detection),
+        "locate": (
+            detection.model_dump(mode="json", exclude={"visual_check"})
+            if detection is not None
+            else None
+        ),
+        "visual_check": visual_check.model_dump(mode="json") if visual_check is not None else None,
+        "n_conditions": n_conditions,
+        "conditions_hold": conditions_hold,
+    }
+
+
+@dataclass
+class _NodeOutcome:
+    """Evidence produced by one skill node; sensor_rag is None when the node did not query it."""
+
+    verdict: Verdict | None
+    detection: LocateResult | None
+    sensor_rag: SensorRagResult | None
+
+
+@dataclass
+class _InspectionTally:
+    """Folds node outcomes into the run's most severe verdict, latest sensor and citations."""
+
+    best_verdict: Verdict | None = None
+    best_detection: LocateResult | None = None
+    latest_sensor: SensorSummary | None = None
+    citations_by_id: dict[UUID, RagHit] = field(default_factory=dict)
+
+    def add(self, outcome: _NodeOutcome) -> None:
+        if outcome.sensor_rag is not None:
+            self.latest_sensor = outcome.sensor_rag.sensor
+            for hit in outcome.sensor_rag.hits:
+                prev = self.citations_by_id.get(hit.chunk.chunk_id)
+                if prev is None or hit.similarity > prev.similarity:
+                    self.citations_by_id[hit.chunk.chunk_id] = hit
+        verdict = outcome.verdict
+        if verdict is not None and (
+            self.best_verdict is None
+            or _VERDICT_SEVERITY[verdict] > _VERDICT_SEVERITY[self.best_verdict]
+        ):
+            self.best_verdict = verdict
+            self.best_detection = outcome.detection
+
+    def citations(self) -> list[RagHit]:
+        return sorted(self.citations_by_id.values(), key=lambda hit: hit.similarity, reverse=True)
 
 
 class Harness:
@@ -422,6 +506,110 @@ class Harness:
 
         return _elicitation_cb
 
+    async def _locate_node(
+        self,
+        mcp_session: ClientSession,
+        reasoner: Reasoner,
+        session: InspectionSession,
+        spec: SkillSpec,
+        emit_event: Callable[[RunEventType, dict[str, Any]], Awaitable[None]],
+    ) -> LocateResult | None:
+        """Run oneshot_visual_locate (plus optional VLM re-check) for a skill with an exemplar."""
+        if spec.exemplar_id is None:
+            return None
+        threshold = spec.threshold if spec.threshold is not None else _DEFAULT_VISUAL_THRESHOLD
+        raw_locate = await self._call_tool(
+            mcp_session,
+            "oneshot_visual_locate",
+            {
+                "query_uri": session.image_uri,
+                "exemplar_id": str(spec.exemplar_id),
+                "threshold": threshold,
+            },
+            emit_event=emit_event,
+        )
+        detection = LocateResult.model_validate(raw_locate).model_copy(
+            update={
+                "threshold": threshold,
+                "backend": self._locate_backend_name(session.process_type),
+            }
+        )
+        return await self._recheck_visual(reasoner, session, spec, detection)
+
+    async def _query_node_sensor_rag(
+        self,
+        mcp_session: ClientSession,
+        session: InspectionSession,
+        spec: SkillSpec,
+        question: str,
+        emit_event: Callable[[RunEventType, dict[str, Any]], Awaitable[None]],
+    ) -> SensorRagResult | None:
+        """Run query_sensor_and_rag when the skill has a RAG query or sensor conditions."""
+        has_rag_query = spec.rag_query is not None and spec.rag_query.strip() != ""
+        if not (has_rag_query or spec.sensor_conditions):
+            return None
+        query_text = spec.rag_query if has_rag_query and spec.rag_query else question
+        raw_sr = await self._call_tool(
+            mcp_session,
+            "query_sensor_and_rag",
+            {
+                "session_id": str(session.session_id),
+                "query_text": query_text,
+                "top_k": _DEFAULT_TOP_K,
+            },
+            emit_event=emit_event,
+        )
+        return SensorRagResult.model_validate(raw_sr)
+
+    async def _run_skill_node(
+        self,
+        mcp_session: ClientSession,
+        reasoner: Reasoner,
+        session: InspectionSession,
+        spec: SkillSpec,
+        question: str,
+        emit_event: Callable[[RunEventType, dict[str, Any]], Awaitable[None]],
+    ) -> _NodeOutcome:
+        """Execute one skill node: locate, sensor/RAG query, verdict, NODE_* events."""
+        if requires_approval(spec.risk_level):
+            raise SafetyError(
+                f"Skill {spec.name!r} declares risk_level {spec.risk_level.value} "
+                "which requires approval and cannot auto-execute"
+            )
+        await emit_event(
+            RunEventType.NODE_STARTED,
+            {"skill": spec.name, "version": spec.version},
+        )
+
+        detection = await self._locate_node(mcp_session, reasoner, session, spec, emit_event)
+        sensor_rag = await self._query_node_sensor_rag(
+            mcp_session, session, spec, question, emit_event
+        )
+        node_sensor = sensor_rag.sensor if sensor_rag is not None else None
+
+        visual_hit, has_exemplar, n_conditions, conditions_hold = _extract_node_evidence(
+            spec, detection, node_sensor
+        )
+        verdict = decide_verdict(
+            visual_hit=visual_hit,
+            has_exemplar=has_exemplar,
+            n_conditions=n_conditions,
+            conditions_hold=conditions_hold,
+        )
+        await emit_event(
+            RunEventType.NODE_FINISHED,
+            _node_finished_payload(
+                spec,
+                verdict,
+                detection,
+                visual_hit=visual_hit,
+                has_exemplar=has_exemplar,
+                n_conditions=n_conditions,
+                conditions_hold=conditions_hold,
+            ),
+        )
+        return _NodeOutcome(verdict=verdict, detection=detection, sensor_rag=sensor_rag)
+
     async def inspect(
         self,
         session_id: UUID,
@@ -439,149 +627,24 @@ class Harness:
             async with pin_reasoner(self._reasoner) as reasoner:
                 session = self._repo.get_session(session_id)
                 ordered_skills = self._select_skill_dag(session.process_type, question)
+                await _emit(RunEventType.SKILLS_SELECTED, _skills_selected_payload(ordered_skills))
 
-                nodes_payload = [
-                    {
-                        "name": skill.spec.name,
-                        "version": skill.spec.version,
-                        "risk_level": skill.spec.risk_level.value,
-                        "has_exemplar": skill.spec.exemplar_id is not None,
-                    }
-                    for skill in ordered_skills
-                ]
-                edges_payload = [
-                    [skill.spec.name, dep]
-                    for skill in ordered_skills
-                    for dep in skill.spec.requires
-                ]
-                await _emit(
-                    RunEventType.SKILLS_SELECTED,
-                    {"nodes": nodes_payload, "edges": edges_payload},
-                )
-
-                best_verdict: Verdict | None = None
-                best_detection: LocateResult | None = None
-                latest_sensor: SensorSummary | None = None
-                citations_by_id: dict[UUID, RagHit] = {}
-
+                tally = _InspectionTally()
                 async with self._open_session(None, reasoner) as mcp_session:
                     for skill in ordered_skills:
-                        spec = skill.spec
-                        if requires_approval(spec.risk_level):
-                            raise SafetyError(
-                                f"Skill {spec.name!r} declares risk_level {spec.risk_level.value} "
-                                "which requires approval and cannot auto-execute"
-                            )
-                        await _emit(
-                            RunEventType.NODE_STARTED,
-                            {"skill": spec.name, "version": spec.version},
+                        outcome = await self._run_skill_node(
+                            mcp_session, reasoner, session, skill.spec, question, _emit
                         )
+                        tally.add(outcome)
 
-                        node_detection: LocateResult | None = None
-                        if spec.exemplar_id is not None:
-                            threshold = (
-                                spec.threshold
-                                if spec.threshold is not None
-                                else _DEFAULT_VISUAL_THRESHOLD
-                            )
-                            raw_locate = await self._call_tool(
-                                mcp_session,
-                                "oneshot_visual_locate",
-                                {
-                                    "query_uri": session.image_uri,
-                                    "exemplar_id": str(spec.exemplar_id),
-                                    "threshold": threshold,
-                                },
-                                emit_event=_emit,
-                            )
-                            node_detection = LocateResult.model_validate(raw_locate).model_copy(
-                                update={
-                                    "threshold": threshold,
-                                    "backend": self._locate_backend_name(session.process_type),
-                                }
-                            )
-                            node_detection = await self._recheck_visual(
-                                reasoner,
-                                session, spec, node_detection
-                            )
-
-                        node_sensor: SensorSummary | None = None
-                        has_rag_query = spec.rag_query is not None and spec.rag_query.strip() != ""
-                        if has_rag_query or spec.sensor_conditions:
-                            query_text = (
-                                spec.rag_query if has_rag_query and spec.rag_query else question
-                            )
-                            raw_sr = await self._call_tool(
-                                mcp_session,
-                                "query_sensor_and_rag",
-                                {
-                                    "session_id": str(session.session_id),
-                                    "query_text": query_text,
-                                    "top_k": _DEFAULT_TOP_K,
-                                },
-                                emit_event=_emit,
-                            )
-                            sr_result = SensorRagResult.model_validate(raw_sr)
-                            node_sensor = sr_result.sensor
-                            latest_sensor = node_sensor
-                            for hit in sr_result.hits:
-                                prev = citations_by_id.get(hit.chunk.chunk_id)
-                                if prev is None or hit.similarity > prev.similarity:
-                                    citations_by_id[hit.chunk.chunk_id] = hit
-
-                        visual_hit, has_exemplar, n_conditions, conditions_hold = (
-                            _extract_node_evidence(spec, node_detection, node_sensor)
-                        )
-                        node_verdict = decide_verdict(
-                            visual_hit=visual_hit,
-                            has_exemplar=has_exemplar,
-                            n_conditions=n_conditions,
-                            conditions_hold=conditions_hold,
-                        )
-                        if node_verdict is not None and (
-                            best_verdict is None
-                            or _VERDICT_SEVERITY[node_verdict] > _VERDICT_SEVERITY[best_verdict]
-                        ):
-                            best_verdict = node_verdict
-                            best_detection = node_detection
-
-                        await _emit(
-                            RunEventType.NODE_FINISHED,
-                            {
-                                "skill": spec.name,
-                                "verdict": node_verdict.value if node_verdict is not None else None,
-                                "has_exemplar": has_exemplar,
-                                "visual_hit": visual_hit,
-                                "visual_hit_by": _visual_hit_source(node_detection),
-                                "locate": (
-                                    node_detection.model_dump(mode="json", exclude={"visual_check"})
-                                    if node_detection is not None
-                                    else None
-                                ),
-                                "visual_check": (
-                                    node_detection.visual_check.model_dump(mode="json")
-                                    if node_detection is not None
-                                    and node_detection.visual_check is not None
-                                    else None
-                                ),
-                                "n_conditions": n_conditions,
-                                "conditions_hold": conditions_hold,
-                            },
-                        )
-
-                overall_verdict = best_verdict if best_verdict is not None else Verdict.INCONCLUSIVE
-                overall_detection = best_detection if best_verdict is not None else None
-                citations = sorted(
-                    citations_by_id.values(), key=lambda hit: hit.similarity, reverse=True
-                )
-
+                best_verdict = tally.best_verdict
                 draft_answer = InspectionAnswer(
                     session_id=session.session_id,
-                    verdict=overall_verdict,
+                    verdict=best_verdict if best_verdict is not None else Verdict.INCONCLUSIVE,
                     skill_names=[skill.spec.name for skill in ordered_skills],
-                    detection=overall_detection,
-                    sensor=latest_sensor,
-                    citations=citations,
+                    detection=tally.best_detection if best_verdict is not None else None,
+                    sensor=tally.latest_sensor,
+                    citations=tally.citations(),
                     text="",
                 )
                 answer_text = await reasoner.compose_answer(draft_answer)

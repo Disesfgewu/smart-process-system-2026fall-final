@@ -152,56 +152,74 @@ def _is_rm_command(token: str) -> bool:
     return lower == "rm" or (lower.startswith("/") and lower.endswith("/rm"))
 
 
+def _split_shell_segments(tokens: list[str]) -> list[list[str]]:
+    """Split a token list into commands at shell separators, dropping empty commands."""
+    segments: list[list[str]] = []
+    current: list[str] = []
+    for tok in tokens:
+        if tok in _SHELL_SEPARATORS:
+            if current:
+                segments.append(current)
+                current = []
+        else:
+            current.append(tok)
+    if current:
+        segments.append(current)
+    return segments
+
+
+def _short_flags(arg: str) -> str | None:
+    """Letters of a bundled short-option argument such as `-rf`, else None."""
+    if (
+        len(arg) > 1
+        and arg.startswith("-")
+        and not arg.startswith("--")
+        and arg[1:].isascii()
+        and arg[1:].isalpha()
+    ):
+        return arg[1:]
+    return None
+
+
+def _rm_args_recursive_and_forced(args: list[str]) -> bool:
+    """True once the rm arguments (up to `--`) have enabled both recursive and force."""
+    has_recursive = False
+    has_force = False
+    for raw_arg in args:
+        arg = raw_arg.rstrip(".,:;!?")
+        if arg == "--":
+            return False
+        lower_arg = arg.lower()
+        flags = _short_flags(arg)
+        if lower_arg == "--recursive":
+            has_recursive = True
+        elif lower_arg == "--force":
+            has_force = True
+        elif flags is not None:
+            has_recursive = has_recursive or "r" in flags or "R" in flags
+            has_force = has_force or "f" in flags
+        if has_recursive and has_force:
+            return True
+    return False
+
+
+def _dangerous_rm_in_segment(segment: list[str]) -> AuditFinding | None:
+    """First `rm` invocation in one command that is both recursive and forced."""
+    for idx, tok in enumerate(segment):
+        if _is_rm_command(tok) and _rm_args_recursive_and_forced(segment[idx + 1 :]):
+            excerpt = " ".join(segment[idx:])[:120]
+            return AuditFinding(rule="dangerous_shell", excerpt=excerpt)
+    return None
+
+
 def _check_dangerous_rm(text: str) -> list[AuditFinding]:
     findings: list[AuditFinding] = []
     joined = text.replace("\\\n", " ")
     for line in joined.splitlines():
-        tokens = _tokenize_shell_line(line)
-        segments: list[list[str]] = []
-        current: list[str] = []
-        for tok in tokens:
-            if tok in _SHELL_SEPARATORS:
-                if current:
-                    segments.append(current)
-                    current = []
-            else:
-                current.append(tok)
-        if current:
-            segments.append(current)
-
-        for segment in segments:
-            for idx, tok in enumerate(segment):
-                if not _is_rm_command(tok):
-                    continue
-                has_recursive = False
-                has_force = False
-                for raw_arg in segment[idx + 1 :]:
-                    arg = raw_arg.rstrip(".,:;!?")
-                    if arg == "--":
-                        break
-                    lower_arg = arg.lower()
-                    if lower_arg == "--recursive":
-                        has_recursive = True
-                    elif lower_arg == "--force":
-                        has_force = True
-                    elif (
-                        len(arg) > 1
-                        and arg.startswith("-")
-                        and not arg.startswith("--")
-                        and arg[1:].isascii()
-                        and arg[1:].isalpha()
-                    ):
-                        flags = arg[1:]
-                        if "r" in flags or "R" in flags:
-                            has_recursive = True
-                        if "f" in flags:
-                            has_force = True
-                    if has_recursive and has_force:
-                        excerpt = " ".join(segment[idx:])[:120]
-                        findings.append(AuditFinding(rule="dangerous_shell", excerpt=excerpt))
-                        break
-                if has_recursive and has_force:
-                    break
+        for segment in _split_shell_segments(_tokenize_shell_line(line)):
+            finding = _dangerous_rm_in_segment(segment)
+            if finding is not None:
+                findings.append(finding)
     return findings
 
 

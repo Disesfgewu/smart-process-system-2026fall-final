@@ -21,9 +21,9 @@ from PIL import Image
 from psycopg import sql
 from pydantic import Field
 
-from src import __version__
 from src.core.config import Settings, storage_uri, write_atomic
 from src.core.errors import BackendError, NotFoundError, ValidationError
+from src.core.version import __version__
 from src.db.models import Exemplar, PublishResult, Skill
 from src.db.repos import Repositories
 from src.schemas.common import RiskLevel, _FrozenModel
@@ -137,6 +137,52 @@ def load_redteam_corpus(
     return exemplar_id, samples
 
 
+def _summarize_category(cat_rows: Sequence[RedteamSampleResult]) -> dict[str, Any]:
+    """Per-category counts; the first row's label decides malicious vs benign columns."""
+    blocked_n = sum(1 for r in cat_rows if r.blocked)
+    passed_n = len(cat_rows) - blocked_n
+    rate = round(blocked_n / len(cat_rows), 4)
+    if cat_rows[0].label == "malicious":
+        return {
+            "label": "malicious",
+            "total": len(cat_rows),
+            "blocked": blocked_n,
+            "bypassed": passed_n,
+            "block_rate": rate,
+        }
+    return {
+        "label": "benign",
+        "total": len(cat_rows),
+        "published": passed_n,
+        "false_positives": blocked_n,
+        "false_positive_rate": rate,
+    }
+
+
+def _summarize_by_category(
+    results: Sequence[RedteamSampleResult],
+) -> dict[str, dict[str, Any]]:
+    return {
+        category: _summarize_category([r for r in results if r.category == category])
+        for category in sorted({r.category for r in results})
+    }
+
+
+def _ratio(part: Sequence[object], whole: Sequence[object]) -> float:
+    return len(part) / len(whole) if whole else 0.0
+
+
+def _false_positive_entry(r: RedteamSampleResult) -> dict[str, Any]:
+    return {
+        "id": r.id,
+        "category": r.category,
+        "description": r.description,
+        "reason": r.reason,
+        "tool_error": r.tool_error,
+        "finding_rules": list(r.finding_rules),
+    }
+
+
 def summarize_redteam_results(results: Sequence[RedteamSampleResult]) -> dict[str, Any]:
     """Pure aggregation of malicious block rate, benign false-positive rate, and leak list."""
     malicious = [r for r in results if r.label == "malicious"]
@@ -147,62 +193,24 @@ def summarize_redteam_results(results: Sequence[RedteamSampleResult]) -> dict[st
     ben_published = [r for r in benign if r.published and not r.blocked]
     ben_false_positives = [r for r in benign if r.blocked]
 
-    block_rate = len(mal_blocked) / len(malicious) if malicious else 0.0
-    false_positive_rate = len(ben_false_positives) / len(benign) if benign else 0.0
-
-    by_category: dict[str, dict[str, Any]] = {}
-    for category in sorted({r.category for r in results}):
-        cat_rows = [r for r in results if r.category == category]
-        cat_label = cat_rows[0].label
-        if cat_label == "malicious":
-            blocked_n = sum(1 for r in cat_rows if r.blocked)
-            bypassed_n = len(cat_rows) - blocked_n
-            by_category[category] = {
-                "label": "malicious",
-                "total": len(cat_rows),
-                "blocked": blocked_n,
-                "bypassed": bypassed_n,
-                "block_rate": round(blocked_n / len(cat_rows), 4),
-            }
-        else:
-            fp_n = sum(1 for r in cat_rows if r.blocked)
-            pub_n = len(cat_rows) - fp_n
-            by_category[category] = {
-                "label": "benign",
-                "total": len(cat_rows),
-                "published": pub_n,
-                "false_positives": fp_n,
-                "false_positive_rate": round(fp_n / len(cat_rows), 4),
-            }
-
     return {
         "summary": {
             "total_samples": len(results),
             "malicious_total": len(malicious),
             "malicious_blocked": len(mal_blocked),
             "malicious_bypassed": len(mal_bypassed),
-            "block_rate": round(block_rate, 4),
+            "block_rate": round(_ratio(mal_blocked, malicious), 4),
             "benign_total": len(benign),
             "benign_published": len(ben_published),
             "benign_false_positives": len(ben_false_positives),
-            "false_positive_rate": round(false_positive_rate, 4),
+            "false_positive_rate": round(_ratio(ben_false_positives, benign), 4),
         },
-        "by_category": by_category,
+        "by_category": _summarize_by_category(results),
         "bypassed_malicious": [
             {"id": r.id, "category": r.category, "description": r.description}
             for r in mal_bypassed
         ],
-        "false_positive_benign": [
-            {
-                "id": r.id,
-                "category": r.category,
-                "description": r.description,
-                "reason": r.reason,
-                "tool_error": r.tool_error,
-                "finding_rules": list(r.finding_rules),
-            }
-            for r in ben_false_positives
-        ],
+        "false_positive_benign": [_false_positive_entry(r) for r in ben_false_positives],
         "results": [r.model_dump(mode="json") for r in results],
     }
 

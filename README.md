@@ -33,7 +33,8 @@ Repositories (src/db/repos.py) ──► PostgreSQL 16 + pgvector (localhost:543
 ```text
 src/
   main.py            # 唯一進入點：Command 樣式子命令登錄表（seed, mcp, api, demo, ablation, redteam, bench-vision, bench-vlm）
-  core/              # config.py（Settings，EVOSKILL_ 前綴）、errors.py、logging.py（setup_logging）、container.py（Container 延遲組裝依賴）
+  container.py       # 組裝層：Container 延遲組裝 repos、embedder、reasoner、vision registry（只被 main.py 匯入）
+  core/              # config.py（Settings，EVOSKILL_ 前綴）、errors.py、logging.py（setup_logging）、version.py
   schemas/           # 不落地的值物件與 API DTO：common.py、inspection.py、skill.py、api.py
   db/                # models/（7 張表的實體，每個聚合一檔；含包裝實體的 RagHit、SensorRagResult、InspectionAnswer、PublishResult）、mappers.py、repos.py（SQL 只在此）、schema.sql
   services/

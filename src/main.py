@@ -18,8 +18,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
+from src.container import Container
 from src.core.config import get_settings
-from src.core.container import Container
 from src.core.errors import EvoSkillError
 from src.core.logging import setup_logging
 

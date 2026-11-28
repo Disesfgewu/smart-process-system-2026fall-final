@@ -1,1 +1,1 @@
-"""Shared core utilities: configuration, error hierarchy, logging, and DI container."""
+"""Shared core utilities: configuration, error hierarchy, logging, and version."""

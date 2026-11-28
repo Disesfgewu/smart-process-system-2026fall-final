@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/*.d.ts",
+    "**/.venv/**",
+    "**/site-packages/**",
+    "**/__pycache__/**",
+    "**/.pytest_cache/**",
+    "**/.git/**",
+    ".claude/**",
+    ".agent-artifacts/**",
+    ".agent-eye/**",
+    ".archify/**",
+    "graphify-out/**",
+    "schemasAndProposol/**",
+    "storage/**"
+  ],
+  "ignore": ["coupling/internal-leak"],
+  "boundaries": {
+    "layers": {
+      "entry": ["src/main.py", "src/container.py", "src/__init__.py"],
+      "api": ["src/api/**"],
+      "services": ["src/services/**"],
+      "db": ["src/db/**"],
+      "schemas": ["src/schemas/**"],
+      "core": ["src/core/**"]
+    },
+    "rules": [
+      { "from": "api", "disallow": ["entry"], "reason": "API 層不得依賴進入點與組裝層" },
+      { "from": "services", "disallow": ["entry", "api"], "reason": "服務層只能往下依賴 db、schemas、core" },
+      { "from": "db", "allow": ["schemas", "core"], "reason": "資料層只依賴共用型別與核心" },
+      { "from": "schemas", "allow": ["core"], "reason": "共用型別不依賴 db 與服務" },
+      { "from": "core", "allow": [], "reason": "核心層位於最底層，不依賴其他層" }
+    ]
+  }
+}

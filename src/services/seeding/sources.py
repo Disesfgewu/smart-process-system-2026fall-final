@@ -8,7 +8,7 @@ import logging
 import math
 import random
 from pathlib import Path, PurePosixPath
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 import numpy as np
@@ -43,6 +43,11 @@ TL_CAXTON_GOOD_FLOW_MAX = 110.0
 TL_CAXTON_TEACHING_BBOX = BBox(x1=110, y1=175, x2=240, y2=295)
 
 MVTEC_LOCO_MAX_LONG_SIDE = 512
+
+# (sha256, image bytes, file extension, flow rate %) of one cleaned TL-Caxton row.
+_CaxtonItem = tuple[str, bytes, str, float]
+# (sha256, source path, original size, teaching bbox from the ground-truth mask) of one defect.
+_LocoDefectItem = tuple[str, Path, tuple[int, int], BBox | None]
 
 
 class DatasetSource(Protocol):
@@ -146,11 +151,75 @@ class TlCaxtonSource:
             for fname in missing:
                 _download_file(f"{self.RESOLVE_BASE}/{fname}", cache_dir / fname, client)
 
-    def records(self, cache_dir: Path) -> list[SliceRecord]:
-        parquet_files = sorted(cache_dir.glob("*.parquet"))
-        if not parquet_files:
-            raise NotFoundError(f"No parquet files found in {cache_dir}")
+    @staticmethod
+    def _read_parquet_columns(parquet_path: Path) -> tuple[list[Any], list[Any]]:
+        """Read the `image` and `flow_rate` columns of one parquet shard."""
+        try:
+            table = pq.read_table(parquet_path)
+        except Exception as exc:
+            raise ValidationError(f"Failed to read parquet {parquet_path}: {exc}") from exc
 
+        col_names = set(table.column_names)
+        if "image" not in col_names or "flow_rate" not in col_names:
+            raise ValidationError(
+                f"Parquet {parquet_path} must contain 'image' and 'flow_rate' columns"
+            )
+        return table["image"].to_pylist(), table["flow_rate"].to_pylist()
+
+    @staticmethod
+    def _parse_flow(raw_flow: Any) -> float | None:
+        """Finite float flow rate, or None when missing / non-numeric / non-finite."""
+        if raw_flow is None:
+            return None
+        try:
+            flow = float(raw_flow)
+        except (TypeError, ValueError):
+            return None
+        return flow if math.isfinite(flow) else None
+
+    def _clean_row(
+        self,
+        img_entry: Any,
+        raw_flow: Any,
+        seen_hashes: set[str],
+    ) -> tuple[str, _CaxtonItem | None]:
+        """Classify one row as a stats drop key, or as ("good" | "over", item)."""
+        raw_bytes = img_entry.get("bytes") if isinstance(img_entry, dict) else img_entry
+        if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes:
+            return "dropped_corrupt", None
+        payload = bytes(raw_bytes)
+
+        try:
+            with Image.open(io.BytesIO(payload)) as img:
+                img_format = (img.format or "").upper()
+                rgb = img.convert("RGB")
+        except (OSError, UnidentifiedImageError, ValueError):
+            return "dropped_corrupt", None
+
+        if rgb.size != TL_CAXTON_EXPECTED_SIZE:
+            return "dropped_size", None
+        if float(np.asarray(rgb, dtype=np.float32).mean()) < self._min_brightness:
+            return "dropped_dark", None
+
+        digest = hashlib.sha256(payload).hexdigest()
+        if digest in seen_hashes:
+            return "dropped_duplicate", None
+        seen_hashes.add(digest)
+
+        flow = self._parse_flow(raw_flow)
+        if flow is None:
+            return "dropped_invalid_flow", None
+        if flow < TL_CAXTON_GOOD_FLOW_MIN:
+            return "dropped_under", None
+
+        ext = "jpg" if img_format == "JPEG" else "png"
+        bucket = "good" if flow <= TL_CAXTON_GOOD_FLOW_MAX else "over"
+        return bucket, (digest, payload, ext, flow)
+
+    def _clean_items(
+        self, parquet_files: list[Path]
+    ) -> tuple[list[_CaxtonItem], list[_CaxtonItem], dict[str, int]]:
+        """Clean and dedupe every shard row into good / over-extrusion items plus stats."""
         stats: dict[str, int] = {
             "raw_rows": 0,
             "dropped_corrupt": 0,
@@ -162,83 +231,29 @@ class TlCaxtonSource:
             "clean_good": 0,
             "clean_over": 0,
         }
-
         seen_hashes: set[str] = set()
-        good_items: list[tuple[str, bytes, str, float]] = []
-        over_items: list[tuple[str, bytes, str, float]] = []
+        buckets: dict[str, list[_CaxtonItem]] = {"good": [], "over": []}
 
         for parquet_path in parquet_files:
-            try:
-                table = pq.read_table(parquet_path)
-            except Exception as exc:
-                raise ValidationError(f"Failed to read parquet {parquet_path}: {exc}") from exc
-
-            col_names = set(table.column_names)
-            if "image" not in col_names or "flow_rate" not in col_names:
-                raise ValidationError(
-                    f"Parquet {parquet_path} must contain 'image' and 'flow_rate' columns"
-                )
-
-            image_col = table["image"].to_pylist()
-            flow_col = table["flow_rate"].to_pylist()
-
+            image_col, flow_col = self._read_parquet_columns(parquet_path)
             for img_entry, raw_flow in zip(image_col, flow_col, strict=True):
                 stats["raw_rows"] += 1
-                raw_bytes = (
-                    img_entry.get("bytes") if isinstance(img_entry, dict) else img_entry
-                )
-                if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes:
-                    stats["dropped_corrupt"] += 1
-                    continue
-                payload = bytes(raw_bytes)
-
-                try:
-                    with Image.open(io.BytesIO(payload)) as img:
-                        img_format = (img.format or "").upper()
-                        rgb = img.convert("RGB")
-                except (OSError, UnidentifiedImageError, ValueError):
-                    stats["dropped_corrupt"] += 1
-                    continue
-
-                if rgb.size != TL_CAXTON_EXPECTED_SIZE:
-                    stats["dropped_size"] += 1
-                    continue
-
-                mean_brightness = float(np.asarray(rgb, dtype=np.float32).mean())
-                if mean_brightness < self._min_brightness:
-                    stats["dropped_dark"] += 1
-                    continue
-
-                digest = hashlib.sha256(payload).hexdigest()
-                if digest in seen_hashes:
-                    stats["dropped_duplicate"] += 1
-                    continue
-                seen_hashes.add(digest)
-
-                if raw_flow is None:
-                    stats["dropped_invalid_flow"] += 1
-                    continue
-                try:
-                    flow = float(raw_flow)
-                except (TypeError, ValueError):
-                    stats["dropped_invalid_flow"] += 1
-                    continue
-                if not math.isfinite(flow):
-                    stats["dropped_invalid_flow"] += 1
-                    continue
-
-                if flow < TL_CAXTON_GOOD_FLOW_MIN:
-                    stats["dropped_under"] += 1
-                    continue
-
-                ext = "jpg" if img_format == "JPEG" else "png"
-                if flow <= TL_CAXTON_GOOD_FLOW_MAX:
-                    good_items.append((digest, payload, ext, flow))
+                key, item = self._clean_row(img_entry, raw_flow, seen_hashes)
+                if item is None:
+                    stats[key] += 1
                 else:
-                    over_items.append((digest, payload, ext, flow))
+                    buckets[key].append(item)
 
-        stats["clean_good"] = len(good_items)
-        stats["clean_over"] = len(over_items)
+        stats["clean_good"] = len(buckets["good"])
+        stats["clean_over"] = len(buckets["over"])
+        return buckets["good"], buckets["over"], stats
+
+    def records(self, cache_dir: Path) -> list[SliceRecord]:
+        parquet_files = sorted(cache_dir.glob("*.parquet"))
+        if not parquet_files:
+            raise NotFoundError(f"No parquet files found in {cache_dir}")
+
+        good_items, over_items, stats = self._clean_items(parquet_files)
         self.last_stats = stats
         logger.info("TL-Caxton cleaning stats: %s", stats)
 
@@ -263,7 +278,7 @@ class TlCaxtonSource:
         teach_items = chosen_over[:n_teach]
         ho_defect_items = chosen_over[n_teach:]
 
-        holdout_pool: list[tuple[tuple[str, bytes, str, float], SessionStatus, str | None]] = [
+        holdout_pool: list[tuple[_CaxtonItem, SessionStatus, str | None]] = [
             (item, SessionStatus.GOOD, None) for item in ho_good_items
         ] + [
             (item, SessionStatus.DEFECT, "over-extrusion") for item in ho_defect_items
@@ -513,6 +528,31 @@ class MvtecLocoSource:
             return nested
         raise NotFoundError(f"MVTec LOCO test directory not found in {cache_dir}")
 
+    @staticmethod
+    def _split_teaching_defects(
+        rng: random.Random,
+        defect_items: list[_LocoDefectItem],
+        chosen_defect: list[_LocoDefectItem],
+        n_teach: int,
+        n_ho_def: int,
+    ) -> tuple[list[_LocoDefectItem], list[_LocoDefectItem]]:
+        """Teaching / holdout defects; teaching samples must carry a ground-truth mask bbox.
+
+        When the seeded draw puts an unmasked image in the teaching slot, teaching is redrawn
+        from masked images only and the holdout from the rest.
+        """
+        if not any(item[3] is None for item in chosen_defect[:n_teach]):
+            return chosen_defect[:n_teach], chosen_defect[n_teach:]
+        masked_all = [item for item in defect_items if item[3] is not None]
+        if len(masked_all) < n_teach:
+            raise ValidationError(
+                "MVTec LOCO teaching selection requires a non-empty ground_truth mask"
+            )
+        teach_items = rng.sample(masked_all, n_teach)
+        teach_hashes = {item[0] for item in teach_items}
+        remaining_defects = [item for item in defect_items if item[0] not in teach_hashes]
+        return teach_items, rng.sample(remaining_defects, n_ho_def)
+
     def records(self, cache_dir: Path) -> list[SliceRecord]:
         root = self._resolve_root(cache_dir)
         train_good_dir = root / "train" / "good"
@@ -539,7 +579,7 @@ class MvtecLocoSource:
         seen_hashes: set[str] = set()
         train_good_items: list[tuple[str, Path, tuple[int, int]]] = []
         test_good_items: list[tuple[str, Path, tuple[int, int]]] = []
-        defect_items: list[tuple[str, Path, tuple[int, int], BBox | None]] = []
+        defect_items: list[_LocoDefectItem] = []
 
         def _collect_dir(
             directory: Path, raw_stat_key: str
@@ -597,19 +637,9 @@ class MvtecLocoSource:
         ho_good_items = rng.sample(test_good_items, n_ho_good)
         chosen_defect = rng.sample(defect_items, n_teach + n_ho_def)
 
-        if any(item[3] is None for item in chosen_defect[:n_teach]):
-            masked_all = [item for item in defect_items if item[3] is not None]
-            if len(masked_all) < n_teach:
-                raise ValidationError(
-                    "MVTec LOCO teaching selection requires a non-empty ground_truth mask"
-                )
-            teach_items = rng.sample(masked_all, n_teach)
-            teach_hashes = {item[0] for item in teach_items}
-            remaining_defects = [item for item in defect_items if item[0] not in teach_hashes]
-            ho_defect_items = rng.sample(remaining_defects, n_ho_def)
-        else:
-            teach_items = chosen_defect[:n_teach]
-            ho_defect_items = chosen_defect[n_teach:]
+        teach_items, ho_defect_items = self._split_teaching_defects(
+            rng, defect_items, chosen_defect, n_teach, n_ho_def
+        )
 
         holdout_pool: list[tuple[Path, SessionStatus, str | None]] = [
             (item[1], SessionStatus.GOOD, None) for item in ho_good_items
