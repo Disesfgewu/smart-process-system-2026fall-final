@@ -533,8 +533,9 @@ src/
     container.py          # Container：依 Settings 延遲建立 repos、embedder、reasoner、vision registry（取代 cli 的 _Runtime）
   schemas/                # 不落地的值物件與 API DTO（pydantic frozen）
     common.py             # BBox、enum（Verdict、RiskLevel、Metric、Comparator、SliceRole…）
-    inspection.py         # LocateResult、SensorSummary、SensorRagResult、RagHit、InspectionAnswer、RunEvent、ApprovalRequest
-    skill.py              # SkillSpec、SensorCondition、SkillAuditReport、AuditFinding、PublishResult、TicketResult
+    inspection.py         # LocateResult、SensorSummary、RunEvent、ApprovalRequest
+    skill.py              # SkillSpec、SensorCondition、SkillAuditReport、AuditFinding、TicketResult
+    # 規則：schemas 不依賴 db。內含實體的型別放在該實體的 db/models 模組（RagHit、SensorRagResult、InspectionAnswer → models/rag.py；PublishResult → models/skill.py）；所有 enum（含 SessionStatus）在 schemas/common.py
     api.py                # RunRequest、DistillRequest、TicketRequest、ApprovalDecisionBody
   db/
     models/               # 對應 7 張表的實體（pydantic frozen），每個聚合一檔

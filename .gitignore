@@ -6,5 +6,7 @@ __pycache__/
 .ruff_cache/
 .env
 *.log
+logs/*.log
+app.log
 storage/*
 !storage/.gitkeep

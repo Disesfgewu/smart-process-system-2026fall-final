@@ -11,11 +11,11 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from evoskill.config import Settings, get_settings
-from evoskill.repository import Repository
+from src.core.config import Settings, get_settings
+from src.db.repos import Repositories
 
 DEFAULT_TEST_DATABASE_URL = "postgresql://evoskill:evoskill@localhost:5433/evoskill_test"
-SCHEMA_PATH = Path(__file__).resolve().parents[1] / "db" / "schema.sql"
+SCHEMA_PATH = Path(__file__).resolve().parents[1] / "src" / "db" / "schema.sql"
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +60,7 @@ def test_database_url() -> str:
 
 
 @pytest.fixture()
-def repo(test_database_url: str) -> Iterator[Repository]:
-    repository = Repository(test_database_url)
+def repo(test_database_url: str) -> Iterator[Repositories]:
+    repository = Repositories(test_database_url)
     repository.reset()
     yield repository

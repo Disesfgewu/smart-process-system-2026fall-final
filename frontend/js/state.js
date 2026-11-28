@@ -1,0 +1,152 @@
+export class Store {
+  static emptyResult() {
+    return {
+      verdict: null,
+      overlay: null,
+      sensor: null,
+      citations: [],
+      dagNodes: [],
+      dagEdges: [],
+      dagNodeStates: new Map(),
+      dagNodeVerdicts: new Map(),
+    };
+  }
+
+  constructor() {
+    this.sessions = [];
+    this.skills = [];
+    this.auditLogs = [];
+    this.selectedSessionId = null;
+    this.processFilter = "all";
+    this.auditScope = "session";
+    this.newlyPublishedSkillIds = new Set();
+    this.expandedSkillName = null;
+    this.isRunning = false;
+    this.pendingApprovalId = null;
+    this.pendingApprovalKind = null;
+    this.globalStatus = { label: "待機", kind: "" };
+    // Per-session results (verdict, evidence, DAG); only the selected session's entry is rendered.
+    this.sessionResults = new Map();
+    this._listeners = new Set();
+  }
+
+  subscribe(listener, topics = null) {
+    const topicSet = topics
+      ? new Set(Array.isArray(topics) ? topics : [topics])
+      : null;
+    const entry = { listener, topicSet };
+    this._listeners.add(entry);
+    return () => {
+      this._listeners.delete(entry);
+    };
+  }
+
+  _notify(topic) {
+    for (const entry of this._listeners) {
+      if (!entry.topicSet || entry.topicSet.has(topic)) {
+        entry.listener(this, topic);
+      }
+    }
+  }
+
+  getSelectedSession() {
+    return this.sessions.find((s) => s.session_id === this.selectedSessionId) || null;
+  }
+
+  resultFor(sessionId) {
+    let rec = this.sessionResults.get(sessionId);
+    if (!rec) {
+      rec = Store.emptyResult();
+      this.sessionResults.set(sessionId, rec);
+    }
+    return rec;
+  }
+
+  viewedResult() {
+    return this.selectedSessionId
+      ? this.resultFor(this.selectedSessionId)
+      : Store.emptyResult();
+  }
+
+  isViewing(sessionId) {
+    return Boolean(sessionId) && sessionId === this.selectedSessionId;
+  }
+
+  setGlobalStatus(label, kind = "") {
+    this.globalStatus = { label, kind };
+    this._notify("status");
+  }
+
+  setBusy(busy) {
+    this.isRunning = Boolean(busy);
+    this._notify("busy");
+  }
+
+  setSessions(sessions) {
+    this.sessions = Array.isArray(sessions) ? sessions : [];
+    this._notify("sessions");
+  }
+
+  setProcessFilter(filter) {
+    this.processFilter = filter;
+    this._notify("sessions");
+  }
+
+  setSelectedSessionId(sessionId) {
+    this.selectedSessionId = sessionId || null;
+    this._notify("selection");
+    this._notify("busy");
+  }
+
+  setSkills(skills) {
+    this.skills = Array.isArray(skills) ? skills : [];
+    this._notify("skills");
+  }
+
+  markSkillPublished(skillId) {
+    if (skillId) {
+      this.newlyPublishedSkillIds.add(skillId);
+    }
+  }
+
+  toggleExpandedSkill(name) {
+    this.expandedSkillName = this.expandedSkillName === name ? null : name;
+    this._notify("skillPreview");
+  }
+
+  setAuditLogs(logs) {
+    this.auditLogs = Array.isArray(logs) ? logs : [];
+    this._notify("audit");
+  }
+
+  setAuditScope(scope) {
+    this.auditScope = scope;
+    this._notify("auditScope");
+  }
+
+  setPendingApproval(approvalId, kind) {
+    this.pendingApprovalId = approvalId;
+    this.pendingApprovalKind = kind;
+  }
+
+  clearPendingApproval() {
+    this.pendingApprovalId = null;
+    this.pendingApprovalKind = null;
+  }
+
+  updateSessionDag(sessionId, updater) {
+    const rec = this.resultFor(sessionId);
+    updater(rec);
+    if (this.isViewing(sessionId)) {
+      this._notify("dag");
+    }
+  }
+
+  updateSessionEvidence(sessionId, updater) {
+    const rec = this.resultFor(sessionId);
+    updater(rec);
+    if (this.isViewing(sessionId)) {
+      this._notify("evidence");
+    }
+  }
+}

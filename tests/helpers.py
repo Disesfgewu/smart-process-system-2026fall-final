@@ -14,13 +14,13 @@ from mcp import ClientSession
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
 
-from evoskill.config import Settings, storage_uri
-from evoskill.domain import ApprovalRequest, RunEvent
-from evoskill.embedding import Embedder, HashEmbedder
-from evoskill.harness import Connect, ElicitationFn
-from evoskill.llm import RuleReasoner
-from evoskill.mcp_server import build_server
-from evoskill.seed import TlCaxtonSource, seed
+from src.api.mcp.server import build_server
+from src.core.config import Settings, storage_uri
+from src.schemas.inspection import ApprovalRequest, RunEvent
+from src.services.embedding import Embedder, HashEmbedder
+from src.services.inspection import Connect, ElicitationFn
+from src.services.llm import RuleReasoner
+from src.services.seeding import TlCaxtonSource, seed
 
 FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
 _DEFAULT_MEM_DB_URL = "postgresql://evoskill:evoskill@localhost:5433/evoskill_mem"

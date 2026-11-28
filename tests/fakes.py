@@ -8,20 +8,19 @@ from uuid import UUID
 
 import numpy as np
 
-from evoskill.domain import (
+from src.core.errors import NotFoundError
+from src.db.models import (
     AuditLog,
     Detection,
     Exemplar,
     InspectionSession,
-    Metric,
     RagChunk,
     RagHit,
     SensorReading,
-    SessionStatus,
     Skill,
 )
-from evoskill.embedding import EmbedRole, HashEmbedder
-from evoskill.errors import NotFoundError
+from src.schemas.common import Metric, SessionStatus
+from src.services.embedding import EmbedRole, HashEmbedder
 
 
 def _dot(a: Sequence[float], b: Sequence[float]) -> float:
@@ -45,7 +44,7 @@ class RecordingEmbedder:
 
 
 class InMemoryRepository:
-    """In-memory Repository double for offline seed, MCP, Harness, and evaluation tests."""
+    """In-memory Repositories double for offline seed, MCP, Harness, and evaluation tests."""
 
     def __init__(self) -> None:
         self.sessions: dict[UUID, InspectionSession] = {}

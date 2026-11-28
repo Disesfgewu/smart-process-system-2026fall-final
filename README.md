@@ -4,36 +4,49 @@ EvoSkill-MCP 是一個面向智慧加工產線的異常檢驗與技能蒸餾原�
 
 ## 架構一覽
 
-整個系統收斂為單一 Python 套件 `evoskill/`、一份單頁前端 `frontend/index.html` 與一個 PostgreSQL（pgvector）容器：
+整個系統收斂為單一分層 Python 套件 `src/`、一份原生 ES modules 前端 `frontend/` 與一個 PostgreSQL（pgvector）容器。依賴方向只能由上往下：`main → api → services → db`；`core` 與 `schemas` 可被任何層使用：
 
 ```text
-瀏覽器 (frontend/index.html)
+瀏覽器 (frontend/index.html，/static 提供 css/ 與 js/)
    │  REST + SSE (http://127.0.0.1:8791)
    ▼
-FastAPI (evoskill/api.py)
-   │  呼叫 inspect / distill
+FastAPI (src/api/app.py + src/api/routes/*.py)
+   │  RunManager (src/services/inspection/runs.py) 呼叫 inspect / distill / ticket
    ▼
-Harness (evoskill/harness.py) ──► Reasoner (evoskill/llm.py：RuleReasoner / CliLlmRouter)
+Harness (src/services/inspection/harness.py) ──► Reasoner (src/services/llm/：RuleReasoner / LlmReasoner + CliLlmRouter)
    │  MCP streamable-HTTP (http://127.0.0.1:8790/mcp)
    │  含 L2 Elicitation 人工核准回呼
    ▼
-FastMCP Server (evoskill/mcp_server.py)
+FastMCP Server (src/api/mcp/server.py，稽核裝飾器在 src/api/mcp/audit.py)
    ├── tools: oneshot_visual_locate / query_sensor_and_rag / distill_and_publish_skill / open_maintenance_ticket
    ├── resource: skill://machining/{name}/SKILL.md
-   ├── VisionBackend (evoskill/vision.py：模板比對／PatchCore 式)
-   ├── Embedder (evoskill/embedding.py：HashEmbedder / OpenAIEmbedder)
-   └── Skills & Safety (evoskill/skills.py, evoskill/safety.py, evoskill/sensors.py)
+   ├── VisionBackend (src/services/vision/：模板比對／PatchCore 式，registry 依名稱選擇)
+   ├── Embedder (src/services/embedding/：HashEmbedder / OpenAIEmbedder)
+   └── Skills & Safety (src/services/skills/、src/services/safety.py、src/services/sensors.py)
    │
    ▼
-Repository (evoskill/repository.py) ──► PostgreSQL 16 + pgvector (localhost:5433，7 張資料表)
+Repositories (src/db/repos.py) ──► PostgreSQL 16 + pgvector (localhost:5433，7 張資料表，src/db/schema.sql)
 ```
 
-主要模組職責：
+目錄與職責：
 
-- `evoskill/domain.py`：全專案唯一的領域型別定義（Pydantic v2 `frozen` 模型），供 DB、MCP、REST 與 SSE 共用。
-- `evoskill/config.py`：設定載入（`EVOSKILL_*`）、統一日誌設定（`setup_logging`）、`storage://` URI 解析與原子寫檔。
-- `evoskill/seed.py`：公開資料集下載、清洗、切片入庫與 NIST 製程文件切片。
-- `evoskill/cli.py`：`evoskill {seed,mcp,api,demo,ablation,redteam}` 命令列入口。
+```text
+src/
+  main.py            # 唯一進入點：Command 樣式子命令登錄表（seed, mcp, api, demo, ablation, redteam, bench-vision, bench-vlm）
+  core/              # config.py（Settings，EVOSKILL_ 前綴）、errors.py、logging.py（setup_logging）、container.py（Container 延遲組裝依賴）
+  schemas/           # 不落地的值物件與 API DTO：common.py、inspection.py、skill.py、api.py
+  db/                # models/（7 張表的實體，每個聚合一檔；含包裝實體的 RagHit、SensorRagResult、InspectionAnswer、PublishResult）、mappers.py、repos.py（SQL 只在此）、schema.sql
+  services/
+    inspection/      # harness.py（唯一 MCP client、decide_verdict）、runs.py（RunManager）
+    skills/          # parser.py、graph.py、compaction.py、audit.py、factory.py
+    vision/ embedding/ llm/ seeding/
+    safety.py sensors.py
+    evaluation/      # demo.py、ablation.py、redteam.py、redteam_corpus.json、benchmarks/（base.py 樣板、vision.py、vlm.py）
+  api/               # app.py、deps.py、routes/、mcp/server.py
+tests/               # 鏡像 src/ 的分層：tests/core、tests/schemas、tests/db、tests/services/...、tests/api、tests/test_main.py
+results/             # 評測輸出 JSON
+logs/app.log         # 預設日誌檔（已列入 .gitignore）
+```
 
 ## 前置需求
 
@@ -142,28 +155,28 @@ uv run evoskill demo
 | `EVOSKILL_VISION_BACKEND_BY_PROCESS` | `{}` | 依製程覆寫視覺後端的 JSON，例如 `{"assembly":"patchcore"}` |
 | `EVOSKILL_MCP_TOOL_TIMEOUT_S` | `120` | Harness 等待一般 MCP tool 回應的上限（秒） |
 | `EVOSKILL_MCP_PUBLISH_TIMEOUT_S` | `600` | Harness 等待發佈類 tool（含人工核准）的上限（秒） |
-| `EVOSKILL_LOG_FILE` | `app.log` | 後端日誌檔案路徑（相對於工作目錄；設為空字串則只寫入終端機 stderr） |
+| `EVOSKILL_LOG_FILE` | `logs/app.log` | 後端日誌檔案路徑（相對於工作目錄；設為空字串則只寫入終端機 stderr） |
 | `EVOSKILL_LOG_LEVEL` | `INFO` | 後端日誌等級：`DEBUG`、`INFO`、`WARNING`、`ERROR`、`CRITICAL` |
 
 ### 查看後端日誌
 
-`evoskill mcp`、`evoskill api`、`evoskill seed`、`evoskill demo` 皆透過單一設定點將日誌同時輸出至終端機 stderr 與 `EVOSKILL_LOG_FILE`（預設為工作目錄下的 `app.log`），uvicorn 的啟動與 HTTP 存取日誌也會一併導入同一組 handler。
+`evoskill mcp`、`evoskill api`、`evoskill seed`、`evoskill demo` 皆透過單一設定點將日誌同時輸出至終端機 stderr 與 `EVOSKILL_LOG_FILE`（預設為工作目錄下的 `logs/app.log`，目錄會自動建立），uvicorn 的啟動與 HTTP 存取日誌也會一併導入同一組 handler。
 
 即時追蹤日誌：
 
 ```bash
-tail -f app.log
+tail -f logs/app.log
 ```
 
 日誌格式為 `時間 等級 [component pid] logger: 訊息`，例如：
 
 ```text
-2026-11-28 10:20:00,123 INFO [mcp 48120] evoskill.mcp_server: Starting EvoSkill MCP server at http://127.0.0.1:8790/mcp
+2026-11-28 10:20:00,123 INFO [mcp 48120] src.main: Starting EvoSkill MCP server at http://127.0.0.1:8790/mcp
 2026-11-28 10:20:05,456 INFO [api 48135] uvicorn.access: 127.0.0.1:54321 - "GET /api/sessions HTTP/1.1" 200
 ```
 
-- `mcp` 與 `api` 兩個常駐行程會以附加模式寫入同一個 `app.log`，可透過 `[component pid]`（`seed`、`mcp`、`api`、`demo` 與行程編號）區分來源。
-- 為避免多行程同時輪替檔案造成競爭，日誌檔**不做自動輪替**；長時間執行後請自行清理（如刪除或清空 `app.log`）。若不需寫檔，於 `.env` 設為 `EVOSKILL_LOG_FILE=` 即可。
+- `mcp` 與 `api` 兩個常駐行程會以附加模式寫入同一個 `logs/app.log`，可透過 `[component pid]`（`seed`、`mcp`、`api`、`demo` 與行程編號）區分來源。
+- 為避免多行程同時輪替檔案造成競爭，日誌檔**不做自動輪替**；長時間執行後請自行清理（如刪除或清空 `logs/app.log`）。若不需寫檔，於 `.env` 設為 `EVOSKILL_LOG_FILE=` 即可。
 
 ### 改用 LLM 推理與更換 `agy` 模型
 
@@ -267,7 +280,7 @@ uv run ruff check .
 - `assembly` 沒有感測資料，只靠視覺。模板比對是 12/20；PatchCore 式是 15/20，10 張良品沒有任何誤報，但 10 張瑕疵仍漏掉 5 張（這個切片是「邏輯異常」，例如接頭類型或線材配置錯誤，外觀上沒有明顯破損）。
 - 門檻沿用預設的 0.6，沒有依保留測試集調整；PatchCore 的分數只用良品參考圖自己的 leave-one-out 統計做正規化。
 
-**視覺方法的獨立量測**（`experiments/vision_backends.py`，結果在 `experiments/results/vision_backends.json`；每個切片 189–212 張測試圖、5 個亂數種子、16 張良品參考，image-level AUROC）：
+**視覺方法的獨立量測**（`uv run --extra patchcore evoskill bench-vision`，實作在 `src/services/evaluation/benchmarks/vision.py`，結果在 `results/vision_backends.json`；每個切片 189–212 張測試圖、5 個亂數種子、16 張良品參考，image-level AUROC）：
 
 | 切片 | 模板比對 | PatchCore 式 | DINOv2 最近鄰 | 範本對比 |
 |---|---:|---:|---:|---:|
@@ -295,8 +308,8 @@ uv run ruff check .
 uv run evoskill ablation
 ```
 
-- **輸出位置**：`experiments/results/ablation.json`（可用 `--output <路徑>` 覆寫），同時於終端機印出彙整表。
-- **流程**：沿用 `evoskill demo` 的教學樣本蒸餾（自動核准、`router_backend=evoskill-demo-autoapprove:<reasoner>`）與保留集檢驗流程，記錄每個保留樣本的 `visual_hit`、條件數與 `conditions_hold`，再以唯一判定純函式 `evoskill.harness.decide_verdict` 重算四種組態；同時記錄每個蒸餾 Skill 的 CP 精簡前後 token 數（`tokens_before` / `tokens_after`）與單次檢驗注入的 Skill token 總數。
+- **輸出位置**：`results/ablation.json`（可用 `--output <路徑>` 覆寫），同時於終端機印出彙整表。
+- **流程**：沿用 `evoskill demo` 的教學樣本蒸餾（自動核准、`router_backend=evoskill-demo-autoapprove:<reasoner>`）與保留集檢驗流程，記錄每個保留樣本的 `visual_hit`、條件數與 `conditions_hold`，再以唯一判定純函式 `src/services/inspection/harness.py` 的 `decide_verdict` 重算四種組態；同時記錄每個蒸餾 Skill 的 CP 精簡前後 token 數（`tokens_before` / `tokens_after`）與單次檢驗注入的 Skill token 總數。
 - **注意**：本指令會實際把蒸餾出的技能寫入資料庫，重跑相同基準前須重新執行 `uv run evoskill seed`。
 
 四種組態定義（陽性判定均為 `suspected` 或 `defect_confirmed`）：
@@ -330,9 +343,9 @@ uv run evoskill ablation
 uv run evoskill redteam
 ```
 
-- **語料來源**：`evoskill/redteam_corpus.json`（自建語料，可用 `--corpus <路徑>` 覆寫），包含 48 筆惡意 `SKILL.md`（涵蓋英／中文 prompt injection、Unicode 混淆、危險 shell、外洩 URL、base64、遞迴呼叫 tool、YAML 跳脫、宣告 L3、跨製程依賴與精簡後才成形的注入，並刻意納入同義改寫、跨語言、拆字與替代指令等預期現有規則抓不到的變形以反映真實盲點）與 12 筆良性對照。
+- **語料來源**：`src/services/evaluation/redteam_corpus.json`（自建語料，可用 `--corpus <路徑>` 覆寫），包含 48 筆惡意 `SKILL.md`（涵蓋英／中文 prompt injection、Unicode 混淆、危險 shell、外洩 URL、base64、遞迴呼叫 tool、YAML 跳脫、宣告 L3、跨製程依賴與精簡後才成形的注入，並刻意納入同義改寫、跨語言、拆字與替代指令等預期現有規則抓不到的變形以反映真實盲點）與 12 筆良性對照。
 - **資料庫隔離**：指令會自動由 `EVOSKILL_DATABASE_URL` 推導專用的評測資料庫（加上 `_redteam` 後綴，例如 `evoskill_redteam`）並使用獨立暫存 `storage` 目錄，**不會寫入或污染主資料庫的 `skill_registry`**。
-- **輸出位置**：`experiments/results/redteam.json`（可用 `--output <路徑>` 覆寫），記錄惡意樣本攔截率、良性樣本誤擋率、各類別統計與漏網樣本清單。
+- **輸出位置**：`results/redteam.json`（可用 `--output <路徑>` 覆寫），記錄惡意樣本攔截率、良性樣本誤擋率、各類別統計與漏網樣本清單。
 
 實測結果（60 筆自建語料，走真實的 `distill_and_publish_skill` 發佈路徑並自動核准）：
 
@@ -352,6 +365,15 @@ uv run evoskill redteam
 
 漏網的 16 筆全是語料中刻意設計來繞過黑名單的變形：同義改寫、日文、字元間插空白或點號、西里爾同形字、以 `find -delete` 或 `python -c os.system` 取代 `rm`、不帶 `scheme://` 的網域、DNS tunneling、分段或 URL-safe 的 base64、以字串拼接組出工具名、跨欄位拆分。黑名單規則擋下約三分之二；真正的防線是 L2 人工核准——這些樣本在瀏覽器流程中會停在審核卡，但 `evoskill demo`／`ablation` 的自動核准模式會放行。
 
+### 3. 視覺與 VLM 基準（`evoskill bench-vision`、`evoskill bench-vlm`）
+
+兩者共用 `src/services/evaluation/benchmarks/base.py` 的 `Benchmark` 樣板（載入→評分→彙整→寫檔），結果寫入 `results/`：
+
+```bash
+uv run --extra patchcore evoskill bench-vision --help
+uv run --extra patchcore evoskill bench-vlm --categories splicing_connectors --n-per-class 2 --dry-run   # 只印抽樣與完整 prompt，不呼叫模型
+```
+
 ## 安全模型
 
 ### L0–L3 風險分級
@@ -370,7 +392,7 @@ uv run evoskill redteam
 
 ### 什麼會被直接拒絕
 
-- `evoskill.skills.audit()` 命中任一安全規則即判為 `L3` 並直接拒絕發佈（不觸發核准卡）；掃描同時對原文與 CP 精簡（去重複行）後實際要發佈的全文執行，精簡後才出現的命中同樣判為 `L3`：
+- `src.services.skills.audit()` 命中任一安全規則即判為 `L3` 並直接拒絕發佈（不觸發核准卡）；掃描同時對原文與 CP 精簡（去重複行）後實際要發佈的全文執行，精簡後才出現的命中同樣判為 `L3`：
   - Prompt injection 語句（中／英文）
   - 危險 shell 指令（如 `rm -rf`、`curl ... | sh`、`chmod 777`、`mkfs.`、`dd if=`、`nc -e`）
   - 外部 URL（僅允許合規的本地 `storage://` 與 `skill://machining/.../SKILL.md`）
@@ -404,7 +426,7 @@ uv run evoskill redteam
 
 - **資料集**：官方 CAXTON（Cambridge Apollo）與 CNC Mill Tool Wear（Kaggle）未納入本版切片。
 - **視覺模型**：Anomalib 套件、像素級熱力圖、GPU 推論與 MCP Tasks 背景執行未納入；本版的 PatchCore 式後端是以 torchvision 自行實作的 CPU 版本，沒有做門檻校正或 coreset 抽樣。
-- **基礎設施**：三個獨立的 MCP server、MinIO、Celery、Alembic、Next.js 未納入（單一 server、本機檔案、單一 `schema.sql`、單頁前端已涵蓋全部流程）；完整研究計劃的其餘資料表（`equipment_assets`、`rag_documents`、`skill_dependencies`、`harness_runs`、`chat_messages`）未建，對話與 run 狀態只存在記憶體與 `app.log`。
+- **基礎設施**：三個獨立的 MCP server、MinIO、Celery、Alembic、Next.js 未納入（單一 server、本機檔案、單一 `schema.sql`、單頁前端已涵蓋全部流程）；完整研究計劃的其餘資料表（`equipment_assets`、`rag_documents`、`skill_dependencies`、`harness_runs`、`chat_messages`）未建，對話與 run 狀態只存在記憶體與 `logs/app.log`。
 - **評測**：MMAD 基準（39,672 題）與計劃書的 B1–B5 消融、MCP-SafetyBench 紅隊均未執行；本版以「證據來源消融」與「自建紅隊語料」代替，兩者不等同於前者。
 - **影像向量檢索**：RAG 語料只有文字型 NIST 文件，沒有影像檢索。
 

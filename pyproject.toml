@@ -32,7 +32,7 @@ patchcore = [
 ]
 
 [project.scripts]
-evoskill = "evoskill.cli:main"
+evoskill = "src.main:main"
 
 [dependency-groups]
 dev = [
@@ -45,8 +45,8 @@ dev = [
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["evoskill"]
-artifacts = ["evoskill/redteam_corpus.json"]
+packages = ["src"]
+artifacts = ["src/services/evaluation/redteam_corpus.json"]
 
 [tool.ruff]
 target-version = "py312"

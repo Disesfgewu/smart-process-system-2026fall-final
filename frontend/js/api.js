@@ -1,0 +1,116 @@
+export class ApiClient {
+  constructor(baseUrl = "") {
+    this.baseUrl = baseUrl;
+    this._activeEventSource = null;
+  }
+
+  async requestJson(path, options) {
+    const resp = await fetch(this.baseUrl + path, options);
+    if (resp.status === 204) return null;
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok) {
+      const msg =
+        (data && data.error && data.error.message) ||
+        "HTTP " + resp.status;
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  _postJson(path, payload) {
+    return this.requestJson(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  listSessions() {
+    return this.requestJson("/api/sessions");
+  }
+
+  createSession(formData) {
+    return this.requestJson("/api/sessions", {
+      method: "POST",
+      body: formData,
+    });
+  }
+
+  listSessionDetections(sessionId) {
+    return this.requestJson(
+      "/api/sessions/" + encodeURIComponent(sessionId) + "/detections"
+    );
+  }
+
+  startInspectRun(sessionId, question) {
+    return this._postJson("/api/runs", { session_id: sessionId, question });
+  }
+
+  startDistillRun({ sessionId, defectName, description, bbox, requires }) {
+    return this._postJson("/api/distillations", {
+      session_id: sessionId,
+      defect_name: defectName,
+      description,
+      bbox,
+      requires,
+    });
+  }
+
+  startTicketRun(sessionId, summary) {
+    return this._postJson("/api/tickets", {
+      session_id: sessionId,
+      summary,
+    });
+  }
+
+  submitApproval(approvalId, approved) {
+    return this._postJson(
+      "/api/approvals/" + encodeURIComponent(approvalId),
+      { approved }
+    );
+  }
+
+  listSkills() {
+    return this.requestJson("/api/skills");
+  }
+
+  listAuditLogs(sessionId = null) {
+    const query = sessionId
+      ? "?session_id=" + encodeURIComponent(sessionId)
+      : "";
+    return this.requestJson("/api/audit-logs" + query);
+  }
+
+  closeActiveStream() {
+    if (this._activeEventSource) {
+      this._activeEventSource.close();
+      this._activeEventSource = null;
+    }
+  }
+
+  subscribeRunEvents(runId, { onEvent, onError } = {}) {
+    this.closeActiveStream();
+    const es = new EventSource(
+      this.baseUrl + "/api/runs/" + encodeURIComponent(runId) + "/events"
+    );
+    this._activeEventSource = es;
+
+    es.onmessage = (msgEvent) => {
+      let ev;
+      try {
+        ev = JSON.parse(msgEvent.data);
+      } catch (_err) {
+        return;
+      }
+      if (onEvent) onEvent(ev);
+    };
+
+    es.onerror = () => {
+      if (this._activeEventSource === es && onError) {
+        onError();
+      }
+    };
+
+    return es;
+  }
+}
