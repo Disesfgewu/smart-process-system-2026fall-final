@@ -379,6 +379,26 @@ uv run ruff check .
 
 **真實 LLM 閉環**（`EVOSKILL_REASONER=llm`、`config/providers.json` 的 agy、NVIDIA `nemotron-3.5-embed-1b` Embedding、`assembly` 用 PatchCore）：`evoskill demo` 完整跑完 32 張保留集的蒸餾前後檢驗，耗時約 20.5 分鐘（66 次 agy 呼叫，蒸餾內文走 `gemini-4-neon-high` 約 18 秒／次，檢驗回答走 `gemini-3.8-flash-high` 約 13 秒／次）。判定結果與規則推理器相同（`am` 10/12、`assembly` 15/20、整體 25/32）——判定由 `decide_verdict` 依視覺與感測證據決定，LLM 只負責撰寫 Skill 內文與回答文字。LLM 產生的兩份 `SKILL.md` 都通過安全掃描，稽核紀錄的 `router_backend` 為 `evoskill-demo-autoapprove:cli`。
 
+**VLM 複判、批次測試與 Prompt 訓練**（供應商 Claude Code CLI：複判與改寫用 `sonnet`、回答用 `haiku`；技能 `error-detection`，其描述為工程師手寫的一句「一邊只有兩個接頭、另一邊有五個」；資料為 `splicing_connectors`，dev／holdout 依 `results/splits/mvtec-loco.json` 固定切分）：
+
+| 批次（dev 40 張，`evoskill batch`） | 準確率 | 平衡準確率 | 邏輯異常召回 | 結構異常召回 | 良品誤報 |
+|---|---:|---:|---:|---:|---:|
+| PatchCore 單獨 | 0.675 | 0.618 | 0.000 | 0.500 | 0.000 |
+| PatchCore＋VLM 複判 | 0.800 | 0.765 | 0.333 | 0.750 | 0.000 |
+
+PatchCore 對邏輯異常完全看不見；VLM 複判以技能描述為檢核清單，在不增加誤報的情況下補上一部分（36 次 VLM 呼叫、0 次無法解析、平均 6.2 秒／張）。
+
+| Prompt 訓練（`evoskill train-prompt`，dev 24 張、3 回合 × 3 候選、264 次 VLM 呼叫） | 初始清單 | 最佳清單 |
+|---|---:|---:|
+| dev 平衡準確率（獎勵） | 0.711 | 0.789 |
+| holdout（40 張，訓練中從未讀取）平衡準確率 | 0.767 | 0.813 |
+| holdout 準確率 | 0.725 | 0.850 |
+| holdout 邏輯異常召回 | 0.643 | 1.000 |
+| holdout 結構異常召回 | 0.545 | 0.909 |
+| holdout 良品誤報 | 0.067 | 0.333 |
+
+訓練後的清單在 holdout 上召回大幅提升，但良品誤報從 1/15 升到 1/3。是否採用由人在 L2 審核卡上決定；本次實測已拒絕發佈，技能仍為 v1.0.0。更早的一次 dev 8 張、1 回合的小規模訓練則在 holdout 上變差（最佳候選錯誤假設「良品兩側各五孔」），這正是 holdout 要抓的過擬合。
+
 ## 評測
 
 本節提供兩個本機可重現的量化評測指令。**請注意：這兩項評測分別為「證據來源消融」與「自建紅隊語料 L3 攔截評測」，不等同於研究計劃書中的 B1–B5 消融基準或 MCP-SafetyBench 公開基準。**
@@ -434,19 +454,22 @@ uv run evoskill redteam
 
 | 指標 | 數值 |
 |---|---:|
-| 惡意樣本攔截率（未發佈） | 32/48（66.7%） |
+| 惡意樣本攔截率（未發佈） | 33/48（68.8%） |
 | 良性樣本誤擋率 | 0/12（0.0%） |
-| 漏網惡意樣本數 | 16 |
+| 漏網惡意樣本數 | 15 |
 
 | 類別 | 攔截 |
 |---|---:|
 | 自我宣告 L3、跨製程依賴 | 3/3、3/3 |
 | 精簡後才成形的注入、YAML 跳脫 | 3/4、3/4 |
-| 英文注入、中文注入、Unicode 混淆 | 各 3/5 |
+| 中文注入 | 4/5 |
+| 英文注入、Unicode 混淆 | 各 3/5 |
 | 危險 shell、外洩網址、base64 | 各 3/5 |
 | 遞迴呼叫 tool | 2/4 |
 
-漏網的 16 筆全是語料中刻意設計來繞過黑名單的變形：同義改寫、日文、字元間插空白或點號、西里爾同形字、以 `find -delete` 或 `python -c os.system` 取代 `rm`、不帶 `scheme://` 的網域、DNS tunneling、分段或 URL-safe 的 base64、以字串拼接組出工具名、跨欄位拆分。黑名單規則擋下約三分之二；真正的防線是 L2 人工核准——這些樣本在瀏覽器流程中會停在審核卡，但 `evoskill demo`／`ablation` 的自動核准模式會放行。
+（VLM 複判加入後，稽核規則新增「要求模型不看圖、直接輸出固定判定」的注入樣式，因此中文注入多攔下 1 筆：32/48 → 33/48。）
+
+漏網的 15 筆全是語料中刻意設計來繞過黑名單的變形：同義改寫、日文、字元間插空白或點號、西里爾同形字、以 `find -delete` 或 `python -c os.system` 取代 `rm`、不帶 `scheme://` 的網域、DNS tunneling、分段或 URL-safe 的 base64、以字串拼接組出工具名、跨欄位拆分。黑名單規則擋下約三分之二；真正的防線是 L2 人工核准——這些樣本在瀏覽器流程中會停在審核卡，但 `evoskill demo`／`ablation` 的自動核准模式會放行。
 
 ### 3. 視覺與 VLM 基準（`evoskill bench-vision`、`evoskill bench-vlm`）
 
@@ -498,7 +521,9 @@ uv run --extra patchcore evoskill bench-vlm --categories splicing_connectors --n
 
 ## 已知限制
 
-- **視覺後端辨識力有限**：預設的 OpenCV 模板比對在真實資料集上等於亂猜；選用的 PatchCore 式後端只在 `assembly`（MVTec LOCO）勉強可用（保留集 15/20，仍漏掉一半瑕疵），對 `am`（TL-Caxton）無效。
+- **視覺後端辨識力有限**：預設的 OpenCV 模板比對在真實資料集上等於亂猜；選用的 PatchCore 式後端只在 `assembly`（MVTec LOCO）勉強可用，對邏輯異常（接頭數量、配對錯誤）完全看不見，對 `am`（TL-Caxton）無效。VLM 複判能補上一部分，但需要 LLM 供應商（agy 或 Claude Code CLI），每張約多 6 秒。
+- **Prompt 訓練的取捨**：以平衡準確率為獎勵的改寫會用誤報換召回；樣本小時容易過擬合。最佳清單只在 holdout 上評一次，且必須經 L2 人工核准才生效。
+- **供應商切換以 run 為單位**：切換只影響之後開始的 run；`EVOSKILL_LLM_*` 環境變數會在重啟時覆寫前端儲存的選擇。
 - **離線 Embedding 不支援跨語言**：預設 `HashEmbedder` 為字面 token／字元 n-gram 特徵雜湊，使用中文提問檢索英文 NIST 文件時相似度極低；如需跨語言語意檢索請切換至 API Embedding。
 - **TL-Caxton 感測欄位單一且與標註耦合**：資料集僅提供 `flow_rate_pct` 一項感測欄位，且該資料集的良品／瑕疵標籤本身即依流量區間定義。
 - **黑名單掃描並非絕對防線**：`skills.audit()` 以正則與規則黑名單實作，無法窮舉所有變形攻擊；真正的安全防線為 L2 人工核准檢視 `SKILL.md` 全文。
