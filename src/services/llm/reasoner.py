@@ -43,6 +43,8 @@ logger = logging.getLogger(__name__)
 
 # The first ask plus one format re-ask on an unparseable reply.
 VISUAL_CHECK_MAX_REQUESTS = 2
+# Longest error summary a VisualCheckMeter keeps (it ends up in the batch report).
+VISUAL_CHECK_ERROR_CHARS = 500
 
 
 @dataclass
@@ -52,11 +54,21 @@ class VisualCheckMeter:
     A reasoner that sends requests sets ``metered`` and counts each request in ``sent``
     (the format re-ask included) and never sends more than ``max_requests``. A reasoner that
     does not report (``metered`` stays False) is counted as one request per call.
+
+    ``error`` is set when a request itself failed (CLI exit, timeout, BackendError, provider
+    unavailable) rather than the model answering without valid JSON; ``visual_check`` still
+    returns None in both cases, so only a metering caller (the batch) tells them apart.
     """
 
     max_requests: int = VISUAL_CHECK_MAX_REQUESTS
     sent: int = 0
     metered: bool = False
+    error: str | None = None
+
+    def fail(self, exc: BaseException) -> None:
+        """Record a failed request as a one-line summary (type and message, truncated)."""
+        text = " ".join(f"{type(exc).__name__}: {exc}".split())
+        self.error = text[:VISUAL_CHECK_ERROR_CHARS]
 
     @property
     def requests(self) -> int:
@@ -477,6 +489,8 @@ class LlmReasoner:
                     type(exc).__name__,
                     exc,
                 )
+                if meter is not None:
+                    meter.fail(exc)
                 return None
             decision, err = parse_vlm_response(raw, backend=self.backend)
             if decision is not None:

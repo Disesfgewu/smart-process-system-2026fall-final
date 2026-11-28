@@ -47,11 +47,16 @@ def test_shipped_config_loads_and_has_no_local_paths(tmp_path: Path) -> None:
     registry = ProviderRegistry.load(PROVIDERS_CONFIG, storage_dir=tmp_path)
     assert [p.name for p in registry.providers] == ["agy", "claude"]
     agy = registry.get("agy")
-    assert [m.name for m in agy.models] == ["gemini-4-neon-high", "gemini-3.8-flash-high"]
+    assert [m.name for m in agy.models] == ["gemini-4-neon", "gemini-3.8-flash"]
+    assert agy.effort_mode == "model_name"
+    assert {m.name: agy.efforts_for(m) for m in agy.models} == {
+        "gemini-4-neon": ("low", "medium", "high", "xhigh"),
+        "gemini-3.8-flash": ("low", "medium", "high"),
+    }
     claude = registry.get("claude")
     assert [m.name for m in claude.models] == ["fable", "opus", "sonnet", "haiku"]
-    for spec in registry.providers:
-        assert spec.efforts == ("low", "medium", "high", "xhigh", "max")
+    assert claude.effort_mode == "flag"
+    assert claude.efforts == ("low", "medium", "high", "xhigh", "max")
     assert "/Users/" not in PROVIDERS_CONFIG.read_text(encoding="utf-8")
     assert registry.default_selection().provider == "agy"
 
@@ -181,12 +186,108 @@ def test_router_config_drives_cli_router_argv(tmp_path: Path) -> None:
     from src.services.llm.router import CliLlmRouter, _render_cli_command
 
     registry = _registry(_shipped(), tmp_path)
-    selection = registry.get("agy").default_selection().model_copy(update={"effort": "max"})
+    selection = registry.get("agy").default_selection().model_copy(update={"effort": "medium"})
     router = CliLlmRouter(registry.router_config(selection), priority="taskComplex")
-    api = router.getApi("gemini-4-neon-high")
+    assert list(router._api["models"]) == ["gemini-4-neon-medium", "gemini-3.8-flash-medium"]
+    api = router.getApi("gemini-4-neon-medium")
     argv, stdin = _render_cli_command(api["command"], api["modelName"], "hello")
-    assert argv == ["agy", "--model", "gemini-4-neon-high", "--effort", "max", "-p", "hello"]
+    assert argv == ["agy", "--model", "gemini-4-neon-medium", "-p", "hello"]
+    assert "--effort" not in argv and not any("effort" in t for t in api["command"])
     assert stdin is None
+
+    claude = LlmSelection(
+        provider="claude", complex_model="opus", simple_model="haiku", effort="max"
+    )
+    api = CliLlmRouter(registry.router_config(claude), priority="taskComplex").getApi("opus")
+    argv, _ = _render_cli_command(api["command"], api["modelName"], "hello")
+    assert argv[argv.index("--model") + 1] == "opus"
+    assert argv[argv.index("--effort") + 1] == "max"
+
+
+@pytest.mark.parametrize(
+    ("complex_model", "simple_model", "effort"),
+    [
+        ("gemini-3.8-flash", "gemini-3.8-flash", "xhigh"),  # flash has no xhigh
+        ("gemini-4-neon", "gemini-3.8-flash", "xhigh"),  # one effort serves both models
+        ("gemini-4-neon", "gemini-4-neon", "max"),  # agy models list no max
+    ],
+)
+def test_agy_rejects_effort_the_model_does_not_offer(
+    tmp_path: Path, complex_model: str, simple_model: str, effort: str
+) -> None:
+    registry = _registry(_shipped(), tmp_path)
+    with pytest.raises(ValidationError, match="no effort"):
+        registry.validate(
+            {"provider": "agy", "complex_model": complex_model,
+             "simple_model": simple_model, "effort": effort}
+        )
+
+
+def test_legacy_agy_model_ids_map_to_model_names(tmp_path: Path) -> None:
+    registry = _registry(_shipped(), tmp_path)
+    legacy = {"provider": "agy", "complex_model": "gemini-4-neon-high",
+              "simple_model": "gemini-3.8-flash-high", "effort": "medium"}
+    selection = registry.validate(legacy)
+    assert selection == LlmSelection(
+        provider="agy", complex_model="gemini-4-neon", simple_model="gemini-3.8-flash",
+        effort="medium",
+    )
+    assert registry.model_ids(selection) == {
+        "complex": "gemini-4-neon-medium", "simple": "gemini-3.8-flash-medium"
+    }
+    options = registry.options("llm", selection)
+    assert options.model_ids == {"complex": "gemini-4-neon-medium",
+                                 "simple": "gemini-3.8-flash-medium"}
+    agy = next(p for p in options.providers if p.name == "agy")
+    assert [m.efforts for m in agy.models] == [
+        ("low", "medium", "high", "xhigh"), ("low", "medium", "high")
+    ]
+    claude = next(p for p in options.providers if p.name == "claude")
+    assert all(m.efforts == claude.efforts for m in claude.models)
+    # Flag-mode providers never alias: "sonnet-low" is no Claude model.
+    with pytest.raises(ValidationError, match="no model"):
+        registry.validate({"provider": "claude", "complex_model": "sonnet-low",
+                           "simple_model": "haiku", "effort": "low"})
+
+
+def test_legacy_selection_file_and_env_overrides_load(tmp_path: Path) -> None:
+    registry = _registry(_shipped(), tmp_path)
+    sel_file = tmp_path / "llm_selection.json"
+    sel_file.write_text(
+        json.dumps({"provider": "agy", "complex_model": "gemini-4-neon-high",
+                    "simple_model": "gemini-3.8-flash-high", "effort": "high"}),
+        encoding="utf-8",
+    )
+    settings = make_settings(tmp_path, llm_selection_file=sel_file)
+    assert startup_selection(settings, registry) == registry.get("agy").default_selection()
+
+    env = make_settings(
+        tmp_path, llm_selection_file=sel_file, llm_provider="agy",
+        llm_complex_model="gemini-4-neon-high", llm_simple_model="gemini-4-neon-low",
+        llm_effort="xhigh",
+    )
+    assert startup_selection(env, registry) == LlmSelection(
+        provider="agy", complex_model="gemini-4-neon", simple_model="gemini-4-neon",
+        effort="xhigh",
+    )
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda d: d["providers"][0]["command"].extend(["--effort", "{effort}"]), "effort_mode"),
+        (lambda d: _claude(d).update(effort_mode="model_name"), "effort_mode"),
+        (lambda d: d["providers"][0]["models"][0].update(efforts=["low", "max"]), "efforts"),
+        (lambda d: d["providers"][0]["models"][0].update(efforts=["low", "low"]), "efforts"),
+    ],
+)
+def test_effort_mode_and_model_efforts_are_validated(
+    tmp_path: Path, mutate: Any, message: str
+) -> None:
+    data = _shipped()
+    mutate(data)
+    with pytest.raises(ValidationError, match=message):
+        _registry(data, tmp_path)
 
 
 @pytest.mark.parametrize(

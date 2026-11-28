@@ -73,6 +73,29 @@ export class LlmSettingsView {
       .map((m) => ({ value: m.name, label: m.label + "（" + m.name + "）" }));
   }
 
+  /** Efforts both chosen models support (each model lists its own). */
+  _effortsFor(provider, draft) {
+    const efforts = (name) => {
+      const model = provider.models.find((m) => m.name === name);
+      return model ? model.efforts : [];
+    };
+    const simple = efforts(draft.simple_model);
+    return efforts(draft.complex_model).filter((e) => simple.includes(e));
+  }
+
+  /** Change one model; keep the effort if both models still support it. */
+  _setModel(provider, field, name) {
+    const next = { ...this.draft, [field]: name };
+    const efforts = this._effortsFor(provider, next);
+    if (!efforts.includes(next.effort)) {
+      next.effort = efforts.includes(provider.default.effort)
+        ? provider.default.effort
+        : efforts[efforts.length - 1] || next.effort;
+    }
+    this.draft = next;
+    this.render();
+  }
+
   async save() {
     if (!this.onSave || !this.draft || this.saving) return;
     this.saving = true;
@@ -138,23 +161,19 @@ export class LlmSettingsView {
         "複雜任務模型",
         this._modelItems(provider, "complex"),
         draft.complex_model,
-        (name) => {
-          this.draft = { ...this.draft, complex_model: name };
-        }
+        (name) => this._setModel(provider, "complex_model", name)
       ),
       this._select(
         "llm-simple-model",
         "簡單任務模型",
         this._modelItems(provider, "simple"),
         draft.simple_model,
-        (name) => {
-          this.draft = { ...this.draft, simple_model: name };
-        }
+        (name) => this._setModel(provider, "simple_model", name)
       ),
       this._select(
         "llm-effort",
         "effort",
-        provider.efforts.map((e) => ({ value: e, label: e })),
+        this._effortsFor(provider, draft).map((e) => ({ value: e, label: e })),
         draft.effort,
         (effort) => {
           this.draft = { ...this.draft, effort };

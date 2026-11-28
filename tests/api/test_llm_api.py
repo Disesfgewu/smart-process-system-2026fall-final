@@ -125,6 +125,39 @@ async def test_put_rejects_names_outside_registry_with_422(
 
 
 @pytest.mark.asyncio
+async def test_put_agy_model_family_and_effort(tmp_path: Path) -> None:
+    client, reasoner, settings = _app(tmp_path, llm=True, installed=frozenset({"agy"}))
+    agy_medium = {
+        "provider": "agy",
+        "complex_model": "gemini-4-neon",
+        "simple_model": "gemini-3.8-flash",
+        "effort": "medium",
+    }
+    async with client:
+        bad = await client.put(
+            "/api/llm",
+            json={**agy_medium, "complex_model": "gemini-3.8-flash", "effort": "xhigh"},
+        )
+        assert bad.status_code == 422, bad.text
+        assert "no effort 'xhigh'" in bad.json()["error"]["message"]
+        resp = await client.put("/api/llm", json=agy_medium)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["selection"] == agy_medium
+    assert body["model_ids"] == {
+        "complex": "gemini-4-neon-medium",
+        "simple": "gemini-3.8-flash-medium",
+    }
+    agy = next(p for p in body["providers"] if p["name"] == "agy")
+    assert [(m["name"], m["efforts"]) for m in agy["models"]] == [
+        ("gemini-4-neon", ["low", "medium", "high", "xhigh"]),
+        ("gemini-3.8-flash", ["low", "medium", "high"]),
+    ]
+    assert LlmSelectionStore(settings.llm_selection_file).load() == LlmSelection(**agy_medium)
+    await reasoner.aclose()
+
+
+@pytest.mark.asyncio
 async def test_put_unavailable_cli_returns_409(tmp_path: Path) -> None:
     client, reasoner, settings = _app(tmp_path, llm=True, installed=frozenset({"claude"}))
     before = reasoner.selection  # type: ignore[attr-defined]

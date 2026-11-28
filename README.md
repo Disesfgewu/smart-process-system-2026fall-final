@@ -160,10 +160,11 @@ API：`GET /api/datasets`（摘要）、`GET /api/datasets/{name}/samples`（`li
 
 - PatchCore 的良品參考取該類別 `train/good`（扣除本批次樣本），以抽樣種子固定抽 16 張，作法與 `bench-vlm` 相同；VLM 的良品參考圖是其中第一張。
 - 檢核清單來源二擇一：**技能**（用技能描述當檢核清單，並附上該技能的瑕疵範本）或**自訂文字**（送出前先過技能稽核規則，命中任何 L3 規則直接拒絕；瑕疵範本取同製程最新、含範本的視覺技能，沒有就拒絕）。
-- 執行順序固定為「全部樣本先跑完 PatchCore，再載入 LLM 跑 VLM」，避免 macOS 上 faiss 與 torch 同時載入而當掉。VLM 可並行（`concurrency` ≤ 8），超過 `max_vlm_calls` 的樣本標為「未評分」，不計入混淆矩陣（不是算錯）；VLM 無法解析的回答在 `vlm` 策略中保留並算錯（良品算誤報、瑕疵算漏檢），在 `patchcore+vlm` 中視為「沒有意見」、沿用定位結果。
+- 執行順序固定為「全部樣本先跑完 PatchCore，再載入 LLM 跑 VLM」，避免 macOS 上 faiss 與 torch 同時載入而當掉。VLM 可並行（`concurrency` ≤ 8），超過 `max_vlm_calls` 的樣本標為「未評分」，不計入混淆矩陣（不是算錯）；VLM 無法解析的回答在 `vlm` 策略中保留並算錯（良品算誤報、瑕疵算漏檢），在 `patchcore+vlm` 中視為「沒有意見」、沿用定位結果。「無法解析」只指模型有回應但解析不出 JSON；VLM 呼叫本身失敗（CLI 非 0 結束、逾時、`BackendError`、供應商不可用）一律記為「錯誤」並保留錯誤訊息摘要，不計入混淆矩陣。
+- 快速預檢：VLM 階段先送前 3 個樣本，若 3 次呼叫都是同一個錯誤（例如模型名稱與 effort 不相容），批次立即以「失敗」結束、把錯誤訊息寫進報告，其餘樣本標為未評分，不再耗用預算。
 - 指標：TP／FP／TN／FN、準確率、平衡準確率（瑕疵召回與良品特異度的平均）、各異常類型召回、良品誤報率、AUROC、平均耗時、VLM 呼叫數與無法解析數。報告寫到 `results/batches/<batch_id>.json`（`EVOSKILL_BATCHES_DIR` 可調整），逐筆事件寫到同目錄的 `<batch_id>.events.jsonl`；這些都是執行產物，已列入 `.gitignore`。
 
-**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限與並行數，按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡、混淆矩陣與錯例（縮圖、真值、預測、PatchCore 分數、VLM 理由）。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次或 Prompt 訓練。
+**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限與並行數，按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡、混淆矩陣與錯例（縮圖、真值、預測、錯誤訊息、PatchCore 分數、VLM 理由）。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次或 Prompt 訓練。
 
 API 行程不做任何評分（也不載入 torch），而是以子行程執行 `python -m src.main batch --spec-file … --events-file … --batch-id …`（不經 shell、獨立 process group），讀事件檔轉成 SSE；取消會終止整個 process group。端點：`POST /api/batches`（回 `batch_id`；規格錯誤 422、已有批次在跑 409）、`GET /api/batches`（歷史）、`GET /api/batches/{id}`（報告）、`GET /api/batches/{id}/events`（SSE）、`POST /api/batches/{id}/cancel`。
 
@@ -276,11 +277,11 @@ tail -f logs/app.log
 
 1. 在 `.env` 中設定 `EVOSKILL_REASONER=llm`。
 2. 供應商定義集中在 `config/providers.json`（納入版控，不含本機路徑）。目前收錄：
-   - `agy`：`gemini-4-neon-high`、`gemini-3.8-flash-high`
+   - `agy`：模型家族 `gemini-4-neon`（effort `low`｜`medium`｜`high`｜`xhigh`）與 `gemini-3.8-flash`（effort `low`｜`medium`｜`high`）；agy 的模型名稱本身就含 effort，所以實際指令是 `agy --model <家族>-<effort> -p …`，不另外傳 `--effort`（例如選 `gemini-4-neon`＋`medium` 會送出 `--model gemini-4-neon-medium`）
    - `claude`（Claude Code CLI）：`fable`、`opus`、`sonnet`、`haiku`；指令固定為只有 Read 工具：`--tools Read --allowedTools Read --add-dir {storageDir} --safe-mode --strict-mcp-config --no-session-persistence --output-format text`
 
-   兩者的 effort 都是 `low`｜`medium`｜`high`｜`xhigh`｜`max`。`command` 是不經 shell 的 argv 範本，只允許 `{prompt}`、`{modelName}`、`{effort}`、`{storageDir}` 四個佔位符；`{storageDir}` 在執行時代入 `EVOSKILL_STORAGE_DIR` 的絕對路徑。載入時若缺欄位、出現絕對路徑或未知佔位符即報錯；`claude` 指令若多了 Read 以外的工具或少了限制旗標也會被拒絕。
-3. **在前端切換**：頁首按鈕顯示「供應商 · 複雜任務模型 · effort」，點開可選供應商（CLI 未安裝者停用）、複雜／簡單任務模型與 effort，儲存後立即生效、不需重啟（進行中的呼叫用原本的設定跑完）。對應 API：`GET /api/llm`、`PUT /api/llm`（只接受登錄表內的名稱，否則 422；CLI 未安裝或 `reasoner=rule` 時 409）。選擇會寫入 `config/llm_selection.json`，下次啟動沿用；`EVOSKILL_LLM_*` 環境變數可覆寫啟動預設。
+   effort 如何交給 CLI 由供應商的 `effort_mode` 決定：`flag`（`claude`，effort 為 `low`｜`medium`｜`high`｜`xhigh`｜`max`，以 `--effort {effort}` 帶入）或 `model_name`（`agy`，模型名稱為 `<模型>-<effort>`，指令中不得出現 `{effort}`）。每個模型可用 `efforts` 列出自己支援的等級，複雜與簡單任務模型共用同一個 effort，兩者都必須支援，否則 422。舊的選擇檔或 `EVOSKILL_LLM_*` 若寫的是完整名稱（例如 `gemini-4-neon-high`），載入時會自動換成家族名稱（`gemini-4-neon`），effort 沿用選擇中的 `effort` 欄位。`command` 是不經 shell 的 argv 範本，只允許 `{prompt}`、`{modelName}`、`{effort}`、`{storageDir}` 四個佔位符；`{storageDir}` 在執行時代入 `EVOSKILL_STORAGE_DIR` 的絕對路徑。載入時若缺欄位、出現絕對路徑或未知佔位符即報錯；`claude` 指令若多了 Read 以外的工具或少了限制旗標也會被拒絕。
+3. **在前端切換**：頁首按鈕顯示「供應商 · 複雜任務實際模型名稱 · effort」（`GET /api/llm` 的 `model_ids`），點開可選供應商（CLI 未安裝者停用）、複雜／簡單任務模型與 effort（只列兩個模型都支援的等級），儲存後立即生效、不需重啟（進行中的呼叫用原本的設定跑完）。對應 API：`GET /api/llm`、`PUT /api/llm`（只接受登錄表內的名稱，否則 422；CLI 未安裝或 `reasoner=rule` 時 409）。選擇會寫入 `config/llm_selection.json`，下次啟動沿用；`EVOSKILL_LLM_*` 環境變數可覆寫啟動預設。
 4. 複雜任務（蒸餾 Skill 內文、VLM 複判）走複雜任務模型，簡單任務（檢驗回答）走簡單任務模型；失敗時改試另一個，全部失敗則回傳 `BackendError`（不會默默退回 `rule`）。從前端啟動的批次測試子行程會以 `EVOSKILL_LLM_*` 環境變數收到目前選擇，與 API 使用同一個供應商。使用 LLM 推理時每次檢驗多十幾秒。
 
 ### 啟用 PatchCore 式 few-shot 視覺後端

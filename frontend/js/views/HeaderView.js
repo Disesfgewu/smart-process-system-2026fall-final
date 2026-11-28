@@ -26,12 +26,9 @@ export class HeaderView {
     } else if (opts && opts.selection) {
       const sel = opts.selection;
       const provider = opts.providers.find((p) => p.name === sel.provider);
-      text =
-        (provider ? provider.label : sel.provider) +
-        " · " +
-        sel.complex_model +
-        " · " +
-        sel.effort;
+      // The model name the CLI actually receives (it may already carry the effort).
+      const modelId = (opts.model_ids && opts.model_ids.complex) || sel.complex_model;
+      text = (provider ? provider.label : sel.provider) + " · " + modelId + " · " + sel.effort;
     }
     this.els.llmSummary.textContent = text;
   }

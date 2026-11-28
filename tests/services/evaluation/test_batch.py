@@ -15,7 +15,7 @@ import pydantic
 import pytest
 
 from src.core.config import Settings
-from src.core.errors import ValidationError
+from src.core.errors import BackendError, ValidationError
 from src.db.models import Exemplar
 from src.schemas.batch import BatchItemResult, BatchSpec
 from src.schemas.common import (
@@ -533,3 +533,92 @@ def test_patchcore_error_records_elapsed_latency(env) -> None:
     assert all(i.latency_s > 0 for i in report.items)
     m = report.metrics
     assert m is not None and m.mean_latency_s is not None and m.mean_latency_s > 0
+
+
+# --- VLM call failures are errors, not "unparsed"; the preflight fails fast ------------------
+
+
+class ScriptedRouter(ReaskRouter):
+    """Router stand-in: ``fail(n)`` gives the exception for the n-th request (None: reply)."""
+
+    def __init__(self, fail: object) -> None:
+        super().__init__()
+        self._fail = fail
+
+    async def connect(self, inputStr: str, *args: object, **kwargs: object) -> str:
+        error = self._fail(len(self.prompts))  # type: ignore[operator]
+        if error is not None:
+            self.prompts.append(inputStr)
+            raise error
+        return await super().connect(inputStr)
+
+
+AGY_ERROR = (
+    "CLI model 'gemini-4-neon-high' exited with code 1: error: invalid model selection "
+    '(--model "gemini-4-neon-high" --effort "medium")'
+)
+
+
+def _persisted_runner(env, spec: BatchSpec, router: ReaskRouter) -> BatchRunner:
+    settings, catalog, repo = env
+    reasoner = LlmReasoner(router)  # type: ignore[arg-type]
+    return BatchRunner(
+        settings,
+        catalog,
+        resolve_batch(spec, catalog, repo, settings),
+        patchcore_factory=lambda: FakeVision({}),
+        reasoner_factory=lambda: reasoner,
+    )
+
+
+def test_cli_failure_is_an_error_and_a_bad_reply_is_unparsed(env) -> None:
+    class GarbleRouter(ScriptedRouter):  # every reply unparseable, even the re-ask
+        async def connect(self, inputStr: str, *args: object, **kwargs: object) -> str:
+            if len(self.prompts) == 0:
+                return await super().connect(inputStr)
+            self.prompts.append(inputStr)
+            return "看不出來"
+
+    router = GarbleRouter(lambda n: BackendError(AGY_ERROR) if n == 0 else None)
+    report = asyncio.run(_persisted_runner(env, _vlm_spec(concurrency=1), router).run())
+    assert report.status is BatchStatus.COMPLETED
+    errors = [i for i in report.items if i.status is BatchItemStatus.ERROR]
+    unparsed = [i for i in report.items if i.status is BatchItemStatus.UNPARSED]
+    assert len(errors) == 1 and len(unparsed) == 2
+    assert errors[0].error == f"BackendError: {AGY_ERROR}"
+    assert errors[0].vlm_called and errors[0].vlm_requests == 1 and errors[0].vlm is None
+    assert all(i.error is None and i.vlm_requests == 2 for i in unparsed)
+    m = report.metrics
+    assert m is not None and (m.n_error, m.unparsed, m.n_evaluated) == (1, 2, 2)
+    assert m.vlm_calls == len(router.prompts) == 5
+
+
+def test_patchcore_vlm_call_failure_is_an_error(env) -> None:
+    router = ScriptedRouter(lambda n: BackendError("timed out") if n == 0 else None)
+    spec = _vlm_spec(strategy=BatchStrategy.PATCHCORE_VLM, concurrency=1)
+    report = asyncio.run(_persisted_runner(env, spec, router).run())
+    statuses = sorted(i.status.value for i in report.items)
+    assert statuses == ["error", "scored", "scored"]
+    m = report.metrics
+    assert m is not None and m.n_error == 1 and m.unparsed == 0
+
+
+def test_three_identical_cli_errors_fail_the_batch_early(env) -> None:
+    router = ScriptedRouter(lambda n: BackendError(AGY_ERROR))
+    runner = _persisted_runner(env, _vlm_spec(limit=6, concurrency=2), router)
+    report = asyncio.run(runner.run())
+    assert report.status is BatchStatus.FAILED
+    assert report.error is not None and "invalid model selection" in report.error
+    assert "first 3 calls" in report.error
+    assert len(router.prompts) == 3  # the rest of the budget is not spent
+    statuses = sorted(i.status.value for i in report.items)
+    assert statuses == ["error"] * 3 + ["unscored"] * 3
+    assert read_report(runner.report_path) == report
+
+
+def test_different_cli_errors_do_not_fail_the_batch(env) -> None:
+    router = ScriptedRouter(lambda n: BackendError(f"flaky #{n}") if n < 3 else None)
+    report = asyncio.run(_persisted_runner(env, _vlm_spec(limit=5, concurrency=1), router).run())
+    assert report.status is BatchStatus.COMPLETED
+    statuses = sorted(i.status.value for i in report.items)
+    assert statuses == ["error"] * 3 + ["scored"] * 2

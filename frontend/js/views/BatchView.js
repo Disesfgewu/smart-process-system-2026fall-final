@@ -42,7 +42,7 @@ function predictionText(item) {
 }
 
 function isWrong(item) {
-  if (item.status === "unparsed") return true;
+  if (item.status === "unparsed" || item.status === "error") return true;
   return item.status === "scored" && item.predicted_defect !== (item.label === "defect");
 }
 
@@ -385,6 +385,7 @@ export class BatchView {
           : "");
       card.appendChild(el("div", "panel-meta", "真值：" + truth));
       card.appendChild(el("div", "panel-meta", "預測：" + predictionText(item)));
+      if (item.error) card.appendChild(el("div", "batch-reason", "錯誤訊息：" + item.error));
       if (item.patchcore_score !== null && item.patchcore_score !== undefined) {
         card.appendChild(
           el("div", "panel-meta mono", "PatchCore " + formatNum(item.patchcore_score, 3))

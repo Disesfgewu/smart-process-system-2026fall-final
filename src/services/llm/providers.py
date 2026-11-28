@@ -165,7 +165,9 @@ class ProviderRegistry:
 
     Validates the file and selections, renders a selection into the CliLlmRouter model
     list (``{effort}`` and ``{storageDir}`` substituted; ``{prompt}``/``{modelName}`` kept for
-    the router), and reports whether each provider's CLI is installed.
+    the router, whose model names already carry the effort under ``effort_mode`` "model_name"),
+    and reports whether each provider's CLI is installed. Selections naming a rendered model
+    id (``gemini-4-neon-high``) are mapped to the model name (``gemini-4-neon``).
     """
 
     def __init__(
@@ -240,7 +242,19 @@ class ProviderRegistry:
         return self._specs[self._default_provider].default_selection()
 
     def _check_selection(self, selection: LlmSelection) -> LlmSelection:
+        """Validate every name; rendered model ids (legacy selections) map to model names."""
         spec = self.get(selection.provider)
+        selection = selection.model_copy(
+            update={
+                "complex_model": spec.canonical_model_name(selection.complex_model),
+                "simple_model": spec.canonical_model_name(selection.simple_model),
+            }
+        )
+        if selection.effort not in spec.efforts:
+            raise ValidationError(
+                f"Provider {spec.name!r} has no effort {selection.effort!r} "
+                f"(allowed: {', '.join(spec.efforts)})"
+            )
         for role, model_name in (
             ("complex", selection.complex_model),
             ("simple", selection.simple_model),
@@ -255,11 +269,12 @@ class ProviderRegistry:
                 raise ValidationError(
                     f"Model {model_name!r} of provider {spec.name!r} cannot serve {role} tasks"
                 )
-        if selection.effort not in spec.efforts:
-            raise ValidationError(
-                f"Provider {spec.name!r} has no effort {selection.effort!r} "
-                f"(allowed: {', '.join(spec.efforts)})"
-            )
+            efforts = spec.efforts_for(model)
+            if selection.effort not in efforts:
+                raise ValidationError(
+                    f"Model {model_name!r} of provider {spec.name!r} has no effort "
+                    f"{selection.effort!r} (allowed: {', '.join(efforts)})"
+                )
         return selection
 
     def validate(self, selection: LlmSelection | Mapping[str, Any]) -> LlmSelection:
@@ -283,7 +298,7 @@ class ProviderRegistry:
             )
 
     def render_command(self, provider: str, effort: str) -> list[str]:
-        """Substitute {effort} and {storageDir}; keep {prompt}/{modelName} for the router."""
+        """Substitute {effort} (flag effort_mode) and {storageDir}; keep {prompt}/{modelName}."""
         spec = self.get(provider)
         if effort not in spec.efforts:
             raise ValidationError(f"Provider {provider!r} has no effort {effort!r}")
@@ -295,13 +310,23 @@ class ProviderRegistry:
             rendered.append(token)
         return rendered
 
+    def model_ids(self, selection: LlmSelection) -> dict[ModelRole, str]:
+        """The model name the CLI receives for each role (see ProviderSpec.model_id)."""
+        selection = self.validate(selection)
+        spec = self.get(selection.provider)
+        return {
+            "complex": spec.model_id(selection.complex_model, selection.effort),
+            "simple": spec.model_id(selection.simple_model, selection.effort),
+        }
+
     def router_config(self, selection: LlmSelection) -> list[dict[str, Any]]:
         """CliLlmRouter model list: the complex model at tier 3, the simple one at tier 1."""
         selection = self.validate(selection)
         spec = self.get(selection.provider)
         command = self.render_command(spec.name, selection.effort)
-        roles: dict[str, ModelRole] = {selection.complex_model: "complex"}
-        roles.setdefault(selection.simple_model, "simple")
+        ids = self.model_ids(selection)
+        roles: dict[str, ModelRole] = {ids["complex"]: "complex"}
+        roles.setdefault(ids["simple"], "simple")
         return [
             {
                 "provider": spec.name,
@@ -321,12 +346,17 @@ class ProviderRegistry:
         return LlmOptions(
             reasoner_mode=mode,
             selection=selection,
+            model_ids=self.model_ids(selection) if selection is not None else None,
             providers=tuple(
                 ProviderOption(
                     name=spec.name,
                     label=spec.label,
                     available=self.is_available(spec.name),
-                    models=spec.models,
+                    # Each model with the efforts it actually supports.
+                    models=tuple(
+                        m.model_copy(update={"efforts": spec.efforts_for(m)})
+                        for m in spec.models
+                    ),
                     efforts=spec.efforts,
                     default=spec.default_selection(),
                 )
@@ -373,8 +403,9 @@ def startup_selection(
 
     ``EVOSKILL_LLM_PROVIDER`` switching to another provider starts from that provider's
     defaults; ``EVOSKILL_LLM_COMPLEX_MODEL`` / ``_SIMPLE_MODEL`` / ``_EFFORT`` then override
-    single fields. A stored selection the registry no longer accepts is ignored (logged);
-    invalid overrides raise ValidationError.
+    single fields (a rendered model id such as ``gemini-4-neon-high`` maps to its model). A
+    stored selection the registry no longer accepts is ignored (logged); invalid overrides
+    raise ValidationError.
     """
     store = store if store is not None else LlmSelectionStore(settings.llm_selection_file)
     base = store.load()

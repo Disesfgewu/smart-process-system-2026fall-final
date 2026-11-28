@@ -24,7 +24,7 @@ import numpy as np
 from pydantic import BaseModel
 
 from src.core.config import Settings, storage_path, write_atomic
-from src.core.errors import NotFoundError, ValidationError
+from src.core.errors import BackendError, NotFoundError, ValidationError
 from src.schemas.batch import (
     BATCH_ID_PATTERN,
     VLM_STRATEGIES,
@@ -79,6 +79,8 @@ PHASE_PATCHCORE = "patchcore"
 PHASE_VLM = "vlm"
 BUDGET_EXHAUSTED = "VLM call budget exhausted"
 NOT_EVALUATED = "not evaluated (batch ended early)"
+# The first VLM calls are run as a preflight: all of them failing alike fails the batch.
+PREFLIGHT_CALLS = 3
 
 _BATCH_ID_RE = re.compile(BATCH_ID_PATTERN)
 
@@ -230,7 +232,11 @@ def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
         auroc=_batch_auroc(evaluated),
         mean_latency_s=_mean_latency(items),
         vlm_calls=sum(i.vlm_requests for i in items),
-        unparsed=sum(1 for i in items if i.vlm_called and i.vlm is None),
+        unparsed=sum(
+            1
+            for i in items
+            if i.vlm_called and i.vlm is None and i.status is not BatchItemStatus.ERROR
+        ),
     )
 
 
@@ -856,20 +862,48 @@ class BatchRunner:
                             logger.warning(
                                 "VLM re-check failed on %s: %s", record.sample_id, exc
                             )
+                            meter.fail(exc)
                             check = None
                     sent = min(meter.requests, grant)
                 finally:
                     await ledger.settle(grant, sent)
                 elapsed = time.perf_counter() - t0
             latency = elapsed + (obs.elapsed if obs is not None else 0.0)
-            await self._decide(record, obs, check, vlm_requests=sent, latency_s=latency)
+            if meter.error is not None:  # the call itself failed: an error, not "unparsed"
+                await self._finish(
+                    record,
+                    BatchItemStatus.ERROR,
+                    located=obs,
+                    anomaly_score=obs.score if obs is not None else None,
+                    vlm_called=True,
+                    vlm_requests=sent,
+                    latency_s=latency,
+                    error=meter.error,
+                )
+            else:
+                await self._decide(record, obs, check, vlm_requests=sent, latency_s=latency)
             done += 1
             await self._emit(
                 BatchEventType.PROGRESS,
                 {"phase": PHASE_VLM, "done": done, "total": len(allowed)},
             )
 
-        await asyncio.gather(*(_check(r) for r in allowed))
+        probe, rest = allowed[:PREFLIGHT_CALLS], allowed[PREFLIGHT_CALLS:]
+        await asyncio.gather(*(_check(r) for r in probe))
+        self._check_preflight(probe)
+        await asyncio.gather(*(_check(r) for r in rest))
+
+    def _check_preflight(self, probe: Sequence[SampleRecord]) -> None:
+        """Fail the batch when every preflight call failed with one and the same error."""
+        if len(probe) < PREFLIGHT_CALLS:
+            return
+        items = [self._results[r.sample_id] for r in probe]
+        errors = {item.error for item in items}
+        if all(item.status is BatchItemStatus.ERROR for item in items) and len(errors) == 1:
+            raise BackendError(
+                f"VLM preflight: the first {PREFLIGHT_CALLS} calls all failed with: "
+                f"{errors.pop()}"
+            )
 
     async def _unscored(self, record: SampleRecord, obs: _Located | None) -> None:
         await self._finish(
