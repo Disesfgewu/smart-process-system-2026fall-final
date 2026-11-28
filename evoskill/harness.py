@@ -21,6 +21,8 @@ from mcp.shared.exceptions import McpError
 from evoskill import __version__
 from evoskill.config import Settings, storage_path, storage_uri
 from evoskill.domain import (
+    ApprovalKind,
+    ApprovalRequest,
     AuditLog,
     BBox,
     Exemplar,
@@ -37,6 +39,7 @@ from evoskill.domain import (
     Skill,
     SkillAuditReport,
     SkillSpec,
+    TicketResult,
     Verdict,
 )
 from evoskill.embedding import Embedder
@@ -64,7 +67,7 @@ from evoskill.vision import crop
 logger = logging.getLogger(__name__)
 
 Emit = Callable[[RunEvent], Awaitable[None]]
-Approve = Callable[[SkillAuditReport, str], Awaitable[bool]]
+Approve = Callable[[ApprovalRequest], Awaitable[bool]]
 ElicitationFn = ElicitationFnT
 Connect = Callable[
     [ElicitationFn | None, types.Implementation],
@@ -172,28 +175,61 @@ def _parse_elicitation_message(
     return report, skill_md
 
 
-def _evaluate_node_verdict(
+def decide_verdict(
+    visual_hit: bool,
+    has_exemplar: bool,
+    n_conditions: int,
+    conditions_hold: bool,
+) -> Verdict | None:
+    """Pure single-node verdict function (sole verdict implementation, shared with eval)."""
+    if not has_exemplar:
+        return None
+    has_conditions = n_conditions > 0
+    effective_hold = conditions_hold if has_conditions else True
+    if visual_hit and effective_hold:
+        return Verdict.DEFECT_CONFIRMED
+    if visual_hit or (has_conditions and effective_hold):
+        return Verdict.SUSPECTED
+    return Verdict.NOT_DETECTED
+
+
+def _extract_node_evidence(
     spec: SkillSpec,
     detection: LocateResult | None,
     sensor: SensorSummary | None,
-) -> Verdict | None:
-    """Compute a single Skill DAG node verdict according to section 5.5 rules."""
-    if spec.exemplar_id is None:
-        return None
-
-    visual_matched = detection is not None and detection.matched
-    has_conditions = bool(spec.sensor_conditions)
-    all_conditions_hold = (
+) -> tuple[bool, bool, int, bool]:
+    """Extract (visual_hit, has_exemplar, n_conditions, conditions_hold) for a DAG node."""
+    has_exemplar = spec.exemplar_id is not None
+    visual_hit = detection is not None and detection.matched
+    n_conditions = len(spec.sensor_conditions)
+    conditions_hold = (
         sensor is not None and all(holds(cond, sensor) for cond in spec.sensor_conditions)
-        if has_conditions
+        if n_conditions > 0
         else True
     )
+    return visual_hit, has_exemplar, n_conditions, conditions_hold
 
-    if visual_matched and all_conditions_hold:
-        return Verdict.DEFECT_CONFIRMED
-    if visual_matched or (has_conditions and all_conditions_hold):
-        return Verdict.SUSPECTED
-    return Verdict.NOT_DETECTED
+
+def _make_emitter(
+    run_id: UUID,
+    emit: Emit,
+) -> Callable[[RunEventType, dict[str, Any]], Awaitable[None]]:
+    seq = 0
+
+    async def _emit(event_type: RunEventType, payload: dict[str, Any]) -> None:
+        nonlocal seq
+        seq += 1
+        await emit(
+            RunEvent(
+                run_id=run_id,
+                seq=seq,
+                type=event_type,
+                payload=payload,
+                ts=datetime.now(UTC),
+            )
+        )
+
+    return _emit
 
 
 class Harness:
@@ -370,7 +406,7 @@ class Harness:
 
     def _select_skill_dag(self, process_type: str, question: str) -> list[Skill]:
         """Select up to 3 process-compatible skills and expand transitive requires via toposort."""
-        query_emb = self._embedder.embed_text(question)
+        query_emb = self._embedder.embed_text(question, role="query")
         candidates = self._repo.search_skills(query_emb, top_k=_SKILL_SEARCH_TOP_K)
         eligible = [
             (skill, sim)
@@ -407,6 +443,36 @@ class Harness:
             )
         return [skill_by_name[spec.name] for spec in ordered_specs]
 
+    def _make_elicitation_callback(
+        self,
+        *,
+        emit_event: Callable[[RunEventType, dict[str, Any]], Awaitable[None]],
+        approve: Approve,
+        build_request: Callable[[UUID, types.ElicitRequestParams], ApprovalRequest],
+    ) -> ElicitationFn:
+        """Build the unified MCP elicitation callback shared by all L2 approval flows."""
+
+        async def _elicitation_cb(
+            _ctx: Any,
+            params: types.ElicitRequestParams,
+        ) -> types.ElicitResult:
+            approval_id = uuid4()
+            request = build_request(approval_id, params)
+            await emit_event(
+                RunEventType.APPROVAL_REQUIRED,
+                request.model_dump(mode="json"),
+            )
+            approved = bool(await approve(request))
+            await emit_event(
+                RunEventType.APPROVAL_RESOLVED,
+                {"approval_id": str(approval_id), "approved": approved},
+            )
+            if approved:
+                return types.ElicitResult(action="accept", content={"approved": True})
+            return types.ElicitResult(action="decline")
+
+        return _elicitation_cb
+
     async def inspect(
         self,
         session_id: UUID,
@@ -414,21 +480,7 @@ class Harness:
         emit: Emit,
     ) -> InspectionAnswer:
         """Execute a Skill DAG inspection run over MCP and return an InspectionAnswer."""
-        run_id = uuid4()
-        seq = 0
-
-        async def _emit(event_type: RunEventType, payload: dict[str, Any]) -> None:
-            nonlocal seq
-            seq += 1
-            await emit(
-                RunEvent(
-                    run_id=run_id,
-                    seq=seq,
-                    type=event_type,
-                    payload=payload,
-                    ts=datetime.now(UTC),
-                )
-            )
+        _emit = _make_emitter(uuid4(), emit)
 
         await _emit(
             RunEventType.RUN_STARTED,
@@ -524,7 +576,15 @@ class Harness:
                             if prev is None or hit.similarity > prev.similarity:
                                 citations_by_id[hit.chunk.chunk_id] = hit
 
-                    node_verdict = _evaluate_node_verdict(spec, node_detection, node_sensor)
+                    visual_hit, has_exemplar, n_conditions, conditions_hold = (
+                        _extract_node_evidence(spec, node_detection, node_sensor)
+                    )
+                    node_verdict = decide_verdict(
+                        visual_hit=visual_hit,
+                        has_exemplar=has_exemplar,
+                        n_conditions=n_conditions,
+                        conditions_hold=conditions_hold,
+                    )
                     if node_verdict is not None and (
                         best_verdict is None
                         or _VERDICT_SEVERITY[node_verdict] > _VERDICT_SEVERITY[best_verdict]
@@ -537,6 +597,10 @@ class Harness:
                         {
                             "skill": spec.name,
                             "verdict": node_verdict.value if node_verdict is not None else None,
+                            "has_exemplar": has_exemplar,
+                            "visual_hit": visual_hit,
+                            "n_conditions": n_conditions,
+                            "conditions_hold": conditions_hold,
                         },
                     )
 
@@ -584,21 +648,7 @@ class Harness:
         approve: Approve,
     ) -> PublishResult:
         """Crop an exemplar, draft a SKILL.md, elicit L2 approval, and publish via MCP."""
-        run_id = uuid4()
-        seq = 0
-
-        async def _emit(event_type: RunEventType, payload: dict[str, Any]) -> None:
-            nonlocal seq
-            seq += 1
-            await emit(
-                RunEvent(
-                    run_id=run_id,
-                    seq=seq,
-                    type=event_type,
-                    payload=payload,
-                    ts=datetime.now(UTC),
-                )
-            )
+        _emit = _make_emitter(uuid4(), emit)
 
         await _emit(
             RunEventType.RUN_STARTED,
@@ -613,35 +663,38 @@ class Harness:
             session = self._repo.get_session(session_id)
             skill_slug = slugify(defect_name)
             req_list = list(requires)
-            approval_state: dict[str, str] = {"rule_md": ""}
+            approval_state: dict[str, str | None] = {
+                "rule_md": "",
+                "previous_md": None,
+                "summary": "",
+            }
 
-            async def _elicitation_cb(
-                _ctx: Any,
+            def _build_publish_request(
+                approval_id: UUID,
                 params: types.ElicitRequestParams,
-            ) -> types.ElicitResult:
+            ) -> ApprovalRequest:
                 report, skill_md = _parse_elicitation_message(
                     params.message,
-                    approval_state["rule_md"],
+                    approval_state["rule_md"] or "",
                 )
-                approval_id = str(uuid4())
-                await _emit(
-                    RunEventType.APPROVAL_REQUIRED,
-                    {
-                        "approval_id": approval_id,
-                        "report": report.model_dump(mode="json"),
-                        "rule_md": skill_md,
-                    },
+                return ApprovalRequest(
+                    approval_id=approval_id,
+                    kind=ApprovalKind.PUBLISH_SKILL,
+                    tool="distill_and_publish_skill",
+                    risk_level=report.risk_level,
+                    summary=approval_state["summary"] or f"Publish skill {skill_slug}",
+                    report=report,
+                    rule_md=skill_md,
+                    previous_md=approval_state["previous_md"],
                 )
-                approved = bool(await approve(report, skill_md))
-                await _emit(
-                    RunEventType.APPROVAL_RESOLVED,
-                    {"approval_id": approval_id, "approved": approved},
-                )
-                if approved:
-                    return types.ElicitResult(action="accept", content={"approved": True})
-                return types.ElicitResult(action="decline")
 
-            async with self._open_session(_elicitation_cb) as mcp_session:
+            elicitation_cb = self._make_elicitation_callback(
+                emit_event=_emit,
+                approve=approve,
+                build_request=_build_publish_request,
+            )
+
+            async with self._open_session(elicitation_cb) as mcp_session:
                 exemplar_id = uuid4()
                 crop_uri = storage_uri(f"exemplars/{exemplar_id}.png")
                 src_path = storage_path(session.image_uri, self._settings)
@@ -697,9 +750,13 @@ class Harness:
                 sr_result = SensorRagResult.model_validate(raw_sr)
 
                 try:
-                    current_version: str | None = self._repo.get_skill(skill_slug).spec.version
+                    existing_skill: Skill | None = self._repo.get_skill(skill_slug)
                 except NotFoundError:
-                    current_version = None
+                    existing_skill = None
+                current_version = (
+                    existing_skill.spec.version if existing_skill is not None else None
+                )
+                previous_md = existing_skill.body_md if existing_skill is not None else None
                 version = next_version(current_version)
 
                 spec = draft_skill(
@@ -718,6 +775,8 @@ class Harness:
                 )
                 rule_md = render_skill_md(spec, body)
                 approval_state["rule_md"] = rule_md
+                approval_state["previous_md"] = previous_md
+                approval_state["summary"] = f"Publish skill {skill_slug} v{version}"
 
                 raw_pub = await self._call_tool(
                     mcp_session,
@@ -745,6 +804,82 @@ class Harness:
                 {"mode": "distill", "published": publish_result.published},
             )
             return publish_result
+        except (Exception, asyncio.CancelledError) as exc:
+            await _emit(
+                RunEventType.ERROR,
+                {"error_type": type(exc).__name__, "message": str(exc) or type(exc).__name__},
+            )
+            raise
+
+    async def open_ticket(
+        self,
+        session_id: UUID,
+        summary: str,
+        emit: Emit,
+        approve: Approve,
+    ) -> TicketResult:
+        """Open a maintenance ticket via MCP using the unified L2 elicitation flow."""
+        _emit = _make_emitter(uuid4(), emit)
+
+        await _emit(
+            RunEventType.RUN_STARTED,
+            {
+                "mode": "ticket",
+                "session_id": str(session_id),
+                "summary": summary,
+            },
+        )
+
+        try:
+            clean_summary = summary.strip()
+            if not clean_summary:
+                raise ValidationError("Maintenance ticket summary must not be empty")
+            session = self._repo.get_session(session_id)
+
+            def _build_ticket_request(
+                approval_id: UUID,
+                _params: types.ElicitRequestParams,
+            ) -> ApprovalRequest:
+                return ApprovalRequest(
+                    approval_id=approval_id,
+                    kind=ApprovalKind.MAINTENANCE_TICKET,
+                    tool="open_maintenance_ticket",
+                    risk_level=risk_of("open_maintenance_ticket"),
+                    summary=clean_summary,
+                )
+
+            elicitation_cb = self._make_elicitation_callback(
+                emit_event=_emit,
+                approve=approve,
+                build_request=_build_ticket_request,
+            )
+
+            async with self._open_session(elicitation_cb) as mcp_session:
+                raw_ticket = await self._call_tool(
+                    mcp_session,
+                    "open_maintenance_ticket",
+                    {
+                        "session_id": str(session.session_id),
+                        "summary": clean_summary,
+                    },
+                    emit_event=_emit,
+                )
+                ticket_result = TicketResult.model_validate(raw_ticket)
+
+            await _emit(
+                RunEventType.RUN_FINISHED,
+                {
+                    "mode": "ticket",
+                    "opened": ticket_result.opened,
+                    "ticket_id": (
+                        str(ticket_result.ticket_id)
+                        if ticket_result.ticket_id is not None
+                        else None
+                    ),
+                    "reason": ticket_result.reason,
+                },
+            )
+            return ticket_result
         except (Exception, asyncio.CancelledError) as exc:
             await _emit(
                 RunEventType.ERROR,

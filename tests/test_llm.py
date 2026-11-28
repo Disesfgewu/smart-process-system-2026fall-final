@@ -468,6 +468,115 @@ async def test_llm_reasoner_prompts_request_traditional_chinese() -> None:
     assert "NIST.AMS.300-1" in answer_prompt
 
 
+@pytest.mark.asyncio
+async def test_llm_reasoner_routes_by_complexity() -> None:
+    calls: list[dict[str, Any]] = []
+
+    class _RecordingRouter:
+        last_protocol: str | None = "cli"
+        backend: str = "cli"
+
+        async def connect(
+            self,
+            inputStr: str,
+            modelName: str | None = None,
+            priority: str = "",
+            isComplex: bool = True,
+        ) -> str:
+            calls.append(
+                {
+                    "inputStr": inputStr,
+                    "modelName": modelName,
+                    "priority": priority,
+                    "isComplex": isComplex,
+                }
+            )
+            return "recorded-response"
+
+        async def close(self) -> None:
+            return None
+
+    reasoner = LlmReasoner(_RecordingRouter())  # type: ignore[arg-type]
+
+    defect_out = await reasoner.describe_defect(
+        "over-extrusion",
+        "Excessive filament deposition",
+        _sample_summary(with_anomalies=True),
+    )
+    answer_out = await reasoner.compose_answer(_sample_answer(Verdict.DEFECT_CONFIRMED))
+
+    assert defect_out == "recorded-response"
+    assert answer_out == "recorded-response"
+    assert len(calls) == 2
+    assert calls[0]["isComplex"] is True
+    assert calls[1]["isComplex"] is False
+
+
+@pytest.mark.asyncio
+async def test_rule_and_llm_reasoner_wording_without_sensor_conditions() -> None:
+    rule_reasoner = RuleReasoner()
+    sid = uuid4()
+
+    # Vision-only confirmed defect variants: sensor=None, 0 readings, and no anomalous metrics.
+    no_sensor_cases = [
+        None,
+        SensorSummary(session_id=sid, n_readings=0, metrics=[]),
+        _sample_summary(with_anomalies=False),
+    ]
+    for sensor_summary in no_sensor_cases:
+        ans = InspectionAnswer(
+            session_id=sid,
+            verdict=Verdict.DEFECT_CONFIRMED,
+            skill_names=["general-inspection", "connector-misalignment"],
+            detection=LocateResult(
+                bbox=BBox(x1=12, y1=18, x2=90, y2=110),
+                score=0.91,
+                overlay_uri="storage://overlays/loco.png",
+                matched=True,
+            ),
+            sensor=sensor_summary,
+            citations=[],
+            text="",
+        )
+        text = await rule_reasoner.compose_answer(ans)
+        assert "感測條件均成立" not in text
+        assert "感測條件成立" not in text
+        assert "無感測條件" in text
+        assert "視覺定位命中（此技能無感測條件）" in text
+
+    # With anomalous sensor evidence, combined wording is preserved.
+    with_sensor_text = await rule_reasoner.compose_answer(_sample_answer(Verdict.DEFECT_CONFIRMED))
+    assert "感測條件均成立" in with_sensor_text
+
+    # LlmReasoner prompt also conveys no-sensor-condition wording cleanly.
+    echo_router = CliLlmRouter(
+        [
+            _cli_entry(
+                "echo-prompt",
+                [sys.executable, "-c", "import sys; sys.stdout.write(sys.stdin.read())"],
+            )
+        ]
+    )
+    llm_reasoner = LlmReasoner(echo_router)
+    no_sensor_ans = InspectionAnswer(
+        session_id=sid,
+        verdict=Verdict.DEFECT_CONFIRMED,
+        skill_names=["connector-misalignment"],
+        detection=LocateResult(
+            bbox=BBox(x1=5, y1=5, x2=40, y2=40),
+            score=0.88,
+            overlay_uri="storage://overlays/loco2.png",
+            matched=True,
+        ),
+        sensor=SensorSummary(session_id=sid, n_readings=0, metrics=[]),
+        citations=[],
+        text="",
+    )
+    prompt = await llm_reasoner.compose_answer(no_sensor_ans)
+    assert "視覺定位命中（此技能無感測條件）" in prompt
+    assert "感測條件均成立" not in prompt
+
+
 # --- get_reasoner & LlmReasoner.backend tests -------------------------------
 
 

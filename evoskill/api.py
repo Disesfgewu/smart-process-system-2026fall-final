@@ -25,6 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from evoskill.config import Settings, storage_path, storage_uri, write_atomic
 from evoskill.domain import (
+    ApprovalRequest,
     AuditLog,
     BBox,
     Detection,
@@ -35,7 +36,6 @@ from evoskill.domain import (
     SensorReading,
     SessionStatus,
     Skill,
-    SkillAuditReport,
 )
 from evoskill.errors import (
     BackendError,
@@ -97,8 +97,15 @@ class DistillRequest(BaseModel):
     requires: list[str] = Field(default_factory=list)
 
 
-class ApprovalRequest(BaseModel):
-    """Request body for approving or rejecting an L2 skill publication."""
+class TicketRequest(BaseModel):
+    """Request body for opening an L2 maintenance ticket."""
+
+    session_id: UUID
+    summary: str = Field(min_length=1)
+
+
+class ApprovalDecisionBody(BaseModel):
+    """Request body for approving or rejecting a pending L2 approval request."""
 
     approved: bool
 
@@ -172,13 +179,19 @@ class RunManager:
     async def _wait_for_approval(
         self,
         record: _RunRecord,
-        _report: SkillAuditReport,
-        _rule_md: str,
+        request: ApprovalRequest,
     ) -> bool:
-        approval_id = record.current_approval_id
-        future = record.current_approval_future
-        if approval_id is None or future is None:
-            logger.warning("Approval callback invoked without pending approval_id; rejecting")
+        approval_id = str(request.approval_id)
+        future = (
+            record.current_approval_future
+            if record.current_approval_id == approval_id
+            else self._pending_approvals.get(approval_id)
+        )
+        if future is None:
+            logger.warning(
+                "Approval callback invoked without pending approval_id %s; rejecting",
+                approval_id,
+            )
             return False
 
         try:
@@ -273,7 +286,18 @@ class RunManager:
                 bbox=bbox,
                 requires=req_tuple,
                 emit=lambda ev: self._publish(record, ev),
-                approve=lambda report, rule_md: self._wait_for_approval(record, report, rule_md),
+                approve=lambda req: self._wait_for_approval(record, req),
+            )
+
+        return self._spawn(_run)
+
+    def start_ticket(self, session_id: UUID, summary: str) -> UUID:
+        async def _run(record: _RunRecord) -> None:
+            await self._harness.open_ticket(
+                session_id=session_id,
+                summary=summary,
+                emit=lambda ev: self._publish(record, ev),
+                approve=lambda req: self._wait_for_approval(record, req),
             )
 
         return self._spawn(_run)
@@ -614,6 +638,15 @@ def create_app(
         )
         return {"run_id": str(run_id)}
 
+    @app.post("/api/tickets")
+    async def create_ticket(req: TicketRequest) -> dict[str, str]:
+        summary = req.summary.strip()
+        if not summary:
+            raise ValidationError("summary must not be empty")
+        repo.get_session(req.session_id)
+        run_id = manager.start_ticket(req.session_id, summary)
+        return {"run_id": str(run_id)}
+
     @app.get("/api/runs/{run_id}/events")
     async def stream_run_events(run_id: UUID) -> StreamingResponse:
         manager.get_run(run_id)
@@ -632,7 +665,7 @@ def create_app(
         )
 
     @app.post("/api/approvals/{approval_id}", status_code=204)
-    async def submit_approval(approval_id: str, req: ApprovalRequest) -> Response:
+    async def submit_approval(approval_id: str, req: ApprovalDecisionBody) -> Response:
         manager.resolve_approval(approval_id, req.approved)
         return Response(status_code=204)
 

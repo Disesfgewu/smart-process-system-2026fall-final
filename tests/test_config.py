@@ -208,3 +208,37 @@ def test_setup_logging_rejects_empty_component(tmp_path: Path) -> None:
     settings = Settings(log_file=str(tmp_path / "app.log"), _env_file=None)
     with pytest.raises(ValidationError):
         setup_logging(settings, "   ")
+
+
+def test_settings_embedding_input_types_defaults_env_and_empty_string(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("EVOSKILL_EMBEDDING_QUERY_TYPE", raising=False)
+    monkeypatch.delenv("EVOSKILL_EMBEDDING_DOCUMENT_TYPE", raising=False)
+    get_settings.cache_clear()
+    try:
+        default_cfg = Settings(_env_file=None)
+        assert default_cfg.embedding_query_type is None
+        assert default_cfg.embedding_document_type is None
+
+        empty_cfg = Settings(
+            embedding_query_type="",
+            embedding_document_type="   ",
+            _env_file=None,
+        )
+        assert empty_cfg.embedding_query_type is None
+        assert empty_cfg.embedding_document_type is None
+
+        monkeypatch.setenv("EVOSKILL_EMBEDDING_QUERY_TYPE", "  query  ")
+        monkeypatch.setenv("EVOSKILL_EMBEDDING_DOCUMENT_TYPE", "passage")
+        env_cfg = Settings(_env_file=None)
+        assert env_cfg.embedding_query_type == "query"
+        assert env_cfg.embedding_document_type == "passage"
+
+        monkeypatch.setenv("EVOSKILL_EMBEDDING_QUERY_TYPE", "")
+        monkeypatch.setenv("EVOSKILL_EMBEDDING_DOCUMENT_TYPE", "  ")
+        cleared_cfg = Settings(_env_file=None)
+        assert cleared_cfg.embedding_query_type is None
+        assert cleared_cfg.embedding_document_type is None
+    finally:
+        get_settings.cache_clear()

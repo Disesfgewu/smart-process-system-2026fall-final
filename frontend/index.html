@@ -603,8 +603,44 @@ input[type="file"] {
   cursor: pointer;
 }
 
-.approval-card.hidden {
+.hidden,
+.approval-card.hidden,
+.ticket-panel.hidden {
   display: none;
+}
+
+.diff-block {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  max-height: 240px;
+  overflow: auto;
+  margin: 8px 0;
+}
+
+.diff-line {
+  padding: 1px 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-left: 3px solid transparent;
+}
+
+.diff-add {
+  background: #ECFDF5;
+  color: #065F46;
+  border-left-color: var(--accent-2);
+}
+
+.diff-del {
+  background: #FEF2F2;
+  color: #991B1B;
+  border-left-color: var(--danger);
+}
+
+.diff-ctx {
+  color: var(--ink2);
 }
 
 .approval-metrics {
@@ -903,38 +939,70 @@ tbody tr:last-child td {
       </form>
     </div>
 
-    <!-- 3. L2 審核卡 -->
+    <!-- 2b. 開立維修工單表單（檢驗結果為 suspected / defect_confirmed 時顯示） -->
+    <div id="ticket-panel" class="panel accent-warn ticket-panel hidden">
+      <div class="panel-head">
+        <h2>開立維修工單（L2 需人工核准）</h2>
+        <span id="ticket-verdict-badge" class="badge badge-warn">-</span>
+      </div>
+      <form id="ticket-form">
+        <div class="field">
+          <label for="ticket-summary">維修工單摘要（summary）</label>
+          <textarea id="ticket-summary" rows="2" placeholder="描述瑕疵現象與建議維修處置內容" required></textarea>
+        </div>
+        <div class="form-actions">
+          <button id="ticket-submit-btn" type="submit" class="btn btn-primary btn-sm">開立維修工單（觸發 L2 審核）</button>
+          <span id="ticket-feedback" class="feedback"></span>
+        </div>
+      </form>
+    </div>
+
+    <!-- 3. L2 審核卡（統一處理發佈 Skill 與開立維修工單） -->
     <div id="approval-card" class="panel accent-warn approval-card hidden" aria-live="assertive">
       <div class="panel-head">
-        <h2>L2 人工安全審核卡（MCP Elicitation）</h2>
+        <h2 id="approval-title">L2 人工安全審核卡（MCP Elicitation）</h2>
         <span id="approval-risk-badge" class="badge badge-warn">L2</span>
       </div>
-      <div class="approval-metrics">
-        <div class="metric-box">
-          <span class="metric-label">CP 分數</span>
-          <span id="approval-cp-score" class="metric-val">-</span>
+      <div id="approval-meta" class="panel-meta"></div>
+
+      <div id="approval-ticket-section" class="hidden" style="margin-top: 8px;">
+        <strong class="panel-meta">維修工單摘要（summary）</strong>
+        <pre id="approval-ticket-summary" class="code-block"></pre>
+      </div>
+
+      <div id="approval-skill-section">
+        <div class="approval-metrics">
+          <div class="metric-box">
+            <span class="metric-label">CP 分數</span>
+            <span id="approval-cp-score" class="metric-val">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">精簡前 Token</span>
+            <span id="approval-tokens-before" class="metric-val">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">精簡後 Token</span>
+            <span id="approval-tokens-after" class="metric-val">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">風險等級</span>
+            <span id="approval-risk-level" class="metric-val">-</span>
+          </div>
         </div>
-        <div class="metric-box">
-          <span class="metric-label">精簡前 Token</span>
-          <span id="approval-tokens-before" class="metric-val">-</span>
+        <div>
+          <strong class="panel-meta">安全稽核發現（findings）</strong>
+          <div id="approval-findings"></div>
         </div>
-        <div class="metric-box">
-          <span class="metric-label">精簡後 Token</span>
-          <span id="approval-tokens-after" class="metric-val">-</span>
-        </div>
-        <div class="metric-box">
-          <span class="metric-label">風險等級</span>
-          <span id="approval-risk-level" class="metric-val">-</span>
+        <div style="margin-top: 8px;">
+          <div class="panel-head" style="margin-bottom: 4px;">
+            <strong id="approval-md-label" class="panel-meta">待發佈 SKILL.md（rule_md）</strong>
+            <span id="approval-diff-stats" class="panel-meta"></span>
+          </div>
+          <pre id="approval-rule-md" class="code-block"></pre>
+          <div id="approval-diff-view" class="diff-block hidden"></div>
         </div>
       </div>
-      <div>
-        <strong class="panel-meta">安全稽核發現（findings）</strong>
-        <div id="approval-findings"></div>
-      </div>
-      <div>
-        <strong class="panel-meta">待發佈 SKILL.md（rule_md）</strong>
-        <pre id="approval-rule-md" class="code-block"></pre>
-      </div>
+
       <div class="form-actions">
         <button id="approve-btn" type="button" class="btn btn-secondary">核准並發佈</button>
         <button id="reject-btn" type="button" class="btn btn-danger">拒絕發佈</button>
@@ -1110,6 +1178,8 @@ tbody tr:last-child td {
     activeEventSource: null,
     isRunning: false,
     pendingApprovalId: null,
+    pendingApprovalKind: null,
+    ticketPrefilledKey: null,
     // Per-session results (verdict, evidence, DAG); only the selected session's entry is rendered.
     sessionResults: new Map(),
     currentBBox: null,
@@ -1131,14 +1201,28 @@ tbody tr:last-child td {
     askForm: document.getElementById("ask-form"),
     questionInput: document.getElementById("question-input"),
     askSubmitBtn: document.getElementById("ask-submit-btn"),
+    ticketPanel: document.getElementById("ticket-panel"),
+    ticketVerdictBadge: document.getElementById("ticket-verdict-badge"),
+    ticketForm: document.getElementById("ticket-form"),
+    ticketSummary: document.getElementById("ticket-summary"),
+    ticketSubmitBtn: document.getElementById("ticket-submit-btn"),
+    ticketFeedback: document.getElementById("ticket-feedback"),
     approvalCard: document.getElementById("approval-card"),
+    approvalTitle: document.getElementById("approval-title"),
+    approvalMeta: document.getElementById("approval-meta"),
     approvalRiskBadge: document.getElementById("approval-risk-badge"),
+    approvalTicketSection: document.getElementById("approval-ticket-section"),
+    approvalTicketSummary: document.getElementById("approval-ticket-summary"),
+    approvalSkillSection: document.getElementById("approval-skill-section"),
     approvalCpScore: document.getElementById("approval-cp-score"),
     approvalTokensBefore: document.getElementById("approval-tokens-before"),
     approvalTokensAfter: document.getElementById("approval-tokens-after"),
     approvalRiskLevel: document.getElementById("approval-risk-level"),
     approvalFindings: document.getElementById("approval-findings"),
+    approvalMdLabel: document.getElementById("approval-md-label"),
+    approvalDiffStats: document.getElementById("approval-diff-stats"),
     approvalRuleMd: document.getElementById("approval-rule-md"),
+    approvalDiffView: document.getElementById("approval-diff-view"),
     approveBtn: document.getElementById("approve-btn"),
     rejectBtn: document.getElementById("reject-btn"),
     approvalFeedback: document.getElementById("approval-feedback"),
@@ -1231,6 +1315,7 @@ tbody tr:last-child td {
     state.isRunning = busy;
     els.askSubmitBtn.disabled = busy || !state.selectedSessionId;
     els.distillSubmitBtn.disabled = busy || !state.selectedSessionId;
+    els.ticketSubmitBtn.disabled = busy || !state.selectedSessionId;
   }
 
   function getSelectedSession() {
@@ -1799,8 +1884,37 @@ tbody tr:last-child td {
 
   // --- Evidence Panel ---
 
+  function renderTicketPanel() {
+    const sess = getSelectedSession();
+    const view = viewedResult();
+    const verdict = view.verdict;
+    const canOpenTicket =
+      Boolean(sess) && (verdict === "suspected" || verdict === "defect_confirmed");
+
+    if (!canOpenTicket) {
+      els.ticketPanel.classList.add("hidden");
+      return;
+    }
+
+    els.ticketPanel.classList.remove("hidden");
+    els.ticketVerdictBadge.className = badgeClassForVerdict(verdict);
+    els.ticketVerdictBadge.textContent =
+      (VERDICT_LABELS[verdict] || verdict) + " (" + verdict + ")";
+
+    const key = sess.session_id + ":" + verdict;
+    if (state.ticketPrefilledKey !== key) {
+      state.ticketPrefilledKey = key;
+      const zh = VERDICT_LABELS[verdict] || verdict;
+      els.ticketSummary.value =
+        "[" + sess.asset_code + "] 檢驗判定為" + zh + "（" + verdict + "），請安排現場設備檢修。";
+      els.ticketFeedback.className = "feedback";
+      els.ticketFeedback.textContent = "";
+    }
+  }
+
   function renderEvidencePanel() {
     const view = viewedResult();
+    renderTicketPanel();
     if (view.verdict) {
       els.evidenceVerdictBadge.className = badgeClassForVerdict(view.verdict);
       els.evidenceVerdictBadge.textContent =
@@ -2033,32 +2147,137 @@ tbody tr:last-child td {
     renderAuditLogs();
   }
 
-  // --- Approval Card ---
+  // --- Approval Card & Line Diff ---
+
+  function computeLineDiff(oldText, newText) {
+    const a = String(oldText).replace(/\r\n/g, "\n").split("\n");
+    const b = String(newText).replace(/\r\n/g, "\n").split("\n");
+    const m = a.length;
+    const n = b.length;
+    if (m * n > 200000) {
+      return [
+        ...a.map((line) => ({ type: "del", text: line })),
+        ...b.map((line) => ({ type: "add", text: line })),
+      ];
+    }
+    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+    for (let i = m - 1; i >= 0; i -= 1) {
+      for (let j = n - 1; j >= 0; j -= 1) {
+        if (a[i] === b[j]) {
+          dp[i][j] = dp[i + 1][j + 1] + 1;
+        } else {
+          dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
+      }
+    }
+    const ops = [];
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (a[i] === b[j]) {
+        ops.push({ type: "ctx", text: a[i] });
+        i += 1;
+        j += 1;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        ops.push({ type: "del", text: a[i] });
+        i += 1;
+      } else {
+        ops.push({ type: "add", text: b[j] });
+        j += 1;
+      }
+    }
+    while (i < m) {
+      ops.push({ type: "del", text: a[i] });
+      i += 1;
+    }
+    while (j < n) {
+      ops.push({ type: "add", text: b[j] });
+      j += 1;
+    }
+    return ops;
+  }
+
+  function renderSkillDiff(previousMd, ruleMd) {
+    const ops = computeLineDiff(previousMd, ruleMd);
+    let added = 0;
+    let removed = 0;
+    const nodes = ops.map((op) => {
+      if (op.type === "add") {
+        added += 1;
+        return el("div", "diff-line diff-add", "+ " + op.text);
+      }
+      if (op.type === "del") {
+        removed += 1;
+        return el("div", "diff-line diff-del", "- " + op.text);
+      }
+      return el("div", "diff-line diff-ctx", "  " + op.text);
+    });
+    els.approvalDiffView.replaceChildren(...nodes);
+    els.approvalDiffStats.textContent = "+" + added + " / -" + removed + " 行";
+  }
 
   function showApprovalCard(payload) {
     const approvalId = payload.approval_id;
-    const report = payload.report || {};
-    const ruleMd = payload.rule_md || "";
+    const kind = payload.kind || "publish_skill";
+    const riskLevel = payload.risk_level || (payload.report && payload.report.risk_level) || "L2";
 
     state.pendingApprovalId = approvalId;
+    state.pendingApprovalKind = kind;
     els.approvalCard.classList.remove("hidden");
-    els.approvalRiskBadge.className = badgeClassForRisk(report.risk_level || "L2");
-    els.approvalRiskBadge.textContent = report.risk_level || "L2";
-    els.approvalCpScore.textContent = formatNum(report.cp_score, 2);
-    els.approvalTokensBefore.textContent = String(report.tokens_before ?? "-");
-    els.approvalTokensAfter.textContent = String(report.tokens_after ?? "-");
-    els.approvalRiskLevel.textContent = report.risk_level || "L2";
-    els.approvalRuleMd.textContent = ruleMd;
+    els.approvalRiskBadge.className = badgeClassForRisk(riskLevel);
+    els.approvalRiskBadge.textContent = riskLevel;
 
-    const findings = Array.isArray(report.findings) ? report.findings : [];
-    if (findings.length === 0) {
-      els.approvalFindings.replaceChildren(el("div", "panel-meta", "無安全風險發現"));
+    if (kind === "maintenance_ticket") {
+      els.approvalTitle.textContent = "L2 人工安全審核卡 — 開立維修工單";
+      els.approvalMeta.textContent =
+        "tool: " + (payload.tool || "open_maintenance_ticket") + " · kind: maintenance_ticket";
+      els.approvalSkillSection.classList.add("hidden");
+      els.approvalTicketSection.classList.remove("hidden");
+      els.approvalTicketSummary.textContent = payload.summary || "";
+      els.approveBtn.textContent = "核准開立工單";
+      els.rejectBtn.textContent = "拒絕開立";
     } else {
-      const ul = el("ul", "findings-list");
-      for (const f of findings) {
-        ul.appendChild(el("li", "", "[" + (f.rule || "rule") + "] " + (f.excerpt || "")));
+      const report = payload.report || {};
+      const ruleMd = payload.rule_md || "";
+      const hasPrev = typeof payload.previous_md === "string";
+
+      els.approvalTitle.textContent = "L2 人工安全審核卡 — 發佈技能";
+      els.approvalMeta.textContent =
+        "tool: " + (payload.tool || "distill_and_publish_skill") +
+        (payload.summary ? " · " + payload.summary : "");
+      els.approvalTicketSection.classList.add("hidden");
+      els.approvalSkillSection.classList.remove("hidden");
+      els.approvalCpScore.textContent = formatNum(report.cp_score, 2);
+      els.approvalTokensBefore.textContent = String(report.tokens_before ?? "-");
+      els.approvalTokensAfter.textContent = String(report.tokens_after ?? "-");
+      els.approvalRiskLevel.textContent = report.risk_level || riskLevel;
+
+      const findings = Array.isArray(report.findings) ? report.findings : [];
+      if (findings.length === 0) {
+        els.approvalFindings.replaceChildren(el("div", "panel-meta", "無安全風險發現"));
+      } else {
+        const ul = el("ul", "findings-list");
+        for (const f of findings) {
+          ul.appendChild(el("li", "", "[" + (f.rule || "rule") + "] " + (f.excerpt || "")));
+        }
+        els.approvalFindings.replaceChildren(ul);
       }
-      els.approvalFindings.replaceChildren(ul);
+
+      if (hasPrev) {
+        els.approvalMdLabel.textContent = "SKILL.md 版本差異（與現行版比對）";
+        els.approvalRuleMd.classList.add("hidden");
+        els.approvalDiffView.classList.remove("hidden");
+        renderSkillDiff(payload.previous_md, ruleMd);
+      } else {
+        els.approvalMdLabel.textContent = "待發佈 SKILL.md（rule_md）";
+        els.approvalDiffStats.textContent = "首次發佈全文";
+        els.approvalDiffView.classList.add("hidden");
+        els.approvalRuleMd.classList.remove("hidden");
+        els.approvalRuleMd.textContent = ruleMd;
+      }
+
+      els.approveBtn.textContent = "核准並發佈";
+      els.rejectBtn.textContent = "拒絕發佈";
     }
 
     els.approveBtn.disabled = false;
@@ -2070,6 +2289,7 @@ tbody tr:last-child td {
 
   async function submitApproval(approved) {
     const approvalId = state.pendingApprovalId;
+    const kind = state.pendingApprovalKind;
     if (!approvalId) return;
     els.approveBtn.disabled = true;
     els.rejectBtn.disabled = true;
@@ -2083,8 +2303,17 @@ tbody tr:last-child td {
         body: JSON.stringify({ approved }),
       });
       els.approvalFeedback.className = approved ? "feedback ok" : "feedback err";
-      els.approvalFeedback.textContent = approved ? "已送出核准，等待 MCP 發佈完成…" : "已拒絕發佈";
+      if (kind === "maintenance_ticket") {
+        els.approvalFeedback.textContent = approved
+          ? "已送出核准，等待 MCP 開立維修工單…"
+          : "已拒絕開立維修工單";
+      } else {
+        els.approvalFeedback.textContent = approved
+          ? "已送出核准，等待 MCP 發佈完成…"
+          : "已拒絕發佈";
+      }
       state.pendingApprovalId = null;
+      state.pendingApprovalKind = null;
     } catch (err) {
       els.approvalFeedback.className = "feedback err";
       els.approvalFeedback.textContent = "送出審核失敗：" + err.message;
@@ -2103,7 +2332,10 @@ tbody tr:last-child td {
   function connectRunStream(runId, mode, context) {
     closeActiveStream();
     setBusy(true);
-    setGlobalStatus(mode === "distill" ? "蒸餾執行中" : "檢驗執行中", "running");
+    setGlobalStatus(
+      mode === "distill" ? "蒸餾執行中" : mode === "ticket" ? "維修工單申請中" : "檢驗執行中",
+      "running"
+    );
 
     // Each run writes only into its own session's result record; the evidence canvas,
     // DAG and verdict badge are re-rendered only while that session is the selected one.
@@ -2116,8 +2348,10 @@ tbody tr:last-child td {
       if (isViewing(runSessionId)) renderEvidencePanel();
     };
 
+    const modeTitle =
+      mode === "distill" ? "蒸餾任務" : mode === "ticket" ? "維修工單" : "檢驗任務";
     const logBox = createRunLogBox(
-      (mode === "distill" ? "蒸餾任務" : "檢驗任務") + " · " + context.assetCode +
+      modeTitle + " · " + context.assetCode +
       " · run " + String(runId).slice(0, 8)
     );
 
@@ -2219,6 +2453,7 @@ tbody tr:last-child td {
         els.approveBtn.disabled = true;
         els.rejectBtn.disabled = true;
         state.pendingApprovalId = null;
+        state.pendingApprovalKind = null;
         els.approvalFeedback.className = approved ? "feedback ok" : "feedback err";
         els.approvalFeedback.textContent = approved ? "審核結果：核准通過" : "審核結果：已拒絕或逾時";
         if (mode === "distill") {
@@ -2272,6 +2507,21 @@ tbody tr:last-child td {
           els.distillFeedback.textContent = published
             ? "新 Skill 已發佈，請選擇另一張同類待測圖進行檢驗！"
             : "未發佈新 Skill（審核拒絕、逾時或安全掃描未通過）。";
+        } else if (mode === "ticket") {
+          const opened = Boolean(payload.opened);
+          const ticketId = payload.ticket_id || "";
+          setGlobalStatus(opened ? "維修工單已開立" : "維修工單未開立", opened ? "done" : "error");
+          els.ticketFeedback.className = opened ? "feedback ok" : "feedback err";
+          els.ticketFeedback.textContent = opened
+            ? "已開立維修工單（ticket_id: " + ticketId + "）"
+            : "未開立維修工單：" + (payload.reason || "審核拒絕、逾時或安全掃描未通過");
+          if (opened) {
+            appendMessage(
+              "維修工單已開立 · " + context.assetCode,
+              "工單編號：" + ticketId + "\n摘要：" + (context.summary || ""),
+              "msg-assistant"
+            );
+          }
         } else {
           setGlobalStatus("檢驗完成", "done");
         }
@@ -2440,6 +2690,41 @@ tbody tr:last-child td {
     } catch (err) {
       els.distillFeedback.className = "feedback err";
       els.distillFeedback.textContent = "啟動蒸餾失敗：" + err.message;
+    }
+  });
+
+  els.ticketForm.addEventListener("submit", async (evt) => {
+    evt.preventDefault();
+    const sess = getSelectedSession();
+    const summary = els.ticketSummary.value.trim();
+    if (!sess || !summary) return;
+
+    els.ticketFeedback.className = "feedback";
+    els.ticketFeedback.textContent = "送出維修工單申請…";
+    els.approvalCard.classList.add("hidden");
+
+    try {
+      const res = await apiJson("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sess.session_id,
+          summary,
+        }),
+      });
+      appendMessage(
+        "申請開立維修工單 · " + sess.asset_code,
+        summary,
+        "msg-user"
+      );
+      connectRunStream(res.run_id, "ticket", {
+        sessionId: sess.session_id,
+        assetCode: sess.asset_code,
+        summary,
+      });
+    } catch (err) {
+      els.ticketFeedback.className = "feedback err";
+      els.ticketFeedback.textContent = "申請開立工單失敗：" + err.message;
     }
   });
 

@@ -38,6 +38,7 @@ from evoskill.config import (
 from evoskill.domain import (
     AuditLog,
     Detection,
+    InspectionSession,
     LocateResult,
     PublishResult,
     RiskLevel,
@@ -46,6 +47,7 @@ from evoskill.domain import (
     Skill,
     SkillAuditReport,
     SkillSpec,
+    TicketResult,
 )
 from evoskill.embedding import Embedder, get_embedder
 from evoskill.errors import (
@@ -79,10 +81,10 @@ MAX_VISUAL_REFERENCES = 16
 
 
 class _ApprovalDecision(BaseModel):
-    """Pydantic schema required by FastMCP Context.elicit for L2 publication approval."""
+    """Pydantic schema required by FastMCP Context.elicit for L2 action approval."""
 
     approved: bool = Field(
-        description="Set true to approve publishing this skill, or false to reject.",
+        description="Set true to approve this L2 action, or false to reject.",
     )
 
 
@@ -297,23 +299,31 @@ def _format_approval_message(
     )
 
 
+def _format_ticket_approval_message(
+    session: InspectionSession,
+    summary: str,
+) -> str:
+    return (
+        f"Approval required to open maintenance ticket for session "
+        f"{session.asset_code} ({session.session_id}).\n"
+        f"Summary: {summary}"
+    )
+
+
 async def _elicit_approval(
     ctx: Context | None,
-    spec: SkillSpec,
-    report: SkillAuditReport,
-    skill_md: str,
+    message: str,
+    *,
+    label: str,
 ) -> tuple[bool, str | None]:
     if ctx is None:
-        logger.warning("Elicitation context missing for skill %s; failing closed", spec.name)
+        logger.warning("Elicitation context missing for %s; failing closed", label)
         return False, "Elicitation unavailable"
 
-    message = _format_approval_message(spec, report, skill_md)
     try:
         result = await ctx.elicit(message=message, schema=_ApprovalDecision)
     except Exception as exc:
-        logger.warning(
-            "Elicitation failed for skill %s v%s: %s", spec.name, spec.version, exc
-        )
+        logger.warning("Elicitation failed for %s: %s", label, exc)
         return False, f"Approval elicitation failed: {exc}"
 
     if isinstance(result, AcceptedElicitation):
@@ -387,12 +397,12 @@ def build_server(
                 serialized_args[param_name] = _to_json_value(param_value)
 
             base_risk = risk_of(tool_name)
-            is_publish = requires_approval(base_risk)
+            is_approval_gated = requires_approval(base_risk)
             router_backend = _resolve_client_name(server, ctx_arg)
             session_id = _resolve_session_id(repo, settings, storage_root, serialized_args)
             state = _AuditState(
                 risk_level=base_risk,
-                approved=False if is_publish else None,
+                approved=False if is_approval_gated else None,
                 session_id=session_id,
             )
 
@@ -425,9 +435,9 @@ def build_server(
                     state.persisted = True
                 except Exception as audit_exc:
                     state.persisted = True
-                    if is_publish and error_msg is None:
+                    if is_approval_gated and error_msg is None:
                         logger.error(
-                            "Audit log write failed for publish tool %s; aborting: %s",
+                            "Audit log write failed for L2 tool %s; aborting: %s",
                             tool_name,
                             audit_exc,
                         )
@@ -452,7 +462,7 @@ def build_server(
             except asyncio.CancelledError as exc:
                 err_msg = f"CancelledError: {exc}" if str(exc) else "CancelledError"
                 logger.warning("MCP tool %s cancelled: %s", tool_name, err_msg)
-                if is_publish and not state.persisted:
+                if is_approval_gated and not state.persisted:
                     state.approved = False
                 _persist(None, err_msg)
                 raise
@@ -577,8 +587,8 @@ def build_server(
         if top_k == 0:
             hits = []
         else:
-            query_emb = embedder.embed_text(query_text)
-            hits = repo.search_chunks(query_emb, top_k=top_k)
+            query_emb = embedder.embed_text(query_text, role="query")
+            hits = repo.search_chunks(query_emb, top_k=top_k, query_text=query_text)
 
         return SensorRagResult(sensor=summary, hits=hits).model_dump(mode="json")
 
@@ -633,7 +643,12 @@ def build_server(
             ).model_dump(mode="json")
 
         if requires_approval(effective_risk):
-            approved, decline_reason = await _elicit_approval(ctx, spec, report, compacted_md)
+            message = _format_approval_message(spec, report, compacted_md)
+            approved, decline_reason = await _elicit_approval(
+                ctx,
+                message,
+                label=f"skill {spec.name} v{spec.version}",
+            )
             if not approved:
                 if audit_state is not None:
                     audit_state.approved = False
@@ -658,7 +673,7 @@ def build_server(
                 cp_score=report.cp_score,
                 created_at=datetime.now(UTC),
             )
-            desc_emb = embedder.embed_text(skill.spec.description)
+            desc_emb = embedder.embed_text(skill.spec.description, role="document")
 
             planned_payload = PublishResult(
                 published=True,
@@ -696,6 +711,88 @@ def build_server(
             report=report,
             reason=None,
         ).model_dump(mode="json")
+
+    @server.tool()
+    @_audited_tool_boundary
+    async def open_maintenance_ticket(
+        session_id: str,
+        summary: str,
+        ctx: Context | None = None,
+    ) -> dict[str, Any]:
+        """Audit summary, elicit L2 approval via MCP, and record a maintenance ticket."""
+        audit_state = _CURRENT_AUDIT.get()
+        sid = _parse_uuid(session_id, "session_id")
+        session = repo.get_session(sid)
+
+        clean_summary = summary.strip()
+        if not clean_summary:
+            raise ValidationError("Maintenance ticket summary must not be empty")
+
+        findings = audit(summary)
+        if findings:
+            finding_rules = ", ".join(sorted({finding.rule for finding in findings}))
+            reason = f"Rejected by safety audit ({RiskLevel.L3.value}): {finding_rules}"
+            logger.warning(
+                "Maintenance ticket for session %s rejected: %s",
+                session.session_id,
+                reason,
+            )
+            if audit_state is not None:
+                audit_state.risk_level = RiskLevel.L3
+                audit_state.approved = False
+            return TicketResult(
+                opened=False,
+                ticket_id=None,
+                reason=reason,
+            ).model_dump(mode="json")
+
+        effective_risk = risk_of("open_maintenance_ticket")
+        if audit_state is not None:
+            audit_state.risk_level = effective_risk
+
+        if effective_risk == RiskLevel.L3:
+            reason = f"Rejected by safety policy ({effective_risk.value})"
+            if audit_state is not None:
+                audit_state.approved = False
+            return TicketResult(
+                opened=False,
+                ticket_id=None,
+                reason=reason,
+            ).model_dump(mode="json")
+
+        if requires_approval(effective_risk):
+            message = _format_ticket_approval_message(session, clean_summary)
+            approved, decline_reason = await _elicit_approval(
+                ctx,
+                message,
+                label=f"maintenance ticket ({session.session_id})",
+            )
+            if not approved:
+                if audit_state is not None:
+                    audit_state.approved = False
+                return TicketResult(
+                    opened=False,
+                    ticket_id=None,
+                    reason=decline_reason,
+                ).model_dump(mode="json")
+
+        ticket_id = uuid4()
+        result_payload = TicketResult(
+            opened=True,
+            ticket_id=ticket_id,
+            reason=None,
+        ).model_dump(mode="json")
+        if audit_state is not None:
+            audit_state.approved = True
+            audit_state.flush_before_commit({**result_payload, "summary": clean_summary})
+
+        logger.info(
+            "Opened maintenance ticket %s for session %s (%s)",
+            ticket_id,
+            session.session_id,
+            session.asset_code,
+        )
+        return result_payload
 
     @server.resource(
         SKILL_RESOURCE_TEMPLATE,

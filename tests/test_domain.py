@@ -11,6 +11,8 @@ import pytest
 
 from evoskill.config import Settings, get_settings, storage_path, storage_uri, write_atomic
 from evoskill.domain import (
+    ApprovalKind,
+    ApprovalRequest,
     AuditFinding,
     AuditLog,
     BBox,
@@ -36,6 +38,7 @@ from evoskill.domain import (
     Skill,
     SkillAuditReport,
     SkillSpec,
+    TicketResult,
     Verdict,
 )
 from evoskill.errors import (
@@ -77,6 +80,7 @@ def test_enum_values_match_spec() -> None:
         "run_finished",
         "error",
     ]
+    assert [e.value for e in ApprovalKind] == ["publish_skill", "maintenance_ticket"]
 
 
 def test_bbox_validation_and_frozen() -> None:
@@ -274,6 +278,25 @@ def test_all_domain_models_json_roundtrip() -> None:
         locate,
         SensorRagResult(sensor=sensor_summary, hits=[hit]),
         PublishResult(published=True, skill=skill, report=report, reason=None),
+        ApprovalRequest(
+            approval_id=uuid4(),
+            kind=ApprovalKind.PUBLISH_SKILL,
+            tool="distill_and_publish_skill",
+            risk_level=RiskLevel.L2,
+            summary="Publish skill over-extrusion v1.0.1",
+            report=report,
+            rule_md=skill.body_md,
+            previous_md="---\nname: over-extrusion\n---\nold body",
+        ),
+        ApprovalRequest(
+            approval_id=uuid4(),
+            kind=ApprovalKind.MAINTENANCE_TICKET,
+            tool="open_maintenance_ticket",
+            risk_level=RiskLevel.L2,
+            summary="Inspect nozzle extrusion assembly on AM-01",
+        ),
+        TicketResult(opened=True, ticket_id=uuid4(), reason=None),
+        TicketResult(opened=False, ticket_id=None, reason="Approval declined by client"),
         AuditLog(
             audit_id=uuid4(),
             session_id=sid,

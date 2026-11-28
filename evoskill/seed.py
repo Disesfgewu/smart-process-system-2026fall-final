@@ -1162,10 +1162,12 @@ def seed(
     chunks = load_doc_chunks(target_docs_dir)
 
     # Prepare embeddings before resetting DB so failures do not leave partial state.
-    embedded_chunks = [(chunk, embedder.embed_text(chunk.content_text)) for chunk in chunks]
+    embedded_chunks = [
+        (chunk, embedder.embed_text(chunk.content_text, role="document")) for chunk in chunks
+    ]
     now = datetime.now(UTC)
     base_skill = build_base_skill(created_at=now)
-    base_skill_emb = embedder.embed_text(base_skill.spec.description)
+    base_skill_emb = embedder.embed_text(base_skill.spec.description, role="document")
 
     # Clean DB and generated storage directories (preserving datasets/ and docs/).
     repo.reset()

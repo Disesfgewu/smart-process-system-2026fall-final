@@ -11,10 +11,25 @@ import psycopg
 import pytest
 from psycopg import sql
 
+from evoskill.config import Settings, get_settings
 from evoskill.repository import Repository
 
 DEFAULT_TEST_DATABASE_URL = "postgresql://evoskill:evoskill@localhost:5433/evoskill_test"
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "db" / "schema.sql"
+
+
+@pytest.fixture(autouse=True)
+def _isolate_settings_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Isolate Settings from user .env and external EVOSKILL_* env vars during tests."""
+    for key in list(os.environ):
+        if key.upper().startswith("EVOSKILL_") and key.upper() != "EVOSKILL_TEST_DATABASE_URL":
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        get_settings.cache_clear()
 
 
 def _ensure_test_database(database_url: str) -> None:

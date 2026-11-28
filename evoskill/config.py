@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     embedding_api_key: str | None = None
     embedding_url: str = "https://api.openai.com/v1"
     embedding_model: str = "text-embedding-3-small"
+    embedding_query_type: str | None = None
+    embedding_document_type: str | None = None
     reasoner: Literal["rule", "llm"] = "rule"
     models_config: Path = Path("config/models.example.json")
     vision_backend: str = "template"
@@ -52,11 +54,17 @@ class Settings(BaseSettings):
     log_file: str = "app.log"
     log_level: LogLevel = "INFO"
 
-    @field_validator("embedding_api_key", mode="before")
+    @field_validator(
+        "embedding_api_key",
+        "embedding_query_type",
+        "embedding_document_type",
+        mode="before",
+    )
     @classmethod
-    def _empty_key_to_none(cls, value: object) -> object:
-        if isinstance(value, str) and value.strip() == "":
-            return None
+    def _empty_str_to_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped if stripped else None
         return value
 
     @field_validator("log_file", mode="before")

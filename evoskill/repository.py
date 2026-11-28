@@ -129,11 +129,67 @@ VALUES (%s, %s, %s, %s, %s)
 ON CONFLICT (doc_title, page_no, md5(content_text)) DO NOTHING
 """
 
+_RRF_K = 60.0
+_HYBRID_MIN_CANDIDATES = 20
+
 _SQL_SEARCH_CHUNKS = """
 SELECT chunk_id, doc_title, page_no, content_text,
        1.0 - (text_emb <=> %s) AS similarity
 FROM rag_chunks
-ORDER BY text_emb <=> %s ASC
+ORDER BY text_emb <=> %s ASC, chunk_id ASC
+LIMIT %s
+"""
+
+_SQL_SEARCH_CHUNKS_HYBRID = """
+WITH q AS (
+    SELECT plainto_tsquery('simple', %s) AS tsq
+),
+vec_candidates AS (
+    SELECT chunk_id,
+           text_emb <=> %s AS dist
+    FROM rag_chunks
+    ORDER BY text_emb <=> %s ASC, chunk_id ASC
+    LIMIT %s
+),
+vec_top AS (
+    SELECT chunk_id,
+           ROW_NUMBER() OVER (ORDER BY dist ASC, chunk_id ASC) AS rank
+    FROM vec_candidates
+),
+fts_candidates AS (
+    SELECT c.chunk_id,
+           ts_rank_cd(to_tsvector('simple', c.content_text), q.tsq) AS fts_rank
+    FROM rag_chunks c
+    CROSS JOIN q
+    WHERE to_tsvector('simple', c.content_text) @@ q.tsq
+    ORDER BY fts_rank DESC, c.chunk_id ASC
+    LIMIT %s
+),
+fts_top AS (
+    SELECT chunk_id,
+           ROW_NUMBER() OVER (ORDER BY fts_rank DESC, chunk_id ASC) AS rank
+    FROM fts_candidates
+),
+fused AS (
+    SELECT COALESCE(v.chunk_id, f.chunk_id) AS chunk_id,
+           COALESCE(
+               1.0::double precision / (%s::double precision + v.rank),
+               0.0::double precision
+           ) + COALESCE(
+               1.0::double precision / (%s::double precision + f.rank),
+               0.0::double precision
+           ) AS rrf_score
+    FROM vec_top v
+    FULL OUTER JOIN fts_top f ON v.chunk_id = f.chunk_id
+)
+SELECT c.chunk_id,
+       c.doc_title,
+       c.page_no,
+       c.content_text,
+       1.0 - (c.text_emb <=> %s) AS similarity
+FROM fused
+JOIN rag_chunks c ON c.chunk_id = fused.chunk_id
+ORDER BY fused.rrf_score DESC, (c.text_emb <=> %s) ASC, c.chunk_id ASC
 LIMIT %s
 """
 
@@ -526,14 +582,38 @@ class Repository:
         with self._cursor() as cur:
             cur.executemany(_SQL_INSERT_CHUNK, params)
 
-    def search_chunks(self, emb: Sequence[float], top_k: int = 3) -> list[RagHit]:
+    def search_chunks(
+        self,
+        emb: Sequence[float],
+        top_k: int = 3,
+        query_text: str | None = None,
+    ) -> list[RagHit]:
         if top_k < 0:
             raise ValidationError("top_k must be non-negative")
         vec = _as_vector(emb, TEXT_DIM)
         if top_k == 0:
             return []
+        clean_query = query_text.strip() if query_text is not None else ""
         with self._cursor() as cur:
-            cur.execute(_SQL_SEARCH_CHUNKS, (vec, vec, top_k))
+            if clean_query:
+                candidate_k = max(top_k * 5, _HYBRID_MIN_CANDIDATES)
+                cur.execute(
+                    _SQL_SEARCH_CHUNKS_HYBRID,
+                    (
+                        clean_query,
+                        vec,
+                        vec,
+                        candidate_k,
+                        candidate_k,
+                        _RRF_K,
+                        _RRF_K,
+                        vec,
+                        vec,
+                        top_k,
+                    ),
+                )
+            else:
+                cur.execute(_SQL_SEARCH_CHUNKS, (vec, vec, top_k))
             rows = cur.fetchall()
         return [
             RagHit(

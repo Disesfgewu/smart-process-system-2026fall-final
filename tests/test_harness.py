@@ -24,6 +24,8 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from evoskill.api import DEFAULT_APPROVAL_TIMEOUT_SECONDS
 from evoskill.config import Settings, storage_uri
 from evoskill.domain import (
+    ApprovalKind,
+    ApprovalRequest,
     BBox,
     InspectionSession,
     RagChunk,
@@ -35,13 +37,12 @@ from evoskill.domain import (
     SensorSummary,
     SessionStatus,
     Skill,
-    SkillAuditReport,
     SkillSpec,
     Verdict,
 )
 from evoskill.embedding import HashEmbedder
 from evoskill.errors import BackendError, SafetyError
-from evoskill.harness import Connect, ElicitationFn, Harness
+from evoskill.harness import Connect, ElicitationFn, Harness, decide_verdict
 from evoskill.llm import RuleReasoner
 from evoskill.mcp_server import build_server
 from evoskill.repository import Repository
@@ -305,13 +306,13 @@ async def test_distill_approve_publishes_skill_updates_session_and_creates_exemp
     )
 
     events: list[RunEvent] = []
-    approve_inputs: list[tuple[SkillAuditReport, str]] = []
+    approve_inputs: list[ApprovalRequest] = []
 
     async def collect(event: RunEvent) -> None:
         events.append(event)
 
-    async def approve_yes(report: SkillAuditReport, rule_md: str) -> bool:
-        approve_inputs.append((report, rule_md))
+    async def approve_yes(request: ApprovalRequest) -> bool:
+        approve_inputs.append(request)
         return True
 
     pub = await harness.distill(
@@ -342,6 +343,14 @@ async def test_distill_approve_publishes_skill_updates_session_and_creates_exemp
     assert idx_req < idx_res < idx_pub
 
     req_payload = events[idx_req].payload
+    parsed_req = ApprovalRequest.model_validate(req_payload)
+    assert parsed_req == approve_inputs[0]
+    assert parsed_req.kind == ApprovalKind.PUBLISH_SKILL
+    assert parsed_req.tool == "distill_and_publish_skill"
+    assert parsed_req.risk_level == RiskLevel.L2
+    assert parsed_req.report is not None
+    assert parsed_req.rule_md is not None
+    assert parsed_req.previous_md is None
     assert req_payload["approval_id"]
     assert "report" in req_payload
     assert "rule_md" in req_payload
@@ -380,7 +389,7 @@ async def test_distill_reject_does_not_publish_and_records_unapproved_audit(
     async def collect(event: RunEvent) -> None:
         events.append(event)
 
-    async def approve_no(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def approve_no(_request: ApprovalRequest) -> bool:
         return False
 
     pub = await harness.distill(
@@ -434,7 +443,7 @@ async def test_distill_malicious_description_blocked_without_calling_approve(
     async def collect(event: RunEvent) -> None:
         events.append(event)
 
-    async def approve_should_not_run(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def approve_should_not_run(_request: ApprovalRequest) -> bool:
         nonlocal approve_called
         approve_called = True
         return True
@@ -487,11 +496,13 @@ async def test_inspect_after_distill_confirms_teaching_isolates_process_and_audi
     )
 
     all_events: list[RunEvent] = []
+    approval_requests: list[ApprovalRequest] = []
 
     async def collect(event: RunEvent) -> None:
         all_events.append(event)
 
-    async def approve_yes(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def approve_yes(request: ApprovalRequest) -> bool:
+        approval_requests.append(request)
         return True
 
     # 1. Distill over-extrusion v1.0.0 for process_type="am"
@@ -507,6 +518,9 @@ async def test_inspect_after_distill_confirms_teaching_isolates_process_and_audi
     assert pub1.published is True
     assert pub1.skill is not None
     assert pub1.skill.spec.version == "1.0.0"
+    assert len(approval_requests) == 1
+    assert approval_requests[0].kind == ApprovalKind.PUBLISH_SKILL
+    assert approval_requests[0].previous_md is None
 
     # 2. Inspect the same teaching image -> DEFECT_CONFIRMED + detection.matched
     teach_events: list[RunEvent] = []
@@ -538,7 +552,7 @@ async def test_inspect_after_distill_confirms_teaching_isolates_process_and_audi
     assert "over-extrusion" not in asm_ans.skill_names
     assert asm_ans.skill_names == ["general-inspection"]
 
-    # 4. Distill the same defect a second time -> version bumps to 1.0.1
+    # 4. Distill the same defect a second time -> version bumps to 1.0.1 and previous_md == v1 body
     pub2 = await harness.distill(
         session_id=ws["am_teach"].session_id,
         defect_name="over-extrusion",
@@ -552,6 +566,18 @@ async def test_inspect_after_distill_confirms_teaching_isolates_process_and_audi
     assert pub2.skill is not None
     assert pub2.skill.spec.version == "1.0.1"
     assert repo.get_skill("over-extrusion").spec.version == "1.0.1"
+    assert len(approval_requests) == 2
+    assert approval_requests[1].kind == ApprovalKind.PUBLISH_SKILL
+    assert approval_requests[1].previous_md == pub1.skill.body_md
+
+    approval_req_events = [
+        ApprovalRequest.model_validate(e.payload)
+        for e in all_events
+        if e.type == RunEventType.APPROVAL_REQUIRED
+    ]
+    assert len(approval_req_events) == 2
+    assert approval_req_events[0].previous_md is None
+    assert approval_req_events[1].previous_md == pub1.skill.body_md
 
     # 5. Every MCP tool call has exactly one AuditLog with matching risk_level and router_backend
     mcp_tool_calls = [
@@ -613,7 +639,7 @@ async def test_mcp_connection_failure_emits_error_and_raises_backend_error(
     async def collect_distill(event: RunEvent) -> None:
         distill_events.append(event)
 
-    async def approve_yes(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def approve_yes(_request: ApprovalRequest) -> bool:
         return True
 
     with pytest.raises(BackendError):
@@ -774,7 +800,7 @@ async def test_distill_approve_attributes_publish_audit_to_session(
     async def noop_emit(_event: RunEvent) -> None:
         return None
 
-    async def approve_yes(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def approve_yes(_request: ApprovalRequest) -> bool:
         return True
 
     session_id = ws["am_teach"].session_id
@@ -820,7 +846,7 @@ async def test_distill_reject_attributes_publish_audit_to_session(
     async def noop_emit(_event: RunEvent) -> None:
         return None
 
-    async def approve_no(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def approve_no(_request: ApprovalRequest) -> bool:
         return False
 
     session_id = ws["am_teach"].session_id
@@ -950,7 +976,7 @@ async def test_harness_custom_client_name_prefix_reflected_in_audit_logs(
     async def noop_emit(_event: RunEvent) -> None:
         return None
 
-    async def approve_yes(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def approve_yes(_request: ApprovalRequest) -> bool:
         return True
 
     await harness.inspect(
@@ -1180,7 +1206,7 @@ async def test_distill_publish_uses_publish_timeout_not_tool_timeout(
     async def noop_emit(_event: RunEvent) -> None:
         return None
 
-    async def slow_approve(_report: SkillAuditReport, _rule_md: str) -> bool:
+    async def slow_approve(_request: ApprovalRequest) -> bool:
         await asyncio.sleep(0.30)
         return True
 
@@ -1277,3 +1303,154 @@ async def test_distill_publish_uses_publish_timeout_not_tool_timeout(
     assert events[-1].payload["error_type"] == "BackendError"
     assert "distill_and_publish_skill" in events[-1].payload["message"]
     assert "0.25" in events[-1].payload["message"]
+
+
+@pytest.mark.parametrize(
+    ("visual_hit", "has_exemplar", "n_conditions", "conditions_hold", "expected"),
+    [
+        # No exemplar -> None regardless of visual_hit / sensor conditions
+        (False, False, 0, False, None),
+        (False, False, 0, True, None),
+        (True, False, 0, False, None),
+        (True, False, 0, True, None),
+        (False, False, 2, False, None),
+        (False, False, 2, True, None),
+        (True, False, 2, False, None),
+        (True, False, 2, True, None),
+        # Exemplar present, no sensor conditions (empty set vacuously holds)
+        (True, True, 0, True, Verdict.DEFECT_CONFIRMED),
+        (True, True, 0, False, Verdict.DEFECT_CONFIRMED),
+        (False, True, 0, True, Verdict.NOT_DETECTED),
+        (False, True, 0, False, Verdict.NOT_DETECTED),
+        # Exemplar present, with sensor conditions
+        (True, True, 1, True, Verdict.DEFECT_CONFIRMED),
+        (True, True, 1, False, Verdict.SUSPECTED),
+        (False, True, 1, True, Verdict.SUSPECTED),
+        (False, True, 1, False, Verdict.NOT_DETECTED),
+    ],
+)
+def test_decide_verdict_truth_table(
+    visual_hit: bool,
+    has_exemplar: bool,
+    n_conditions: int,
+    conditions_hold: bool,
+    expected: Verdict | None,
+) -> None:
+    assert (
+        decide_verdict(
+            visual_hit=visual_hit,
+            has_exemplar=has_exemplar,
+            n_conditions=n_conditions,
+            conditions_hold=conditions_hold,
+        )
+        == expected
+    )
+
+
+@pytest.mark.asyncio
+async def test_open_ticket_approve_and_reject_event_sequences(
+    repo: Repository,
+    test_database_url: str,
+    tmp_path: Path,
+) -> None:
+    settings = _make_settings(tmp_path, test_database_url)
+    embedder = HashEmbedder()
+    reasoner = RuleReasoner()
+    ws = _seed_workspace(repo, settings, embedder)
+    harness = Harness(
+        settings,
+        repo,
+        reasoner,
+        embedder,
+        connect=_in_memory_connect(settings, repo, embedder),
+    )
+    session_id = ws["am_teach"].session_id
+    summary = "Recalibrate nozzle extrusion flow on am-teach-01."
+
+    # 1. Approved ticket
+    ok_events: list[RunEvent] = []
+    ok_requests: list[ApprovalRequest] = []
+
+    async def collect_ok(event: RunEvent) -> None:
+        ok_events.append(event)
+
+    async def approve_yes(request: ApprovalRequest) -> bool:
+        ok_requests.append(request)
+        return True
+
+    ok_res = await harness.open_ticket(
+        session_id=session_id,
+        summary=summary,
+        emit=collect_ok,
+        approve=approve_yes,
+    )
+    assert ok_res.opened is True
+    assert ok_res.ticket_id is not None
+    assert ok_res.reason is None
+    assert len(ok_requests) == 1
+    assert ok_requests[0].kind == ApprovalKind.MAINTENANCE_TICKET
+    assert ok_requests[0].tool == "open_maintenance_ticket"
+    assert ok_requests[0].risk_level == RiskLevel.L2
+    assert ok_requests[0].summary == summary
+    assert ok_requests[0].report is None
+    assert ok_requests[0].rule_md is None
+    assert ok_requests[0].previous_md is None
+
+    ok_types = [e.type for e in ok_events]
+    assert ok_types == [
+        RunEventType.RUN_STARTED,
+        RunEventType.TOOL_CALL,
+        RunEventType.APPROVAL_REQUIRED,
+        RunEventType.APPROVAL_RESOLVED,
+        RunEventType.TOOL_RESULT,
+        RunEventType.RUN_FINISHED,
+    ]
+    assert [e.seq for e in ok_events] == list(range(1, len(ok_events) + 1))
+    parsed_req = ApprovalRequest.model_validate(ok_events[2].payload)
+    assert parsed_req == ok_requests[0]
+    assert ok_events[3].payload == {
+        "approval_id": str(parsed_req.approval_id),
+        "approved": True,
+    }
+    assert ok_events[-1].payload["opened"] is True
+    assert ok_events[-1].payload["ticket_id"] == str(ok_res.ticket_id)
+
+    # 2. Rejected ticket
+    rej_events: list[RunEvent] = []
+
+    async def collect_rej(event: RunEvent) -> None:
+        rej_events.append(event)
+
+    async def approve_no(_request: ApprovalRequest) -> bool:
+        return False
+
+    rej_res = await harness.open_ticket(
+        session_id=session_id,
+        summary=summary,
+        emit=collect_rej,
+        approve=approve_no,
+    )
+    assert rej_res.opened is False
+    assert rej_res.ticket_id is None
+    assert rej_res.reason
+
+    rej_types = [e.type for e in rej_events]
+    assert rej_types == [
+        RunEventType.RUN_STARTED,
+        RunEventType.TOOL_CALL,
+        RunEventType.APPROVAL_REQUIRED,
+        RunEventType.APPROVAL_RESOLVED,
+        RunEventType.TOOL_RESULT,
+        RunEventType.RUN_FINISHED,
+    ]
+    assert rej_events[3].payload["approved"] is False
+    assert rej_events[-1].payload["opened"] is False
+    assert rej_events[-1].payload["ticket_id"] is None
+
+    ticket_logs = [
+        log
+        for log in repo.list_audit_logs(session_id=session_id)
+        if log.tool_trace.get("tool") == "open_maintenance_ticket"
+    ]
+    assert len(ticket_logs) == 2
+    assert {log.approved for log in ticket_logs} == {True, False}

@@ -14,6 +14,7 @@ TOOL_RISK: dict[str, RiskLevel] = {
     "oneshot_visual_locate": RiskLevel.L0,
     "query_sensor_and_rag": RiskLevel.L0,
     "distill_and_publish_skill": RiskLevel.L2,
+    "open_maintenance_ticket": RiskLevel.L2,
 }
 
 _RISK_RANK: dict[RiskLevel, int] = {

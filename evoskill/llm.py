@@ -42,6 +42,22 @@ _VERDICT_DESCRIPTIONS: dict[Verdict, str] = {
 }
 
 
+def _has_sensor_evidence(sensor: SensorSummary | None) -> bool:
+    """Return True when the session has recorded readings with at least one anomalous metric."""
+    return (
+        sensor is not None
+        and sensor.n_readings > 0
+        and any(item.anomalous for item in sensor.metrics)
+    )
+
+
+def _describe_verdict(answer: InspectionAnswer) -> str:
+    """Return verdict wording consistent with whether sensor conditions were evidenced."""
+    if answer.verdict == Verdict.DEFECT_CONFIRMED and not _has_sensor_evidence(answer.sensor):
+        return "視覺定位命中（此技能無感測條件），確認為瑕疵。"
+    return _VERDICT_DESCRIPTIONS[answer.verdict]
+
+
 def _describe_metric_direction(item: MetricSummary) -> str:
     """Return a human-readable anomaly direction for a MetricSummary."""
     if item.normal_high is not None and item.mean > item.normal_high:
@@ -337,7 +353,7 @@ class RuleReasoner:
 
     async def compose_answer(self, answer: InspectionAnswer) -> str:
         verdict_label = _VERDICT_LABELS[answer.verdict]
-        verdict_summary = _VERDICT_DESCRIPTIONS[answer.verdict]
+        verdict_summary = _describe_verdict(answer)
         skills_text = "、".join(answer.skill_names) if answer.skill_names else "無"
 
         lines: list[str] = [
@@ -368,6 +384,8 @@ class RuleReasoner:
                 lines.append(
                     f"感測檢核（共 {answer.sensor.n_readings} 筆讀值）：" + "；".join(parts)
                 )
+            elif answer.sensor.n_readings == 0:
+                lines.append("感測檢核：無感測讀值（0 筆）。")
             else:
                 lines.append(
                     f"感測檢核（共 {answer.sensor.n_readings} 筆讀值）：無異常指標。"
@@ -459,6 +477,7 @@ class LlmReasoner:
 
     async def compose_answer(self, answer: InspectionAnswer) -> str:
         verdict_label = _VERDICT_LABELS[answer.verdict]
+        verdict_summary = _describe_verdict(answer)
         skills_text = "、".join(answer.skill_names) if answer.skill_names else "無"
         citations_block = (
             "\n".join(
@@ -473,18 +492,25 @@ class LlmReasoner:
             answer.detection.model_dump(mode="json") if answer.detection else "無"
         )
         sensor_text = answer.sensor.model_dump(mode="json") if answer.sensor else "無"
+        no_sensor_note = (
+            "\n注意：此檢驗無感測條件，若為確認瑕疵請說明「視覺定位命中（此技能無感測條件）」，"
+            "不得寫成感測條件成立。"
+            if answer.verdict == Verdict.DEFECT_CONFIRMED
+            and not _has_sensor_evidence(answer.sensor)
+            else ""
+        )
         prompt = (
             "請以繁體中文撰寫簡潔的製造檢驗摘要，"
             "並保留判定值、技能名稱、感測指標名稱與文件標題原文。\n"
-            f"判定結果：{verdict_label}（{answer.verdict.value}）\n"
+            f"判定結果：{verdict_label}（{answer.verdict.value}）— {verdict_summary}\n"
             f"使用技能：{skills_text}\n"
             f"視覺定位：{detection_text}\n"
             f"感測摘要：{sensor_text}\n"
             f"引用文件：\n{citations_block}\n"
             "請說明判定結果（含中文名稱與原始判定值）、使用的技能、關鍵證據，"
-            "並列出每筆引用文件的標題與頁碼。"
+            f"並列出每筆引用文件的標題與頁碼。{no_sensor_note}"
         )
-        return await self._complete(prompt, is_complex=True)
+        return await self._complete(prompt, is_complex=False)
 
 
 def _build_rule_reasoner(_settings: Settings) -> Reasoner:

@@ -21,6 +21,8 @@ from pydantic import TypeAdapter
 from evoskill.api import MAX_UPLOAD_BYTES, create_app
 from evoskill.config import Settings, storage_path, storage_uri
 from evoskill.domain import (
+    ApprovalKind,
+    ApprovalRequest,
     AuditLog,
     BBox,
     Detection,
@@ -497,6 +499,9 @@ async def test_distill_approve_publishes_skill_and_subsequent_inspect_detects(
                 ev = RunEvent.model_validate_json(line[len("data: ") :])
                 events.append(ev)
                 if ev.type == RunEventType.APPROVAL_REQUIRED:
+                    parsed_req = ApprovalRequest.model_validate(ev.payload)
+                    assert parsed_req.kind == ApprovalKind.PUBLISH_SKILL
+                    assert parsed_req.previous_md is None
                     approval_id = str(ev.payload["approval_id"])
                     assert "report" in ev.payload
                     assert "rule_md" in ev.payload
@@ -818,3 +823,97 @@ async def test_upload_session_rejects_overflow_and_nan_csv_without_side_effects(
 
     after_images = sorted(p.name for p in images_dir.iterdir())
     assert after_images == before_images
+
+
+@pytest.mark.asyncio
+async def test_open_maintenance_ticket_sse_approve_and_audit_log(
+    repo: Repository,
+    test_database_url: str,
+    tmp_path: Path,
+) -> None:
+    settings = _make_settings(tmp_path, test_database_url)
+    embedder = HashEmbedder()
+    ws = _seed_api_workspace(repo, settings, embedder)
+    app = _build_test_app(repo, settings, embedder)
+    session_id = ws["teach_session"].session_id
+    summary = "Schedule nozzle extrusion inspection and flow calibration."
+
+    async with httpx.AsyncClient(
+        transport=_StreamingASGITransport(app=app),
+        base_url="http://testserver",
+    ) as client:
+        # Invalid requests return 422 / 404 synchronously
+        blank_resp = await client.post(
+            "/api/tickets",
+            json={"session_id": str(session_id), "summary": "   "},
+        )
+        assert blank_resp.status_code == 422
+        assert blank_resp.json()["error"]["type"] == "ValidationError"
+
+        missing_resp = await client.post(
+            "/api/tickets",
+            json={"session_id": str(uuid4()), "summary": summary},
+        )
+        assert missing_resp.status_code == 404
+        assert missing_resp.json()["error"]["type"] == "NotFoundError"
+
+        # Valid ticket request -> SSE approval_required (maintenance_ticket) -> approve -> finished
+        ticket_resp = await client.post(
+            "/api/tickets",
+            json={"session_id": str(session_id), "summary": summary},
+        )
+        assert ticket_resp.status_code == 200
+        run_id = ticket_resp.json()["run_id"]
+
+        events: list[RunEvent] = []
+        approval_id: str | None = None
+
+        async with client.stream("GET", f"/api/runs/{run_id}/events") as resp:
+            assert resp.status_code == 200
+            async for line in resp.aiter_lines():
+                if not line:
+                    continue
+                ev = RunEvent.model_validate_json(line[len("data: ") :])
+                events.append(ev)
+                if ev.type == RunEventType.APPROVAL_REQUIRED:
+                    parsed_req = ApprovalRequest.model_validate(ev.payload)
+                    assert parsed_req.kind == ApprovalKind.MAINTENANCE_TICKET
+                    assert parsed_req.tool == "open_maintenance_ticket"
+                    assert parsed_req.risk_level == RiskLevel.L2
+                    assert parsed_req.summary == summary
+                    assert parsed_req.report is None
+                    assert parsed_req.rule_md is None
+                    assert parsed_req.previous_md is None
+                    approval_id = str(parsed_req.approval_id)
+                    approve_resp = await client.post(
+                        f"/api/approvals/{approval_id}",
+                        json={"approved": True},
+                    )
+                    assert approve_resp.status_code == 204
+
+        assert approval_id is not None
+        event_types = [ev.type for ev in events]
+        idx_req = event_types.index(RunEventType.APPROVAL_REQUIRED)
+        idx_res = event_types.index(RunEventType.APPROVAL_RESOLVED)
+        idx_fin = event_types.index(RunEventType.RUN_FINISHED)
+        assert idx_req < idx_res < idx_fin
+        assert events[idx_res].payload == {"approval_id": approval_id, "approved": True}
+        assert events[idx_fin].payload["mode"] == "ticket"
+        assert events[idx_fin].payload["opened"] is True
+        ticket_id = events[idx_fin].payload["ticket_id"]
+        assert UUID(ticket_id)
+
+        logs_resp = await client.get(
+            "/api/audit-logs",
+            params={"session_id": str(session_id)},
+        )
+        assert logs_resp.status_code == 200
+        logs = TypeAdapter(list[AuditLog]).validate_python(logs_resp.json())
+        ticket_logs = [
+            log for log in logs if log.tool_trace.get("tool") == "open_maintenance_ticket"
+        ]
+        assert len(ticket_logs) == 1
+        assert ticket_logs[0].risk_level == RiskLevel.L2
+        assert ticket_logs[0].approved is True
+        assert ticket_logs[0].tool_trace["result"]["ticket_id"] == ticket_id
+        assert ticket_logs[0].tool_trace["result"]["summary"] == summary

@@ -1,0 +1,983 @@
+{
+  "evaluation_type": "evidence_source_ablation",
+  "note": "Evidence-source ablation (C0-C3) on the local mini-slice; not equivalent to the proposal's B1-B5 baselines.",
+  "generated_at": "2026-11-28T03:42:08.507700+00:00",
+  "settings": {
+    "embedder": "openai",
+    "reasoner": "rule",
+    "vision_backend": "template",
+    "vision_backend_by_process": {
+      "assembly": "patchcore"
+    }
+  },
+  "configs": {
+    "C0": "No Skill (all inconclusive)",
+    "C1": "Sensor only (visual_hit=False)",
+    "C2": "Visual only (n_conditions=0)",
+    "C3": "Full (visual + sensor)"
+  },
+  "distilled_skills": [
+    {
+      "process_type": "am",
+      "asset_code": "am-teach-01",
+      "skill_name": "over-extrusion",
+      "version": "1.0.0",
+      "tokens_before": 206,
+      "tokens_after": 206,
+      "tokens_saved": 0,
+      "cp_score": 16.99,
+      "n_sensor_conditions": 1
+    },
+    {
+      "process_type": "assembly",
+      "asset_code": "assembly-teach-01",
+      "skill_name": "splicing-connector-anomaly",
+      "version": "1.0.0",
+      "tokens_before": 194,
+      "tokens_after": 194,
+      "tokens_saved": 0,
+      "cp_score": 12.89,
+      "n_sensor_conditions": 0
+    }
+  ],
+  "by_process": {
+    "am": {
+      "C0": {
+        "total": 12,
+        "accuracy": 0.0,
+        "confusion": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "inconclusive": 12
+        },
+        "defect_total": 6,
+        "defect_visual_hits": 0,
+        "defect_visual_hit_rate": 0.0,
+        "good_total": 6,
+        "good_visual_hits": 0,
+        "good_visual_hit_rate": 0.0
+      },
+      "C1": {
+        "total": 12,
+        "accuracy": 1.0,
+        "confusion": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 6,
+          "fn": 0,
+          "inconclusive": 0
+        },
+        "defect_total": 6,
+        "defect_visual_hits": 0,
+        "defect_visual_hit_rate": 0.0,
+        "good_total": 6,
+        "good_visual_hits": 0,
+        "good_visual_hit_rate": 0.0
+      },
+      "C2": {
+        "total": 12,
+        "accuracy": 0.4166666666666667,
+        "confusion": {
+          "tp": 1,
+          "fp": 2,
+          "tn": 4,
+          "fn": 5,
+          "inconclusive": 0
+        },
+        "defect_total": 6,
+        "defect_visual_hits": 1,
+        "defect_visual_hit_rate": 0.16666666666666666,
+        "good_total": 6,
+        "good_visual_hits": 2,
+        "good_visual_hit_rate": 0.3333333333333333
+      },
+      "C3": {
+        "total": 12,
+        "accuracy": 0.8333333333333334,
+        "confusion": {
+          "tp": 6,
+          "fp": 2,
+          "tn": 4,
+          "fn": 0,
+          "inconclusive": 0
+        },
+        "defect_total": 6,
+        "defect_visual_hits": 1,
+        "defect_visual_hit_rate": 0.16666666666666666,
+        "good_total": 6,
+        "good_visual_hits": 2,
+        "good_visual_hit_rate": 0.3333333333333333
+      }
+    },
+    "assembly": {
+      "C0": {
+        "total": 20,
+        "accuracy": 0.0,
+        "confusion": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "inconclusive": 20
+        },
+        "defect_total": 10,
+        "defect_visual_hits": 0,
+        "defect_visual_hit_rate": 0.0,
+        "good_total": 10,
+        "good_visual_hits": 0,
+        "good_visual_hit_rate": 0.0
+      },
+      "C1": {
+        "total": 20,
+        "accuracy": 0.5,
+        "confusion": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 10,
+          "fn": 10,
+          "inconclusive": 0
+        },
+        "defect_total": 10,
+        "defect_visual_hits": 0,
+        "defect_visual_hit_rate": 0.0,
+        "good_total": 10,
+        "good_visual_hits": 0,
+        "good_visual_hit_rate": 0.0
+      },
+      "C2": {
+        "total": 20,
+        "accuracy": 0.75,
+        "confusion": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 10,
+          "fn": 5,
+          "inconclusive": 0
+        },
+        "defect_total": 10,
+        "defect_visual_hits": 5,
+        "defect_visual_hit_rate": 0.5,
+        "good_total": 10,
+        "good_visual_hits": 0,
+        "good_visual_hit_rate": 0.0
+      },
+      "C3": {
+        "total": 20,
+        "accuracy": 0.75,
+        "confusion": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 10,
+          "fn": 5,
+          "inconclusive": 0
+        },
+        "defect_total": 10,
+        "defect_visual_hits": 5,
+        "defect_visual_hit_rate": 0.5,
+        "good_total": 10,
+        "good_visual_hits": 0,
+        "good_visual_hit_rate": 0.0
+      }
+    }
+  },
+  "overall": {
+    "C0": {
+      "total": 32,
+      "accuracy": 0.0,
+      "confusion": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 0,
+        "fn": 0,
+        "inconclusive": 32
+      },
+      "defect_total": 16,
+      "defect_visual_hits": 0,
+      "defect_visual_hit_rate": 0.0,
+      "good_total": 16,
+      "good_visual_hits": 0,
+      "good_visual_hit_rate": 0.0
+    },
+    "C1": {
+      "total": 32,
+      "accuracy": 0.6875,
+      "confusion": {
+        "tp": 6,
+        "fp": 0,
+        "tn": 16,
+        "fn": 10,
+        "inconclusive": 0
+      },
+      "defect_total": 16,
+      "defect_visual_hits": 0,
+      "defect_visual_hit_rate": 0.0,
+      "good_total": 16,
+      "good_visual_hits": 0,
+      "good_visual_hit_rate": 0.0
+    },
+    "C2": {
+      "total": 32,
+      "accuracy": 0.625,
+      "confusion": {
+        "tp": 6,
+        "fp": 2,
+        "tn": 14,
+        "fn": 10,
+        "inconclusive": 0
+      },
+      "defect_total": 16,
+      "defect_visual_hits": 6,
+      "defect_visual_hit_rate": 0.375,
+      "good_total": 16,
+      "good_visual_hits": 2,
+      "good_visual_hit_rate": 0.125
+    },
+    "C3": {
+      "total": 32,
+      "accuracy": 0.78125,
+      "confusion": {
+        "tp": 11,
+        "fp": 2,
+        "tn": 14,
+        "fn": 5,
+        "inconclusive": 0
+      },
+      "defect_total": 16,
+      "defect_visual_hits": 6,
+      "defect_visual_hit_rate": 0.375,
+      "good_total": 16,
+      "good_visual_hits": 2,
+      "good_visual_hit_rate": 0.125
+    }
+  },
+  "injected_tokens": {
+    "overall": {
+      "min": 380,
+      "max": 392,
+      "mean": 384.5,
+      "samples": 32
+    },
+    "by_process": {
+      "am": {
+        "min": 392,
+        "max": 392,
+        "mean": 392.0,
+        "samples": 12
+      },
+      "assembly": {
+        "min": 380,
+        "max": 380,
+        "mean": 380.0,
+        "samples": 20
+      }
+    }
+  },
+  "samples": [
+    {
+      "asset_code": "am-eval-01",
+      "process_type": "am",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.5391599535942078,
+      "n_conditions": 1,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "suspected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "suspected",
+        "C2": "not_detected",
+        "C3": "suspected"
+      }
+    },
+    {
+      "asset_code": "am-eval-02",
+      "process_type": "am",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.4631032943725586,
+      "n_conditions": 1,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "suspected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "suspected",
+        "C2": "not_detected",
+        "C3": "suspected"
+      }
+    },
+    {
+      "asset_code": "am-eval-03",
+      "process_type": "am",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.5453827977180481,
+      "n_conditions": 1,
+      "conditions_hold": false,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "am-eval-04",
+      "process_type": "am",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 0.6729136109352112,
+      "n_conditions": 1,
+      "conditions_hold": false,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "suspected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "defect_confirmed",
+        "C3": "suspected"
+      }
+    },
+    {
+      "asset_code": "am-eval-05",
+      "process_type": "am",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.5731020569801331,
+      "n_conditions": 1,
+      "conditions_hold": false,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "am-eval-06",
+      "process_type": "am",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.3866478502750397,
+      "n_conditions": 1,
+      "conditions_hold": false,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "am-eval-07",
+      "process_type": "am",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 0.6883586645126343,
+      "n_conditions": 1,
+      "conditions_hold": false,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "suspected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "defect_confirmed",
+        "C3": "suspected"
+      }
+    },
+    {
+      "asset_code": "am-eval-08",
+      "process_type": "am",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.46703770756721497,
+      "n_conditions": 1,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "suspected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "suspected",
+        "C2": "not_detected",
+        "C3": "suspected"
+      }
+    },
+    {
+      "asset_code": "am-eval-09",
+      "process_type": "am",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.5430701971054077,
+      "n_conditions": 1,
+      "conditions_hold": false,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "am-eval-10",
+      "process_type": "am",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.5177474021911621,
+      "n_conditions": 1,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "suspected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "suspected",
+        "C2": "not_detected",
+        "C3": "suspected"
+      }
+    },
+    {
+      "asset_code": "am-eval-11",
+      "process_type": "am",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.565104603767395,
+      "n_conditions": 1,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "suspected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "suspected",
+        "C2": "not_detected",
+        "C3": "suspected"
+      }
+    },
+    {
+      "asset_code": "am-eval-12",
+      "process_type": "am",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 0.8363673090934753,
+      "n_conditions": 1,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "over-extrusion"
+      ],
+      "injected_skill_tokens": 392,
+      "actual_verdict": "defect_confirmed",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "suspected",
+        "C2": "defect_confirmed",
+        "C3": "defect_confirmed"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-01",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.26982412159927976,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-02",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.29349841571462904,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-03",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 1.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "defect_confirmed",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "defect_confirmed",
+        "C3": "defect_confirmed"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-04",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-05",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.4521114331036365,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-06",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.20620499440302428,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-07",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 0.8663728471365945,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "defect_confirmed",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "defect_confirmed",
+        "C3": "defect_confirmed"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-08",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-09",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.22497410862240397,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-10",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 1.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "defect_confirmed",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "defect_confirmed",
+        "C3": "defect_confirmed"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-11",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.1880373027267989,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-12",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 1.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "defect_confirmed",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "defect_confirmed",
+        "C3": "defect_confirmed"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-13",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.5023046892623648,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-14",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.10802188448065751,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-15",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-16",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.30253492962890777,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-17",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.03661660861361765,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-18",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.1447890802256869,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-19",
+      "process_type": "assembly",
+      "truth": "defect",
+      "has_exemplar": true,
+      "visual_hit": true,
+      "visual_score": 1.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "defect_confirmed",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "defect_confirmed",
+        "C3": "defect_confirmed"
+      }
+    },
+    {
+      "asset_code": "assembly-eval-20",
+      "process_type": "assembly",
+      "truth": "good",
+      "has_exemplar": true,
+      "visual_hit": false,
+      "visual_score": 0.0,
+      "n_conditions": 0,
+      "conditions_hold": true,
+      "injected_skill_names": [
+        "general-inspection",
+        "splicing-connector-anomaly"
+      ],
+      "injected_skill_tokens": 380,
+      "actual_verdict": "not_detected",
+      "verdicts": {
+        "C0": "inconclusive",
+        "C1": "not_detected",
+        "C2": "not_detected",
+        "C3": "not_detected"
+      }
+    }
+  ]
+}

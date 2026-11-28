@@ -6,6 +6,7 @@ import math
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import psycopg
 import pytest
 
 from evoskill.domain import (
@@ -257,6 +258,97 @@ def test_rag_chunks_cosine_similarity_ranking(repo: Repository) -> None:
 
     top2 = repo.search_chunks(query, top_k=2)
     assert len(top2) == 2
+
+
+def _cos_vec(cos_sim: float) -> list[float]:
+    vec = [0.0] * TEXT_DIM
+    vec[0] = cos_sim
+    vec[1] = math.sqrt(max(0.0, 1.0 - cos_sim * cos_sim))
+    return vec
+
+
+def test_rag_chunks_hybrid_rrf_ranking_and_edge_cases(
+    repo: Repository,
+    test_database_url: str,
+) -> None:
+    with psycopg.connect(test_database_url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT indexname FROM pg_indexes "
+                "WHERE tablename = 'rag_chunks' AND indexname = 'idx_rag_chunks_content_fts'"
+            )
+            assert cur.fetchone() is not None
+
+    query = _unit_vec(TEXT_DIM, 0)
+    entries = [
+        ("NIST.AMS.300-1", 1, "Nozzle thermal profile calibration step one.", 0.96),
+        ("NIST.AMS.300-1", 2, "Nozzle thermal profile calibration step two.", 0.92),
+        ("NIST.AMS.300-1", 3, "Nozzle thermal profile calibration step three.", 0.88),
+        ("NIST.AMS.300-1", 4, "Extrusion feed rate monitoring baseline.", 0.82),
+        ("NIST.AMS.300-1", 5, "Bed leveling check procedure for polymer printing.", 0.76),
+        (
+            "NIST.AMS.200-2",
+            9,
+            "Rare diagnostic signature zxqthermalspike observed in hotend cartridge.",
+            0.12,
+        ),
+    ]
+    chunks_with_embs: list[tuple[RagChunk, list[float]]] = []
+    expected_cos: dict[object, float] = {}
+    for title, page_no, text, cos_sim in entries:
+        chunk = RagChunk(
+            chunk_id=uuid4(),
+            doc_title=title,
+            page_no=page_no,
+            content_text=text,
+        )
+        chunks_with_embs.append((chunk, _cos_vec(cos_sim)))
+        expected_cos[chunk.chunk_id] = cos_sim
+
+    repo.add_chunks(chunks_with_embs)
+    rare_chunk = chunks_with_embs[-1][0]
+
+    # 1. Pure vector search (no query_text): low-vector rare chunk is NOT in top_k=3
+    pure_hits = repo.search_chunks(query, top_k=3)
+    assert len(pure_hits) == 3
+    assert rare_chunk.chunk_id not in [hit.chunk.chunk_id for hit in pure_hits]
+
+    # 2. Hybrid search with rare keyword promotes rare_chunk into top_k=3
+    hybrid_hits = repo.search_chunks(query, top_k=3, query_text="zxqthermalspike")
+    assert len(hybrid_hits) == 3
+    assert rare_chunk.chunk_id in [hit.chunk.chunk_id for hit in hybrid_hits]
+
+    # 3. RagHit.similarity remains exact cosine similarity (not RRF score)
+    for hit in hybrid_hits:
+        assert math.isclose(hit.similarity, expected_cos[hit.chunk.chunk_id], abs_tol=1e-5)
+
+    # 4. Hybrid search with zero full-text matches returns identical results to pure vector
+    no_fts_hits = repo.search_chunks(
+        query, top_k=3, query_text="unmatchedraretoken999999"
+    )
+    assert [hit.chunk.chunk_id for hit in no_fts_hits] == [
+        hit.chunk.chunk_id for hit in pure_hits
+    ]
+    for h_no_fts, h_pure in zip(no_fts_hits, pure_hits, strict=True):
+        assert math.isclose(h_no_fts.similarity, h_pure.similarity, abs_tol=1e-6)
+
+    # 5. Special characters (quotes, &, |, !, :) do not cause SQL/tsquery errors
+    for tricky_query in (
+        "'\" & | ! : () * <> ; -- DROP TABLE rag_chunks;",
+        "& | ! : '\"'",
+        "   ",
+    ):
+        tricky_hits = repo.search_chunks(query, top_k=3, query_text=tricky_query)
+        assert len(tricky_hits) == 3
+
+    tricky_match_hits = repo.search_chunks(
+        query, top_k=3, query_text="zxqthermalspike 'quoted' & | ! :"
+    )
+    assert len(tricky_match_hits) == 3
+    assert any(
+        math.isclose(hit.similarity, expected_cos[hit.chunk.chunk_id], abs_tol=1e-5)
+        for hit in tricky_match_hits
+    )
 
 
 def test_skill_registry_latest_semver_only(repo: Repository) -> None:

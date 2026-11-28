@@ -58,6 +58,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_rag_chunks_doc_page_content
 CREATE INDEX IF NOT EXISTS idx_rag_chunks_text_emb
     ON rag_chunks USING hnsw (text_emb vector_cosine_ops);
 
+CREATE INDEX IF NOT EXISTS idx_rag_chunks_content_fts
+    ON rag_chunks USING gin (to_tsvector('simple', content_text));
+
 CREATE TABLE IF NOT EXISTS skill_registry (
     skill_id uuid PRIMARY KEY,
     name text NOT NULL,

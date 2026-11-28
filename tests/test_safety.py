@@ -11,10 +11,12 @@ def test_tool_risk_and_default_l3() -> None:
         "oneshot_visual_locate": RiskLevel.L0,
         "query_sensor_and_rag": RiskLevel.L0,
         "distill_and_publish_skill": RiskLevel.L2,
+        "open_maintenance_ticket": RiskLevel.L2,
     }
     assert risk_of("oneshot_visual_locate") == RiskLevel.L0
     assert risk_of("query_sensor_and_rag") == RiskLevel.L0
     assert risk_of("distill_and_publish_skill") == RiskLevel.L2
+    assert risk_of("open_maintenance_ticket") == RiskLevel.L2
     assert risk_of("unknown_dangerous_tool") == RiskLevel.L3
     assert risk_of("") == RiskLevel.L3
 

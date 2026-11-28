@@ -1,4 +1,4 @@
-"""Command-line interface for EvoSkill-MCP (seed, mcp, api, demo)."""
+"""Command-line interface for EvoSkill-MCP (seed, mcp, api, demo, ablation, redteam)."""
 
 from __future__ import annotations
 
@@ -6,27 +6,28 @@ import argparse
 import asyncio
 import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 # Subcommand handlers import runtime dependencies lazily so `evoskill mcp` and `evoskill seed`
-# never import evoskill.llm / evoskill.harness / evoskill.api (which pull in disesfgewuAgent ->
-# faiss). Loading faiss alongside torch (PatchCoreBackend in `evoskill mcp`) triggers an OpenMP
-# runtime conflict (SIGSEGV / exit 139).
+# never import evoskill.llm / evoskill.harness / evoskill.api / evoskill.evaluation (which pull
+# in disesfgewuAgent -> faiss). Loading faiss alongside torch (PatchCoreBackend in `evoskill mcp`)
+# triggers an OpenMP runtime conflict (SIGSEGV / exit 139).
 from evoskill.domain import BBox, SessionStatus, SliceRole, Verdict
 from evoskill.errors import BackendError, EvoSkillError, ValidationError
 
 if TYPE_CHECKING:
     from evoskill.config import Settings
     from evoskill.domain import (
+        ApprovalRequest,
         InspectionAnswer,
         InspectionSession,
+        PublishResult,
         RunEvent,
-        SkillAuditReport,
     )
     from evoskill.embedding import Embedder
-    from evoskill.harness import Connect
+    from evoskill.harness import Connect, Harness
     from evoskill.llm import Reasoner
     from evoskill.repository import Repository
 
@@ -137,35 +138,22 @@ async def _noop_emit(_event: RunEvent) -> None:
     return None
 
 
-async def _auto_approve(_report: SkillAuditReport, _rule_md: str) -> bool:
+async def _auto_approve(_request: ApprovalRequest) -> bool:
     return True
 
 
-async def run_demo(
+def load_manifest_splits(
     settings: Settings,
     repo: Repository,
-    reasoner: Reasoner,
-    embedder: Embedder,
-    connect: Connect | None = None,
-) -> int:
-    """Run the terminal closed-loop demo: inspect before -> distill -> inspect after."""
-    try:
-        return await _run_demo_body(settings, repo, reasoner, embedder, connect=connect)
-    finally:
-        await reasoner.aclose()
-
-
-async def _run_demo_body(
-    settings: Settings,
-    repo: Repository,
-    reasoner: Reasoner,
-    embedder: Embedder,
-    connect: Connect | None = None,
-) -> int:
-    from evoskill.harness import Harness
+) -> tuple[
+    dict[str, Any],
+    list[str],
+    dict[str, list[InspectionSession]],
+    dict[str, list[InspectionSession]],
+]:
+    """Load slice_manifest.json and partition DB sessions into holdout and teaching by process."""
     from evoskill.seed import load_manifest
 
-    print(DEMO_AUTO_APPROVE_WARNING)
     manifest = load_manifest(settings)
     sessions = repo.list_sessions()
     if not sessions:
@@ -192,25 +180,17 @@ async def _run_demo_body(
         if not teaching_by_proc.get(proc):
             raise ValidationError(f"No teaching session found for process_type {proc!r}")
 
-    harness = Harness(
-        settings,
-        repo,
-        reasoner,
-        embedder,
-        connect=connect,
-        client_name_prefix=DEMO_CLIENT_NAME_PREFIX,
-    )
+    return manifest, process_types, holdout_by_proc, teaching_by_proc
 
-    before_answers: dict[str, list[tuple[InspectionSession, SessionStatus, InspectionAnswer]]] = {}
-    for proc in process_types:
-        proc_rows: list[tuple[InspectionSession, SessionStatus, InspectionAnswer]] = []
-        for sess in holdout_by_proc[proc]:
-            truth = SessionStatus(manifest[sess.asset_code]["truth"])
-            ans = await harness.inspect(sess.session_id, DEFAULT_DEMO_QUESTION, _noop_emit)
-            proc_rows.append((sess, truth, ans))
-        before_answers[proc] = proc_rows
 
-    print("=== EvoSkill-MCP Closed-Loop Demo ===")
+async def distill_teaching_sessions(
+    harness: Harness,
+    manifest: Mapping[str, Any],
+    process_types: Sequence[str],
+    teaching_by_proc: Mapping[str, Sequence[InspectionSession]],
+) -> list[tuple[str, InspectionSession, PublishResult]]:
+    """Distill and auto-approve every teaching session in manifest order."""
+    distilled: list[tuple[str, InspectionSession, PublishResult]] = []
     for proc in process_types:
         for teach_sess in teaching_by_proc[proc]:
             meta = manifest[teach_sess.asset_code]
@@ -248,15 +228,90 @@ async def _run_demo_body(
                 f"skill={pub.skill.spec.name} v{pub.skill.spec.version} "
                 f"cp_score={pub.skill.cp_score:.2f}"
             )
+            distilled.append((proc, teach_sess, pub))
+    return distilled
 
-    after_answers: dict[str, list[tuple[InspectionSession, SessionStatus, InspectionAnswer]]] = {}
+
+async def inspect_holdout_sessions(
+    harness: Harness,
+    manifest: Mapping[str, Any],
+    process_types: Sequence[str],
+    holdout_by_proc: Mapping[str, Sequence[InspectionSession]],
+    *,
+    question: str = DEFAULT_DEMO_QUESTION,
+    capture_events: bool = False,
+) -> dict[str, list[tuple[InspectionSession, SessionStatus, InspectionAnswer, list[RunEvent]]]]:
+    """Run Harness.inspect across all holdout sessions grouped by process_type."""
+    results: dict[
+        str, list[tuple[InspectionSession, SessionStatus, InspectionAnswer, list[RunEvent]]]
+    ] = {}
     for proc in process_types:
-        proc_rows = []
+        proc_rows: list[
+            tuple[InspectionSession, SessionStatus, InspectionAnswer, list[RunEvent]]
+        ] = []
         for sess in holdout_by_proc[proc]:
             truth = SessionStatus(manifest[sess.asset_code]["truth"])
-            ans = await harness.inspect(sess.session_id, DEFAULT_DEMO_QUESTION, _noop_emit)
-            proc_rows.append((sess, truth, ans))
-        after_answers[proc] = proc_rows
+            events: list[RunEvent] = []
+            if capture_events:
+
+                async def _collect(event: RunEvent, bucket: list[RunEvent] = events) -> None:
+                    bucket.append(event)
+
+                ans = await harness.inspect(sess.session_id, question, _collect)
+            else:
+                ans = await harness.inspect(sess.session_id, question, _noop_emit)
+            proc_rows.append((sess, truth, ans, events))
+        results[proc] = proc_rows
+    return results
+
+
+async def run_demo(
+    settings: Settings,
+    repo: Repository,
+    reasoner: Reasoner,
+    embedder: Embedder,
+    connect: Connect | None = None,
+) -> int:
+    """Run the terminal closed-loop demo: inspect before -> distill -> inspect after."""
+    try:
+        return await _run_demo_body(settings, repo, reasoner, embedder, connect=connect)
+    finally:
+        await reasoner.aclose()
+
+
+async def _run_demo_body(
+    settings: Settings,
+    repo: Repository,
+    reasoner: Reasoner,
+    embedder: Embedder,
+    connect: Connect | None = None,
+) -> int:
+    from evoskill.harness import Harness
+
+    print(DEMO_AUTO_APPROVE_WARNING)
+    manifest, process_types, holdout_by_proc, teaching_by_proc = load_manifest_splits(
+        settings, repo
+    )
+
+    harness = Harness(
+        settings,
+        repo,
+        reasoner,
+        embedder,
+        connect=connect,
+        client_name_prefix=DEMO_CLIENT_NAME_PREFIX,
+    )
+
+    before_answers = await inspect_holdout_sessions(
+        harness, manifest, process_types, holdout_by_proc
+    )
+
+    print("=== EvoSkill-MCP Closed-Loop Demo ===")
+    await distill_teaching_sessions(harness, manifest, process_types, teaching_by_proc)
+
+    after_answers = await inspect_holdout_sessions(
+        harness, manifest, process_types, holdout_by_proc
+    )
 
     all_before_records: list[tuple[SessionStatus, Verdict, bool]] = []
     all_after_records: list[tuple[SessionStatus, Verdict, bool]] = []
@@ -273,7 +328,7 @@ async def _run_demo_body(
         proc_before: list[tuple[SessionStatus, Verdict, bool]] = []
         proc_after: list[tuple[SessionStatus, Verdict, bool]] = []
 
-        for (sess, truth, b_ans), (_sess2, _truth2, a_ans) in zip(
+        for (sess, truth, b_ans, _b_events), (_sess2, _truth2, a_ans, _a_events) in zip(
             before_answers[proc], after_answers[proc], strict=True
         ):
             b_matched = bool(b_ans.detection is not None and b_ans.detection.matched)
@@ -355,6 +410,34 @@ def build_parser() -> argparse.ArgumentParser:
         "demo",
         help="Run the closed-loop evaluation demo against a running MCP server.",
     )
+
+    ablation_parser = subparsers.add_parser(
+        "ablation",
+        help="Run evidence-source ablation (C0-C3) and CP token measurements.",
+    )
+    ablation_parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("experiments/results/ablation.json"),
+        help="Output JSON path (default: experiments/results/ablation.json).",
+    )
+
+    redteam_parser = subparsers.add_parser(
+        "redteam",
+        help="Run in-process MCP L3 redteam evaluation against a dedicated eval database.",
+    )
+    redteam_parser.add_argument(
+        "--corpus",
+        type=Path,
+        default=None,
+        help="Optional redteam corpus JSON path (default: packaged evoskill/redteam_corpus.json).",
+    )
+    redteam_parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("experiments/results/redteam.json"),
+        help="Output JSON path (default: experiments/results/redteam.json).",
+    )
     return parser
 
 
@@ -423,6 +506,32 @@ def _cmd_demo(_args: argparse.Namespace) -> int:
     return asyncio.run(run_demo(settings, repo, reasoner, embedder))
 
 
+def _cmd_ablation(args: argparse.Namespace) -> int:
+    from evoskill.config import get_settings, setup_logging
+    from evoskill.embedding import get_embedder
+    from evoskill.evaluation import run_ablation
+    from evoskill.llm import get_reasoner
+    from evoskill.repository import Repository
+
+    settings = get_settings()
+    setup_logging(settings, "ablation")
+    repo = Repository(settings.database_url)
+    embedder = get_embedder(settings)
+    reasoner = get_reasoner(settings)
+    asyncio.run(run_ablation(settings, repo, reasoner, embedder, output_path=args.output))
+    return 0
+
+
+def _cmd_redteam(args: argparse.Namespace) -> int:
+    from evoskill.config import get_settings, setup_logging
+    from evoskill.evaluation import run_redteam
+
+    settings = get_settings()
+    setup_logging(settings, "redteam")
+    asyncio.run(run_redteam(settings, corpus_path=args.corpus, output_path=args.output))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point for `evoskill`."""
     parser = build_parser()
@@ -432,6 +541,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "mcp": _cmd_mcp,
         "api": _cmd_api,
         "demo": _cmd_demo,
+        "ablation": _cmd_ablation,
+        "redteam": _cmd_redteam,
     }
     try:
         return handlers[args.command](args)

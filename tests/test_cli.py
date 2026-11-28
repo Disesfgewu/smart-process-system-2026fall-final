@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import mcp.types as types
 import pytest
@@ -21,15 +22,18 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from evoskill.cli import (
     DEMO_AUTO_APPROVE_WARNING,
     DEMO_CLIENT_NAME_PREFIX,
+    _auto_approve,
+    _cmd_ablation,
     _cmd_api,
     _cmd_demo,
+    _cmd_redteam,
     _cmd_seed,
     build_parser,
     run_demo,
     score_predictions,
 )
 from evoskill.config import _MANAGED_HANDLER_ATTR, Settings
-from evoskill.domain import RiskLevel, SessionStatus, Verdict
+from evoskill.domain import ApprovalKind, ApprovalRequest, RiskLevel, SessionStatus, Verdict
 from evoskill.embedding import HashEmbedder
 from evoskill.errors import NotFoundError, ValidationError
 from evoskill.harness import Connect, ElicitationFn
@@ -41,12 +45,14 @@ from evoskill.seed import TlCaxtonSource, seed
 FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
 
 
-def test_cli_help_lists_seed_mcp_api_demo() -> None:
+def test_cli_help_lists_all_subcommands() -> None:
+    expected_subcmds = ("seed", "mcp", "api", "demo", "ablation", "redteam")
+    expected_choices = "{seed,mcp,api,demo,ablation,redteam}"
     parser = build_parser()
     help_text = parser.format_help()
-    for subcmd in ("seed", "mcp", "api", "demo"):
+    for subcmd in expected_subcmds:
         assert subcmd in help_text
-    assert "{seed,mcp,api,demo}" in help_text
+    assert expected_choices in help_text
 
     api_defaults = parser.parse_args(["api"])
     assert api_defaults.host == "127.0.0.1"
@@ -56,15 +62,22 @@ def test_cli_help_lists_seed_mcp_api_demo() -> None:
     assert api_override.host == "127.0.0.1"
     assert api_override.port == 9001
 
+    ablation_defaults = parser.parse_args(["ablation"])
+    assert ablation_defaults.output == Path("experiments/results/ablation.json")
+
+    redteam_defaults = parser.parse_args(["redteam"])
+    assert redteam_defaults.corpus is None
+    assert redteam_defaults.output == Path("experiments/results/redteam.json")
+
     proc = subprocess.run(
         [sys.executable, "-m", "evoskill.cli", "--help"],
         capture_output=True,
         text=True,
         check=True,
     )
-    assert "{seed,mcp,api,demo}" in proc.stdout
+    assert expected_choices in proc.stdout
 
-    for subcmd in ("seed", "mcp", "api", "demo"):
+    for subcmd in expected_subcmds:
         sub_proc = subprocess.run(
             [sys.executable, "-m", "evoskill.cli", subcmd, "--help"],
             capture_output=True,
@@ -81,6 +94,7 @@ def test_cli_mcp_and_seed_paths_do_not_load_faiss_or_llm_modules(tmp_path: Path)
         "evoskill.llm",
         "evoskill.harness",
         "evoskill.api",
+        "evoskill.evaluation",
     )
     probe_env = {**os.environ, "EVOSKILL_LOG_FILE": str(tmp_path / "probe.log")}
 
@@ -388,7 +402,15 @@ def test_cli_subcommands_setup_logging_and_uvicorn_log_config(
     async def _fake_run_demo(*_a: Any, **_kw: Any) -> int:
         return 0
 
+    async def _fake_run_ablation(*_a: Any, **_kw: Any) -> dict[str, Any]:
+        return {}
+
+    async def _fake_run_redteam(*_a: Any, **_kw: Any) -> dict[str, Any]:
+        return {}
+
     monkeypatch.setattr("evoskill.cli.run_demo", _fake_run_demo)
+    monkeypatch.setattr("evoskill.evaluation.run_ablation", _fake_run_ablation)
+    monkeypatch.setattr("evoskill.evaluation.run_redteam", _fake_run_redteam)
     monkeypatch.setattr(
         "uvicorn.run",
         lambda app, **kw: uvicorn_calls.append((type(app).__name__, kw)),
@@ -399,8 +421,29 @@ def test_cli_subcommands_setup_logging_and_uvicorn_log_config(
     mcp_server.main()
     assert _cmd_api(parser.parse_args(["api"])) == 0
     assert _cmd_demo(parser.parse_args(["demo"])) == 0
+    assert _cmd_ablation(parser.parse_args(["ablation"])) == 0
+    assert _cmd_redteam(parser.parse_args(["redteam"])) == 0
 
-    assert [comp for _cfg, comp in setup_calls] == ["seed", "mcp", "api", "demo"]
+    assert [comp for _cfg, comp in setup_calls] == [
+        "seed",
+        "mcp",
+        "api",
+        "demo",
+        "ablation",
+        "redteam",
+    ]
     assert all(cfg is settings for cfg, _comp in setup_calls)
     assert len(uvicorn_calls) == 2
     assert all(kw.get("log_config") is None for _app_type, kw in uvicorn_calls)
+
+
+@pytest.mark.asyncio
+async def test_cli_auto_approve_accepts_approval_request() -> None:
+    req = ApprovalRequest(
+        approval_id=uuid4(),
+        kind=ApprovalKind.PUBLISH_SKILL,
+        tool="distill_and_publish_skill",
+        risk_level=RiskLevel.L2,
+        summary="Publish skill over-extrusion v1.0.0",
+    )
+    assert await _auto_approve(req) is True

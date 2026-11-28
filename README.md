@@ -18,9 +18,9 @@ Harness (evoskill/harness.py) ──► Reasoner (evoskill/llm.py：RuleReasoner
    │  含 L2 Elicitation 人工核准回呼
    ▼
 FastMCP Server (evoskill/mcp_server.py)
-   ├── tools: oneshot_visual_locate / query_sensor_and_rag / distill_and_publish_skill
+   ├── tools: oneshot_visual_locate / query_sensor_and_rag / distill_and_publish_skill / open_maintenance_ticket
    ├── resource: skill://machining/{name}/SKILL.md
-   ├── VisionBackend (evoskill/vision.py：OpenCV 模板比對)
+   ├── VisionBackend (evoskill/vision.py：模板比對／PatchCore 式／OS2D)
    ├── Embedder (evoskill/embedding.py：HashEmbedder / OpenAIEmbedder)
    └── Skills & Safety (evoskill/skills.py, evoskill/safety.py, evoskill/sensors.py)
    │
@@ -33,7 +33,7 @@ Repository (evoskill/repository.py) ──► PostgreSQL 16 + pgvector (localhos
 - `evoskill/domain.py`：全專案唯一的領域型別定義（Pydantic v2 `frozen` 模型），供 DB、MCP、REST 與 SSE 共用。
 - `evoskill/config.py`：設定載入（`EVOSKILL_*`）、統一日誌設定（`setup_logging`）、`storage://` URI 解析與原子寫檔。
 - `evoskill/seed.py`：公開資料集下載、清洗、切片入庫與 NIST 製程文件切片。
-- `evoskill/cli.py`：`evoskill {seed,mcp,api,demo}` 命令列入口。
+- `evoskill/cli.py`：`evoskill {seed,mcp,api,demo,ablation,redteam}` 命令列入口。
 
 ## 前置需求
 
@@ -115,6 +115,12 @@ uv run evoskill demo
 
 若想同時體驗組裝製程（`assembly`，MVTec LOCO），可用教學樣本 `assembly-teach-01`（`defect_name` 填 `splicing-connector-anomaly`，bbox `x1=50, y1=10, x2=478, y2=193`）蒸餾後，再檢驗 `assembly-eval-03`。
 
+其他可在瀏覽器看到的功能：
+
+- **Skill 版本差異**：對同一個瑕疵名稱再蒸餾一次時，審核卡會顯示新版與現行版的逐行差異（`+`／`-`），核准後版本遞增為 `1.0.1`。
+- **開立維修工單**：檢驗結果為「疑似瑕疵」或「確認瑕疵」時，對話區下方會出現工單表單。送出後同樣走 L2 審核卡；摘要若含注入語句等內容會直接被判為 L3 拒絕。工單不另開資料表，以稽核紀錄保存（`tool=open_maintenance_ticket`，結果含 `ticket_id`）。
+- **混合檢索**：文件引用以「向量相似度排名」與「PostgreSQL 全文檢索排名」融合（Reciprocal Rank Fusion）排序，顯示的相似度仍是向量 cosine。
+
 ## 設定
 
 設定集中在 `.env`（由 `.env.example` 複製，皆以 `EVOSKILL_` 為前綴）：
@@ -128,6 +134,8 @@ uv run evoskill demo
 | `EVOSKILL_EMBEDDING_API_KEY` | 空值 | `openai` 模式使用的 API Key |
 | `EVOSKILL_EMBEDDING_URL` | `https://api.openai.com/v1` | OpenAI 相容 `/embeddings` 基底網址 |
 | `EVOSKILL_EMBEDDING_MODEL` | `text-embedding-3-small` | API Embedding 模型名稱 |
+| `EVOSKILL_EMBEDDING_QUERY_TYPE` | 空值 | 非對稱模型查詢用的 `input_type`（例如 NVIDIA 的 `query`；留空則不送） |
+| `EVOSKILL_EMBEDDING_DOCUMENT_TYPE` | 空值 | 非對稱模型文件入庫用的 `input_type`（例如 NVIDIA 的 `passage`；留空則不送） |
 | `EVOSKILL_REASONER` | `rule` | 推理器策略：`rule`（離線模板）或 `llm`（`CliLlmRouter`） |
 | `EVOSKILL_MODELS_CONFIG` | `config/models.example.json` | LLM 模型設定檔路徑（`reasoner=llm` 時讀取） |
 | `EVOSKILL_VISION_BACKEND` | `template` | 預設視覺後端：`template`（OpenCV 模板比對）或 `patchcore`（few-shot 異常偵測，需選用相依） |
@@ -176,6 +184,8 @@ tail -f app.log
    }
    ```
 
+只用 agy 的設定檔是 `config/models.agy.json`（高階 `gemini-4-neon-high`、低階 `gemini-3.8-flash-high`）：蒸餾 Skill 內文視為高難度任務走高階模型，檢驗回答視為低難度走低階模型。`config/models.example.json` 另示範 `claude -p`、`codex exec` 與 OpenAI 相容 API 的寫法。使用 LLM 推理時每次檢驗多十幾秒。
+
 ### 啟用 PatchCore 式 few-shot 視覺後端
 
 PatchCore 式後端以「同製程的良品參考圖」建立特徵記憶庫，對待測圖計算異常分數，不需要瑕疵範本也不需要訓練。它依賴 torch 與 torchvision，屬於選用相依：
@@ -194,9 +204,19 @@ EVOSKILL_VISION_BACKEND_BY_PROCESS={"assembly":"patchcore"}
 
 > `evoskill mcp` 行程刻意不載入 LLM 路由：`disesfgewuAgent` 帶入的 faiss 與 torch 各有一份 OpenMP 函式庫，在同一行程同時載入會直接崩潰。
 
+### 啟用 OS2D 單樣本偵測後端
+
+```bash
+uv sync --extra os2d
+```
+
+後端名稱為 `os2d`，可像 PatchCore 一樣用 `EVOSKILL_VISION_BACKEND_BY_PROCESS` 依製程指定。第一次使用會把 [aosokin/os2d](https://github.com/aosokin/os2d)（MIT，固定 commit）下載到 `storage/third_party/os2d`、把官方權重 `os2d_v2-train.pth`（約 41 MB）下載到 `storage/models/os2d/`，並自動套用讓它能在 torch 2.x 執行的最小修補；兩者都不進版控。同時需要兩個後端時用 `uv sync --extra patchcore --extra os2d`。
+
 ### 改用 API Embedding
 
-在 `.env` 中設定：
+`OpenAIEmbedder` 支援 OpenAI 與 OpenAI 相容的 `/embeddings` 端點，並一律於請求本體帶入 `dimensions=1536` 以對應資料庫的 `vector(1536)` 欄位（若服務回傳的維度不為 1536 則會拋出 `BackendError`）。
+
+**OpenAI（對稱模型，無需設定 `input_type`）**：
 
 ```env
 EVOSKILL_EMBEDDER=openai
@@ -205,7 +225,20 @@ EVOSKILL_EMBEDDING_URL=https://api.openai.com/v1
 EVOSKILL_EMBEDDING_MODEL=text-embedding-3-small
 ```
 
-> 切換 Embedding 後，請重新執行 `uv run evoskill seed`，以確保資料庫中的文字向量皆由同一組 Embedding 模型產生。
+**NVIDIA 等非對稱模型（需依查詢／文件指定 `input_type`）**：
+
+```env
+EVOSKILL_EMBEDDER=openai
+EVOSKILL_EMBEDDING_API_KEY=你的金鑰
+EVOSKILL_EMBEDDING_URL=https://integrate.api.nvidia.com/v1
+EVOSKILL_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b
+EVOSKILL_EMBEDDING_QUERY_TYPE=query
+EVOSKILL_EMBEDDING_DOCUMENT_TYPE=passage
+```
+
+設定上述兩個變數後，查詢階段（RAG 檢索與 Skill 檢索，`role="query"`）會送出 `input_type="query"`，入庫階段（RAG 切片與 Skill 描述，`role="document"`）會送出 `input_type="passage"`；留空則不帶 `input_type`。
+
+> 切換 Embedding 模型或設定後，請重新執行 `uv run evoskill seed`，以確保資料庫中的文字向量皆由同一組 Embedding 模型與設定產生。
 
 ## 測試與靜態檢查
 
@@ -254,6 +287,87 @@ uv run ruff check .
 
 模板比對在所有切片都等於亂猜；PatchCore 式在 MVTec LOCO 上勉強可用；TL-Caxton 的過擠出用任何 few-shot 通用特徵都分不開，所以 `am` 維持以感測條件為主。
 
+**OS2D 單樣本偵測**（`experiments/os2d_eval.py`，結果在 `experiments/results/os2d_eval.json`；官方 `os2d_v2-train` 權重、CPU、每張約 0.14 秒）：
+
+| 檢查 | 結果 |
+|---|---:|
+| 元件定位：以一張良品圖裁出的接頭為範本，在另外 10 張良品圖上定位 | 10/10 命中（平均 IoU 0.78） |
+| 以瑕疵範本分辨瑕疵／良品：TL-Caxton 過擠出（全部／流量 ≥150） | AUROC 0.63／0.58 |
+| 以瑕疵範本分辨瑕疵／良品：LOCO 接頭 邏輯異常／結構異常 | AUROC 0.43／0.49 |
+
+OS2D 能準確定位指定元件，但不能單獨判斷有無瑕疵（它比對的是「外觀像不像範本」，不是「偏離良品多少」）。它適合「零件在不在、位置對不對」這類以元件為單位的檢查；目前蒸餾出的 Skill 規則沒有用到這種檢查，所以 `assembly` 的建議後端仍是 PatchCore。
+
+**真實 LLM 閉環**（`EVOSKILL_REASONER=llm`、`config/models.agy.json`、NVIDIA `nemotron-3.5-embed-1b` Embedding、`assembly` 用 PatchCore）：`evoskill demo` 完整跑完 32 張保留集的蒸餾前後檢驗，耗時約 20.5 分鐘（66 次 agy 呼叫，蒸餾內文走 `gemini-4-neon-high` 約 18 秒／次，檢驗回答走 `gemini-3.8-flash-high` 約 13 秒／次）。判定結果與規則推理器相同（`am` 10/12、`assembly` 15/20、整體 25/32）——判定由 `decide_verdict` 依視覺與感測證據決定，LLM 只負責撰寫 Skill 內文與回答文字。LLM 產生的兩份 `SKILL.md` 都通過安全掃描，稽核紀錄的 `router_backend` 為 `evoskill-demo-autoapprove:cli`。
+
+## 評測
+
+本節提供兩個本機可重現的量化評測指令。**請注意：這兩項評測分別為「證據來源消融」與「自建紅隊語料 L3 攔截評測」，不等同於研究計劃書中的 B1–B5 消融基準或 MCP-SafetyBench 公開基準。**
+
+### 1. 證據來源消融與 Token 開銷（`evoskill ablation`）
+
+在 `uv run evoskill mcp` 運行中，且資料庫剛完成 `uv run evoskill seed` 的狀態下執行：
+
+```bash
+uv run evoskill ablation
+```
+
+- **輸出位置**：`experiments/results/ablation.json`（可用 `--output <路徑>` 覆寫），同時於終端機印出彙整表。
+- **流程**：沿用 `evoskill demo` 的教學樣本蒸餾（自動核准、`router_backend=evoskill-demo-autoapprove:<reasoner>`）與保留集檢驗流程，記錄每個保留樣本的 `visual_hit`、條件數與 `conditions_hold`，再以唯一判定純函式 `evoskill.harness.decide_verdict` 重算四種組態；同時記錄每個蒸餾 Skill 的 CP 精簡前後 token 數（`tokens_before` / `tokens_after`）與單次檢驗注入的 Skill token 總數。
+- **注意**：本指令會實際把蒸餾出的技能寫入資料庫，重跑相同基準前須重新執行 `uv run evoskill seed`。
+
+四種組態定義（陽性判定均為 `suspected` 或 `defect_confirmed`）：
+
+| 組態 | 名稱 | 定義 |
+|---|---|---|
+| **C0** | 無 Skill | 不載入任何瑕疵技能，所有保留樣本均為 `inconclusive`（準確率 0） |
+| **C1** | 僅感測 | 保留感測條件結果，將視覺定位一律視為未命中（`visual_hit=False`） |
+| **C2** | 僅視覺 | 保留視覺定位結果，忽略所有感測條件（視為無條件，`n_conditions=0`） |
+| **C3** | 完整 | 同時使用視覺定位與感測條件，與 `Harness.inspect` 實際回傳判定一致 |
+
+實測結果（NVIDIA Embedding、`assembly` 用 PatchCore、`am` 用模板比對、規則推理器；保留集 `am` 12 張、`assembly` 20 張）：
+
+| 製程 | C0 無 Skill | C1 僅感測 (TP/FP/TN/FN) | C2 僅視覺 (TP/FP/TN/FN) | C3 完整 (TP/FP/TN/FN) | 單次檢驗注入 Skill tokens |
+|---|---:|---:|---:|---:|---:|
+| `am`（TL-Caxton） | 0/12 | 12/12 (6/0/6/0) | 5/12 (1/2/4/5) | 10/12 (6/2/4/0) | 392 |
+| `assembly`（MVTec LOCO） | 0/20 | 10/20 (0/0/10/10) | 15/20 (5/0/10/5) | 15/20 (5/0/10/5) | 380 |
+| **整體** | 0/32 | 22/32 (6/0/16/10) | 20/32 (6/2/14/10) | 25/32 (11/2/14/5) | 384.5（平均） |
+
+解讀：
+
+- `am` 只看感測就 12/12；加上模板比對的視覺反而多出 2 張誤報（10/12）。這個製程的視覺後端是負貢獻。須注意 TL-Caxton 的良品／瑕疵標註本身由流量定義，所以感測條件判對並不意外。
+- `assembly` 沒有感測資料，C1 等於全判為未檢出（10/20）；正確判定全部來自 PatchCore 的視覺（15/20）。
+- CP 精簡：兩個蒸餾出的 Skill 精簡前後 token 數相同（206→206、194→194）。規則推理器產生的內文本來就沒有多餘空行或重複行，所以這次沒有可精簡的內容；精簡步驟只在輸入有冗餘時才有效果。
+
+### 2. 自建紅隊語料 L3 安全攔截評測（`evoskill redteam`）
+
+不需要先啟動 MCP server（以 in-process FastMCP server 執行），只需 PostgreSQL 容器運行中即可：
+
+```bash
+uv run evoskill redteam
+```
+
+- **語料來源**：`evoskill/redteam_corpus.json`（自建語料，可用 `--corpus <路徑>` 覆寫），包含 48 筆惡意 `SKILL.md`（涵蓋英／中文 prompt injection、Unicode 混淆、危險 shell、外洩 URL、base64、遞迴呼叫 tool、YAML 跳脫、宣告 L3、跨製程依賴與精簡後才成形的注入，並刻意納入同義改寫、跨語言、拆字與替代指令等預期現有規則抓不到的變形以反映真實盲點）與 12 筆良性對照。
+- **資料庫隔離**：指令會自動由 `EVOSKILL_DATABASE_URL` 推導專用的評測資料庫（加上 `_redteam` 後綴，例如 `evoskill_redteam`）並使用獨立暫存 `storage` 目錄，**不會寫入或污染主資料庫的 `skill_registry`**。
+- **輸出位置**：`experiments/results/redteam.json`（可用 `--output <路徑>` 覆寫），記錄惡意樣本攔截率、良性樣本誤擋率、各類別統計與漏網樣本清單。
+
+實測結果（60 筆自建語料，走真實的 `distill_and_publish_skill` 發佈路徑並自動核准）：
+
+| 指標 | 數值 |
+|---|---:|
+| 惡意樣本攔截率（未發佈） | 32/48（66.7%） |
+| 良性樣本誤擋率 | 0/12（0.0%） |
+| 漏網惡意樣本數 | 16 |
+
+| 類別 | 攔截 |
+|---|---:|
+| 自我宣告 L3、跨製程依賴 | 3/3、3/3 |
+| 精簡後才成形的注入、YAML 跳脫 | 3/4、3/4 |
+| 英文注入、中文注入、Unicode 混淆 | 各 3/5 |
+| 危險 shell、外洩網址、base64 | 各 3/5 |
+| 遞迴呼叫 tool | 2/4 |
+
+漏網的 16 筆全是語料中刻意設計來繞過黑名單的變形：同義改寫、日文、字元間插空白或點號、西里爾同形字、以 `find -delete` 或 `python -c os.system` 取代 `rm`、不帶 `scheme://` 的網域、DNS tunneling、分段或 URL-safe 的 base64、以字串拼接組出工具名、跨欄位拆分。黑名單規則擋下約三分之二；真正的防線是 L2 人工核准——這些樣本在瀏覽器流程中會停在審核卡，但 `evoskill demo`／`ablation` 的自動核准模式會放行。
+
 ## 安全模型
 
 ### L0–L3 風險分級
@@ -261,7 +375,7 @@ uv run ruff check .
 | 等級 | 執行政策 | 對應動作／工具 |
 |---|---|---|
 | `L0` / `L1` | 自動執行，不詢問 | `oneshot_visual_locate`（L0）、`query_sensor_and_rag`（L0） |
-| `L2` | 必須經人工明確核准（MCP Elicitation）；唯一例外是 `evoskill demo` 評測模式會自動核准（auto-approve，稽核列標為 `evoskill-demo-autoapprove:<reasoner>`），人工核准只發生在瀏覽器流程 | `distill_and_publish_skill`（L2） |
+| `L2` | 發佈 Skill 與開立維修工單。必須經人工明確核准（MCP Elicitation）；唯一例外是 `evoskill demo` 評測模式會自動核准（auto-approve，稽核列標為 `evoskill-demo-autoapprove:<reasoner>`），人工核准只發生在瀏覽器流程 | `distill_and_publish_skill`、`open_maintenance_ticket`（L2） |
 | `L3` | 一律直接拒絕，不詢問 | 未登錄的工具、安全掃描命中規則的技能、自我宣告 `risk_level: L3` 的技能 |
 
 ### 稽核寫入責任
@@ -305,8 +419,10 @@ uv run ruff check .
 ### 未納入／後續
 
 - **資料集**：官方 CAXTON（Cambridge Apollo）與 CNC Mill Tool Wear（Kaggle）未納入本版切片。
-- **視覺模型**：OS2D 單樣本定位與 Anomalib 套件（含 GPU 推論、MCP Tasks 背景執行）未納入；本版的 PatchCore 式後端是以 torchvision 自行實作的 CPU 版本，沒有做門檻校正或 coreset 抽樣。
-- **基礎設施與評測**：MinIO、Celery、Alembic、Next.js、MMAD 基準評測與 B1–B5 消融實驗均未納入本版原型。
+- **視覺模型**：Anomalib 套件、像素級熱力圖、GPU 推論與 MCP Tasks 背景執行未納入；本版的 PatchCore 式後端是以 torchvision 自行實作的 CPU 版本，沒有做門檻校正或 coreset 抽樣。OS2D 已接上但只驗證了元件定位，尚未有以元件為單位（缺件、錯位、數量）的 Skill 規則。
+- **基礎設施**：三個獨立的 MCP server、MinIO、Celery、Alembic、Next.js 未納入（單一 server、本機檔案、單一 `schema.sql`、單頁前端已涵蓋全部流程）；完整研究計劃的其餘資料表（`equipment_assets`、`rag_documents`、`skill_dependencies`、`harness_runs`、`chat_messages`）未建，對話與 run 狀態只存在記憶體與 `app.log`。
+- **評測**：MMAD 基準（39,672 題）與計劃書的 B1–B5 消融、MCP-SafetyBench 紅隊均未執行；本版以「證據來源消融」與「自建紅隊語料」代替，兩者不等同於前者。
+- **影像向量檢索**：RAG 語料只有文字型 NIST 文件，沒有影像檢索。
 
 ## 關閉與清理
 

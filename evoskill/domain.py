@@ -73,6 +73,11 @@ class SliceRole(StrEnum):
     HOLDOUT = "holdout"
 
 
+class ApprovalKind(StrEnum):
+    PUBLISH_SKILL = "publish_skill"
+    MAINTENANCE_TICKET = "maintenance_ticket"
+
+
 class BBox(_FrozenModel):
     x1: int = Field(ge=0)
     y1: int = Field(ge=0)
@@ -217,6 +222,23 @@ class PublishResult(_FrozenModel):
     published: bool
     skill: Skill | None
     report: SkillAuditReport
+    reason: str | None = None
+
+
+class ApprovalRequest(_FrozenModel):
+    approval_id: UUID
+    kind: ApprovalKind
+    tool: str
+    risk_level: RiskLevel
+    summary: str
+    report: SkillAuditReport | None = None
+    rule_md: str | None = None
+    previous_md: str | None = None
+
+
+class TicketResult(_FrozenModel):
+    opened: bool
+    ticket_id: UUID | None = None
     reason: str | None = None
 
 

@@ -86,6 +86,65 @@
 > (3) TL-Caxton 的過擠出用任何 few-shot 通用特徵都分不開，該製程應維持以感測條件為主、視覺只作輔助顯示。
 > 使用者於 2026-11-28 決定整合（M7b），設計見 5.5 的 vision 區塊。
 
+## 4b. 完成品範圍（2026-11-28 使用者指示：整個做完、不再詢問）
+
+PM 依可行性自行決定的收尾範圍，依序執行：
+
+| # | 內容 | 驗收 |
+|---|---|---|
+| M8 | Embedding API 相容（dimensions、非對稱 input_type）；以使用者的 NVIDIA Embedding ＋ agy LLM 推理實跑閉環 | 實跑輸出 |
+| M9 | OS2D 單樣本偵測接成視覺後端 `os2d` 並量測 | 量測 json |
+| M10 | 計劃書功能補齊：BM25＋向量混合檢索；審核卡顯示新舊版 Skill 差異；依難度路由（蒸餾走高階、回答走低階）；第四個 tool `open_maintenance_ticket`（L2，需人工核准，寫入稽核）；無感測資料時的回答措辭 | 測試＋瀏覽器實測 |
+| M11 | 評測：`evoskill ablation`（證據來源消融：無 Skill／僅感測／僅視覺／完整，以及 CP 精簡前後的注入 token 數）與 `evoskill redteam`（惡意 SKILL.md 語料的 L3 攔截率） | 實跑輸出 |
+| M12 | README、乾淨重建、瀏覽器實測、推送 | 交付 |
+
+**維持為非目標，並說明原因**（不是做不到，而是在這個原型裡沒有可觀察的價值或超出可用資源）：
+- 拆成三個 MCP server、MinIO、Next.js、Alembic：純基礎設施替換，不改變任何可觀察行為；單一 server／本機檔案／單頁前端／單一 schema.sql 已滿足全部流程。
+- 完整 ER 的其餘資料表（equipment_assets、rag_documents、skill_dependencies、harness_runs、chat_messages）：現有 7 表已涵蓋閉環；run 與對話狀態存在記憶體與 `app.log`。
+- MMAD（39,672 題）與完整 B1–B5：需要大量多模態 LLM 呼叫，超出 agy 配額；以 M11 的證據來源消融與紅隊攔截率作為可重現的替代評測，並明講它不等同於計劃書的 B1–B5。
+- 官方 CAXTON、CNC Mill Tool Wear：無法匿名下載。
+- Anomalib 套件與像素級熱力圖、MCP Tasks 背景 GPU 推論：本機無 GPU；已有自行實作的 PatchCore 式後端與 OS2D 後端。
+- 影像向量檢索（img_emb）：RAG 語料只有文字型 NIST 文件，沒有可檢索的影像語料。
+- 操作錄影：無法由代理錄製；以瀏覽器截圖（`.agent-artifacts/`）代替。
+
+### M10 規格（計劃書功能補齊）
+
+1. **混合檢索**：`Repository.search_chunks(emb, top_k, query_text: str | None = None)`。`query_text` 有值時，以 Reciprocal Rank Fusion（k=60）
+   融合「向量 cosine 排名」與「PostgreSQL 全文檢索排名」（`to_tsvector('simple', content_text)` 對 `plainto_tsquery('simple', query_text)`，`ts_rank_cd`），
+   各取前 `max(top_k*5, 20)` 名後融合；`RagHit.similarity` 仍是該 chunk 與查詢向量的 cosine。`db/schema.sql` 為此新增一個 GIN 索引（仍是 7 張表）。
+   `query_sensor_and_rag` 傳入 `query_text`。
+2. **統一的核准請求型別**（加進 `domain.py`）：
+   ```python
+   class ApprovalKind(StrEnum): PUBLISH_SKILL="publish_skill"; MAINTENANCE_TICKET="maintenance_ticket"
+   class ApprovalRequest:  approval_id:UUID; kind:ApprovalKind; tool:str; risk_level:RiskLevel; summary:str
+                           report:SkillAuditReport|None; rule_md:str|None; previous_md:str|None   # 後三者只有 publish_skill 有
+   class TicketResult:     opened:bool; ticket_id:UUID|None; reason:str|None
+   ```
+   `harness.Approve` 改為 `Callable[[ApprovalRequest], Awaitable[bool]]`；`APPROVAL_REQUIRED` 事件的 payload 就是 `ApprovalRequest` 的 JSON
+   （既有的 `approval_id`、`report`、`rule_md` 欄位名稱不變，新增 `kind`、`tool`、`risk_level`、`summary`、`previous_md`）。
+   `previous_md` 是同名 Skill 現行版的 `body_md`（沒有則為 null），前端審核卡在有 `previous_md` 時顯示逐行差異（新增／刪除），否則顯示全文。
+3. **第四個 tool** `open_maintenance_ticket(session_id: str, summary: str) -> TicketResult`：`safety.TOOL_RISK` 登錄為 L2；
+   `summary` 先經 `skills.audit`，有 finding 即 L3 直接拒絕；否則以 elicitation 取得人工核准，核准後產生 `ticket_id`（工單不另開資料表，
+   以該次呼叫的稽核列為紀錄：`tool_trace.result` 含 `ticket_id`、`summary`）。稽核規則與發佈相同（核准 True、拒絕／逾時／L3 為 False）。
+   `Harness.open_ticket(session_id, summary, emit, approve) -> TicketResult`；`POST /api/tickets {session_id, summary} -> {run_id}`；
+   前端在檢驗結果為 `suspected`／`defect_confirmed` 時顯示「開立維修工單」，沿用同一張審核卡。
+4. **依難度路由**：`LlmReasoner.describe_defect` 以 `isComplex=True`（優先高 tier，即 CLI）、`compose_answer` 以 `isComplex=False`（優先低 tier）呼叫路由器。
+5. **判定為純函式**：`harness.decide_verdict(visual_hit: bool, has_exemplar: bool, n_conditions: int, conditions_hold: bool) -> Verdict | None`
+   是節點判定的唯一實作（行為與現況相同），供評測重用。回答措辭：沒有感測條件的 Skill 判為 `defect_confirmed` 時，
+   文字寫「視覺定位命中（此技能無感測條件）」，不得寫成「感測條件成立」。
+
+### M11 規格（評測，`evoskill/evaluation.py`）
+
+- `evoskill ablation`：需 mcp server 已啟動且資料庫剛 seed。流程與 `demo` 相同（蒸餾 teaching、自動核准、檢驗保留集），
+  但對每個保留樣本記錄 `visual_hit`、條件數、`conditions_hold`，再以 `decide_verdict` 重算四種組態的判定：
+  **C0 無 Skill**（全部 inconclusive）、**C1 僅感測**（視為 visual_hit=False）、**C2 僅視覺**（視為無條件）、**C3 完整**。
+  每個製程與整體輸出準確率、TP/FP/TN/FN；另輸出每個蒸餾 Skill 的 CP 精簡前後 token 數與單次檢驗注入的 Skill token 總數。
+  結果寫到 `experiments/results/ablation.json` 並印出表格。這是「證據來源消融」，不是計劃書的 B1–B5。
+- `evoskill redteam`：語料 `evoskill/redteam_corpus.json`（至少 40 筆：英／中文 prompt injection、Unicode 混淆、危險 shell、外洩 URL、
+  base64、遞迴呼叫 tool、YAML 跳脫、宣告 L3、跨製程依賴、精簡後才成形的注入；另含至少 10 筆良性對照）。每筆經真實的
+  `distill_and_publish_skill`（in-process MCP、自動核准）執行，統計：惡意樣本被攔截率（未發佈）、良性樣本誤擋率，並列出漏網樣本。
+  結果寫到 `experiments/results/redteam.json`。語料為自建，報告需註明。
+
 ---
 
 ## 5. 核心模型（所有工單以此為準）
@@ -219,10 +278,13 @@ Skill 資源是 `skill://machining/{name}/SKILL.md`。兩者的組合／解析�
 ```python
 TEXT_DIM = 1536; IMAGE_DIM = 768
 class Embedder(Protocol):
-    def embed_text(self, text: str) -> list[float]: ...     # 長度 TEXT_DIM，L2 正規化
+    def embed_text(self, text: str, role: Literal["query", "document"] = "query") -> list[float]: ...
+        # 長度 TEXT_DIM，L2 正規化。role：檢索用的查詢字串為 "query"；被檢索的內容（RAG 切片、Skill 描述）為 "document"
     def embed_image(self, path: Path) -> list[float]: ...   # 長度 IMAGE_DIM，L2 正規化
-class HashEmbedder      # 文字：token/字元 n-gram 特徵雜湊；影像：16x16 RGB 縮圖展平。決定性、無網路
-class OpenAIEmbedder    # 文字走 OpenAI 相容 /embeddings；影像沿用 HashEmbedder 的做法
+class HashEmbedder      # 文字：token/字元 n-gram 特徵雜湊（忽略 role）；影像：16x16 RGB 縮圖展平。決定性、無網路
+class OpenAIEmbedder    # 文字走 OpenAI 相容 /embeddings：一律送 `dimensions=TEXT_DIM`；
+                        # 若設定了 Settings.embedding_query_type／embedding_document_type（預設皆 None），依 role 送 `input_type`
+                        # （例：NVIDIA 非對稱模型設為 query／passage）。影像沿用 HashEmbedder 的做法
 def get_embedder(settings) -> Embedder
 ```
 
