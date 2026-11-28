@@ -19,11 +19,12 @@ from src.db.models import InspectionAnswer, RagChunk, RagHit
 from src.schemas.common import BBox, Metric, Verdict
 from src.schemas.inspection import LocateResult, MetricSummary, SensorSummary
 from src.services import skills
-from src.services.llm import LlmReasoner, RuleReasoner, get_reasoner
+from src.services.llm import LlmReasoner, RuleReasoner, SwitchableReasoner, get_reasoner
+from src.services.llm.providers import ProviderRegistry
 from src.services.llm.router import CliLlmRouter
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-EXAMPLE_CONFIG = REPO_ROOT / "config" / "models.example.json"
+PROVIDERS_CONFIG = REPO_ROOT / "config" / "providers.json"
 
 
 def _cli_entry(
@@ -569,14 +570,24 @@ async def test_rule_and_llm_reasoner_wording_without_sensor_conditions() -> None
 
 
 @pytest.mark.asyncio
-async def test_get_reasoner_and_backend_reflection(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_get_reasoner_and_backend_reflection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     rule_reasoner = get_reasoner(Settings(reasoner="rule"))
     assert isinstance(rule_reasoner, RuleReasoner)
     assert rule_reasoner.backend == "rule"
 
-    llm_reasoner = get_reasoner(Settings(reasoner="llm", models_config=EXAMPLE_CONFIG))
-    assert isinstance(llm_reasoner, LlmReasoner)
+    llm_reasoner = get_reasoner(
+        Settings(
+            reasoner="llm",
+            providers_config=PROVIDERS_CONFIG,
+            llm_selection_file=tmp_path / "llm_selection.json",
+        )
+    )
+    assert isinstance(llm_reasoner, SwitchableReasoner)
+    assert isinstance(llm_reasoner.current, LlmReasoner)
     assert llm_reasoner.backend == "cli"
+    await llm_reasoner.aclose()
 
     # CLI model succeeds -> backend stays "cli".
     cli_router = CliLlmRouter(
@@ -616,30 +627,25 @@ async def test_get_reasoner_and_backend_reflection(monkeypatch: pytest.MonkeyPat
     assert mixed_reasoner.backend == "api"
 
 
-def test_models_example_config_structure_and_tiering() -> None:
-    router = CliLlmRouter(EXAMPLE_CONFIG, "taskComplex")
-    model_names = list(router._api["models"])
-    assert len(model_names) == 4
+def test_providers_config_structure_and_tiering(tmp_path: Path) -> None:
+    registry = ProviderRegistry.load(PROVIDERS_CONFIG, storage_dir=tmp_path)
+    assert {spec.name for spec in registry.providers} == {"agy", "claude"}
 
-    first_name = model_names[0]
-    first = router._api["models"][first_name]
+    router = CliLlmRouter(registry.router_config(registry.default_selection()), "taskComplex")
+    model_names = list(router._api["models"])
+    assert model_names == ["gemini-4-neon-high", "gemini-3.8-flash-high"]
+
+    first = router._api["models"]["gemini-4-neon-high"]
     assert first["provider"] == "agy"
     assert first["protocol"] == "cli"
-    assert first_name == "gemini-4-neon-high"
     assert any("{modelName}" in tok for tok in first["command"])
+    assert any("{prompt}" in tok for tok in first["command"])
 
-    providers = {entry["provider"] for entry in router._api["models"].values()}
-    assert providers == {"agy", "claude", "codex", "openai"}
-
-    openai_models = [m for m in router._api["models"].values() if m["protocol"] == "openai"]
-    assert len(openai_models) == 1
-    assert openai_models[0]["apiKey"] == ""
-
-    # Hard task prefers CLI models before API model.
+    # Hard task prefers the complex-task model, easy task the simple-task model.
     hard_order = router._getPriorityList("complex task", isComplex=True)
-    assert router._api["models"][hard_order[0]]["protocol"] == "cli"
     assert hard_order[0] == "gemini-4-neon-high"
-    assert router._api["models"][hard_order[-1]]["protocol"] == "openai"
+    easy_order = router._getPriorityList("easy task", isComplex=False)
+    assert easy_order[0] == "gemini-3.8-flash-high"
 
 
 @pytest.mark.asyncio

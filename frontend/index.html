@@ -16,6 +16,12 @@
   </div>
   <nav id="app-tabs" class="app-tabs" role="tablist" aria-label="主畫面分頁"></nav>
   <div class="topbar-right">
+    <div class="llm-settings">
+      <button id="llm-settings-btn" type="button" class="btn btn-sm llm-settings-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="llm-settings-panel" title="切換 LLM 供應商、模型與 effort">
+        <span id="llm-summary">LLM 設定</span>
+      </button>
+      <div id="llm-settings-panel" class="llm-panel" role="dialog" aria-label="LLM 設定" hidden></div>
+    </div>
     <span id="global-status" class="status-pill">待機</span>
     <button id="refresh-all-btn" type="button" class="btn btn-sm">重新整理資料</button>
   </div>

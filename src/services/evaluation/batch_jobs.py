@@ -23,6 +23,7 @@ from src.core.config import Settings, write_atomic
 from src.core.errors import NotFoundError, ValidationError
 from src.schemas.batch import BatchEvent, BatchItemResult, BatchReport, BatchSpec, BatchSummary
 from src.schemas.common import BatchEventType, BatchItemStatus, BatchStatus
+from src.schemas.llm import LlmSelection
 from src.services.evaluation.batch import (
     NOT_EVALUATED,
     batch_events_path,
@@ -33,6 +34,7 @@ from src.services.evaluation.batch import (
     read_report,
     write_report,
 )
+from src.services.llm.providers import selection_env
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,8 @@ DEFAULT_KILL_GRACE_S = 5.0
 
 # (batch_id, spec_file, events_file) -> argv of the batch process (never run through a shell)
 CommandFactory = Callable[[str, Path, Path], Sequence[str]]
+# Current LLM selection at spawn time (None: the subprocess resolves its own).
+SelectionProvider = Callable[[], LlmSelection | None]
 
 
 class BatchConflictError(ValidationError):
@@ -86,8 +90,10 @@ class BatchJobManager:
         poll_interval_s: float = DEFAULT_POLL_INTERVAL_S,
         kill_grace_s: float = DEFAULT_KILL_GRACE_S,
         cwd: Path | None = None,
+        llm_selection: SelectionProvider | None = None,
     ) -> None:
         self._settings = settings
+        self._llm_selection = llm_selection
         self._command_factory = command_factory
         self._poll_interval_s = poll_interval_s
         self._kill_grace_s = kill_grace_s
@@ -107,6 +113,13 @@ class BatchJobManager:
 
     def _log_path(self, batch_id: str) -> Path:
         return self._settings.batches_dir / f"{batch_id}.log"
+
+    def _child_env(self) -> dict[str, str] | None:
+        """Inherited environment plus EVOSKILL_LLM_* for the API's current LLM selection."""
+        selection = self._llm_selection() if self._llm_selection is not None else None
+        if selection is None:
+            return None
+        return {**os.environ, **selection_env(selection)}
 
     async def start(self, spec: BatchSpec) -> str:
         """Spawn the batch process for an already-validated spec and return its batch_id."""
@@ -138,6 +151,7 @@ class BatchJobManager:
                     stderr=log_file,
                     start_new_session=True,  # own process group: cancel kills its children too
                     cwd=self._cwd,
+                    env=self._child_env(),
                 )
             finally:
                 log_file.close()
@@ -347,5 +361,6 @@ __all__ = [
     "BatchConflictError",
     "BatchJobManager",
     "CommandFactory",
+    "SelectionProvider",
     "default_batch_command",
 ]

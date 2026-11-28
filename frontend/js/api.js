@@ -26,6 +26,23 @@ export class ApiClient {
     });
   }
 
+  getLlmOptions() {
+    return this.requestJson("/api/llm");
+  }
+
+  updateLlmSelection(selection) {
+    return this.requestJson("/api/llm", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: selection.provider,
+        complex_model: selection.complex_model,
+        simple_model: selection.simple_model,
+        effort: selection.effort,
+      }),
+    });
+  }
+
   listSessions() {
     return this.requestJson("/api/sessions");
   }

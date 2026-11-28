@@ -35,6 +35,8 @@ export class Store {
     this.pendingApprovalKind = null;
     this.globalStatus = { label: "待機", kind: "" };
     this.activeTab = "inspect";
+    // LLM settings: GET /api/llm payload (providers, availability, selection, reasoner_mode).
+    this.llmOptions = null;
     // Dataset browser: summaries, active dataset, filters, current page, enlarged sample.
     this.datasets = [];
     this.datasetName = null;
@@ -95,6 +97,11 @@ export class Store {
   setGlobalStatus(label, kind = "") {
     this.globalStatus = { label, kind };
     this._notify("status");
+  }
+
+  setLlmOptions(options) {
+    this.llmOptions = options || null;
+    this._notify("llm");
   }
 
   setActiveTab(tabId) {

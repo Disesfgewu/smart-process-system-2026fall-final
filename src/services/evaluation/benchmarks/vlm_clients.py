@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import inspect
 import io
-import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
@@ -22,7 +21,8 @@ from src.services.evaluation.benchmarks.base import compute_auroc, tally_predict
 from src.services.evaluation.benchmarks.vlm_prompts import (
     AGY_PRINT_TIMEOUT,
     DEFAULT_CLI_TIMEOUT,
-    DEFAULT_MODELS_CONFIG_PATH,
+    DEFAULT_PROVIDER,
+    DEFAULT_PROVIDERS_CONFIG_PATH,
     PATCHCORE_THRESHOLD,
     UNPARSED_AUROC_SCORE,
     V3_CROP_MAX_SCALE,
@@ -38,6 +38,8 @@ from src.services.llm.vlm_response import RETRY_FORMAT_SUFFIX, parse_vlm_respons
 from src.services.vision.base import VisionBackend, crop
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_STORAGE_DIR = Path("storage")
 
 
 class VlmClient(Protocol):
@@ -79,49 +81,36 @@ def _ensure_print_timeout(command: Sequence[str], print_timeout: str) -> list[st
 
 
 def build_agy_router_config(
-    models_config_path: Path,
+    providers_config_path: Path,
     model_name: str,
     *,
+    provider: str = DEFAULT_PROVIDER,
     print_timeout: str = AGY_PRINT_TIMEOUT,
+    storage_dir: Path = DEFAULT_STORAGE_DIR,
 ) -> list[dict[str, Any]]:
-    """Build a single-model CliLlmRouter config derived from config/models.agy.json."""
-    if not models_config_path.is_file():
-        raise FileNotFoundError(f"Models config file not found: {models_config_path}")
+    """Build a single-model CliLlmRouter config from a config/providers.json provider.
 
-    raw_entries = json.loads(models_config_path.read_text(encoding="utf-8"))
-    if not isinstance(raw_entries, list) or not raw_entries:
-        raise ValueError(f"Models config {models_config_path} must be a non-empty JSON list")
+    The provider's command template is rendered with its default effort; a model name the
+    provider does not list still reuses that template (ad-hoc benchmark models).
+    """
+    from src.services.llm.providers import ProviderRegistry
 
-    selected: dict[str, Any] | None = None
-    template_entry: dict[str, Any] | None = None
-    for entry in raw_entries:
-        if not isinstance(entry, dict):
-            continue
-        if entry.get("protocol") == "cli" and template_entry is None:
-            template_entry = dict(entry)
-        if entry.get("modelName") == model_name:
-            selected = dict(entry)
-            break
-
-    if selected is None:
-        if template_entry is None:
-            raise ValueError(f"No CLI model template found in {models_config_path}")
-        selected = dict(template_entry)
-        selected["modelName"] = model_name
-
-    if selected.get("protocol") != "cli":
-        raise ValueError(
-            f"Model {model_name!r} in {models_config_path} must use protocol='cli', "
-            f"got {selected.get('protocol')!r}"
-        )
-
-    raw_cmd = selected.get("command")
-    if not isinstance(raw_cmd, list) or not raw_cmd:
-        raise ValueError(f"Model {model_name!r} is missing a valid command list")
-
-    selected["command"] = _ensure_print_timeout(raw_cmd, print_timeout)
-    selected["timeout"] = max(float(selected.get("timeout", DEFAULT_CLI_TIMEOUT)), 180.0)
-    return [selected]
+    registry = ProviderRegistry.load(providers_config_path, storage_dir=storage_dir)
+    spec = registry.get(provider)
+    command = registry.render_command(spec.name, spec.default.effort)
+    return [
+        {
+            "provider": spec.name,
+            "protocol": spec.protocol,
+            "modelName": model_name,
+            "endpointUrl": "",
+            "command": _ensure_print_timeout(command, print_timeout),
+            "maxInputToken": spec.max_input_tokens,
+            "maxOutputToken": spec.max_output_tokens,
+            "timeout": max(float(spec.timeout), DEFAULT_CLI_TIMEOUT),
+            "tier": 3,
+        }
+    ]
 
 
 class AgyCliVlmClient:
@@ -131,7 +120,8 @@ class AgyCliVlmClient:
         self,
         model_name: str,
         *,
-        models_config_path: Path = DEFAULT_MODELS_CONFIG_PATH,
+        providers_config_path: Path = DEFAULT_PROVIDERS_CONFIG_PATH,
+        provider: str = DEFAULT_PROVIDER,
         print_timeout: str = AGY_PRINT_TIMEOUT,
     ) -> None:
         # Lazy import avoids importing disesfgewuAgent native deps before PyTorch loads.
@@ -139,8 +129,9 @@ class AgyCliVlmClient:
 
         self._model_name = model_name
         config_entries = build_agy_router_config(
-            models_config_path,
+            providers_config_path,
             model_name,
+            provider=provider,
             print_timeout=print_timeout,
         )
         self._router = CliLlmRouter(config_entries, default_timeout=DEFAULT_CLI_TIMEOUT)

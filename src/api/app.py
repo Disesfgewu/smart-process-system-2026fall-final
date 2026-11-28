@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from src.api.routes import ALL_ROUTERS
 from src.api.routes import batches as batch_routes
 from src.api.routes import datasets as dataset_routes
+from src.api.routes import llm as llm_routes
 from src.core.config import Settings
 from src.core.errors import (
     BackendError,
@@ -29,6 +30,8 @@ from src.services.datasets import DatasetCatalog
 from src.services.evaluation.batch_jobs import BatchJobManager
 from src.services.inspection.harness import Harness
 from src.services.inspection.runs import DEFAULT_APPROVAL_TIMEOUT_SECONDS, RunManager
+from src.services.llm.providers import ProviderRegistry
+from src.services.llm.reasoner import Reasoner, SwitchableReasoner
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 DEFAULT_FRONTEND_INDEX = FRONTEND_DIR / "index.html"
@@ -91,10 +94,24 @@ def create_app(
     frontend_path: Path | None = None,
     dataset_catalog: DatasetCatalog | None = None,
     batch_manager: BatchJobManager | None = None,
+    reasoner: Reasoner | None = None,
+    provider_registry: ProviderRegistry | None = None,
 ) -> FastAPI:
-    """Create the EvoSkill FastAPI application with injected dependencies."""
+    """Create the EvoSkill FastAPI application with injected dependencies.
+
+    ``reasoner`` must be the instance the harness uses; when it is a SwitchableReasoner,
+    PUT /api/llm switches it and batch subprocesses inherit its current selection.
+    """
     manager = RunManager(harness, approval_timeout=approval_timeout)
-    batches = batch_manager if batch_manager is not None else BatchJobManager(settings)
+    switchable = reasoner if isinstance(reasoner, SwitchableReasoner) else None
+    batches = (
+        batch_manager
+        if batch_manager is not None
+        else BatchJobManager(
+            settings,
+            llm_selection=(lambda: switchable.selection) if switchable is not None else None,
+        )
+    )
     index_file = frontend_path if frontend_path is not None else DEFAULT_FRONTEND_INDEX
 
     @asynccontextmanager
@@ -119,6 +136,9 @@ def create_app(
     )
     app.state.dataset_import_lock = asyncio.Lock()
     app.state.batch_manager = batches
+    app.state.reasoner = reasoner
+    app.state.provider_registry = provider_registry
+    app.state.llm_lock = asyncio.Lock()
     _register_error_handlers(app)
 
     @app.get("/", include_in_schema=False)
@@ -131,5 +151,6 @@ def create_app(
         app.include_router(router)
     app.include_router(dataset_routes.router)
     app.include_router(batch_routes.router)
+    app.include_router(llm_routes.router)
     app.mount("/static", StaticFiles(directory=index_file.parent, check_dir=False), name="static")
     return app

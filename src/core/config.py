@@ -41,7 +41,14 @@ class Settings(BaseSettings):
     embedding_query_type: str | None = None
     embedding_document_type: str | None = None
     reasoner: Literal["rule", "llm"] = "rule"
-    models_config: Path = Path("config/models.example.json")
+    providers_config: Path = Path("config/providers.json")
+    llm_selection_file: Path = Path("config/llm_selection.json")
+    # Optional startup overrides of the stored/default LLM selection (also how batch
+    # subprocesses receive the API's current selection).
+    llm_provider: str | None = None
+    llm_complex_model: str | None = None
+    llm_simple_model: str | None = None
+    llm_effort: str | None = None
     vision_backend: str = "template"
     vision_backend_by_process: dict[str, str] = Field(default_factory=dict)
     vlm_recheck: Literal["off", "on_miss", "always"] = "on_miss"
@@ -53,6 +60,10 @@ class Settings(BaseSettings):
         "embedding_api_key",
         "embedding_query_type",
         "embedding_document_type",
+        "llm_provider",
+        "llm_complex_model",
+        "llm_simple_model",
+        "llm_effort",
         mode="before",
     )
     @classmethod

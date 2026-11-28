@@ -1,0 +1,64 @@
+{
+  "default_provider": "agy",
+  "providers": [
+    {
+      "name": "agy",
+      "label": "Antigravity (agy)",
+      "protocol": "cli",
+      "command": ["agy", "--model", "{modelName}", "--effort", "{effort}", "-p", "{prompt}"],
+      "timeout": 180,
+      "max_input_tokens": 200000,
+      "max_output_tokens": 16384,
+      "models": [
+        {"name": "gemini-4-neon-high", "label": "Gemini 4 Neon (high)", "roles": ["complex", "simple"]},
+        {"name": "gemini-3.8-flash-high", "label": "Gemini 3.8 Flash (high)", "roles": ["complex", "simple"]}
+      ],
+      "efforts": ["low", "medium", "high", "xhigh", "max"],
+      "default": {
+        "complex_model": "gemini-4-neon-high",
+        "simple_model": "gemini-3.8-flash-high",
+        "effort": "high"
+      }
+    },
+    {
+      "name": "claude",
+      "label": "Claude Code CLI",
+      "protocol": "cli",
+      "command": [
+        "claude",
+        "-p",
+        "{prompt}",
+        "--model",
+        "{modelName}",
+        "--effort",
+        "{effort}",
+        "--tools",
+        "Read",
+        "--allowedTools",
+        "Read",
+        "--add-dir",
+        "{storageDir}",
+        "--safe-mode",
+        "--strict-mcp-config",
+        "--no-session-persistence",
+        "--output-format",
+        "text"
+      ],
+      "timeout": 180,
+      "max_input_tokens": 200000,
+      "max_output_tokens": 16384,
+      "models": [
+        {"name": "fable", "label": "Fable", "roles": ["complex", "simple"]},
+        {"name": "opus", "label": "Opus", "roles": ["complex", "simple"]},
+        {"name": "sonnet", "label": "Sonnet", "roles": ["complex", "simple"]},
+        {"name": "haiku", "label": "Haiku", "roles": ["complex", "simple"]}
+      ],
+      "efforts": ["low", "medium", "high", "xhigh", "max"],
+      "default": {
+        "complex_model": "sonnet",
+        "simple_model": "haiku",
+        "effort": "medium"
+      }
+    }
+  ]
+}

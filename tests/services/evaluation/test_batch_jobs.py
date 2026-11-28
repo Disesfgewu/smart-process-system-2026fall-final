@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
@@ -113,4 +114,52 @@ async def test_only_one_batch_at_a_time_and_cancel_kills_process_group(
     await asyncio.wait_for(_collect(manager, second), timeout=20)
     failed = manager.get_report(second)
     assert failed.status is BatchStatus.FAILED and "code 3" in (failed.error or "")
+    await manager.aclose()
+
+
+_ENV_DUMP = """
+import json, os, sys
+keys = [k for k in os.environ if k.startswith("EVOSKILL_LLM_")]
+with open(sys.argv[1], "w", encoding="utf-8") as fh:
+    json.dump({k: os.environ[k] for k in keys}, fh)
+"""
+
+
+@pytest.mark.asyncio
+async def test_batch_subprocess_receives_current_llm_selection_env(tmp_path: Path) -> None:
+    from src.schemas.llm import LlmSelection
+    from src.services.llm.providers import selection_env
+
+    settings = make_settings(tmp_path)
+    script = tmp_path / "env_dump.py"
+    script.write_text(_ENV_DUMP, encoding="utf-8")
+    dumps: list[Path] = []
+
+    def _command(batch_id: str, spec_file: Path, events_file: Path) -> list[str]:
+        out = tmp_path / f"{batch_id}.env.json"
+        dumps.append(out)
+        return [sys.executable, str(script), str(out)]
+
+    current = {
+        "sel": LlmSelection(
+            provider="claude", complex_model="sonnet", simple_model="haiku", effort="low"
+        )
+    }
+    manager = BatchJobManager(
+        settings,
+        command_factory=_command,
+        poll_interval_s=0.05,
+        llm_selection=lambda: current["sel"],
+    )
+    first = await manager.start(BatchSpec())
+    await asyncio.wait_for(_collect(manager, first), timeout=20)
+    assert json.loads(dumps[0].read_text(encoding="utf-8")) == selection_env(current["sel"])
+
+    # The selection is read at spawn time: a later switch reaches the next batch.
+    current["sel"] = current["sel"].model_copy(update={"complex_model": "opus"})
+    second = await manager.start(BatchSpec())
+    await asyncio.wait_for(_collect(manager, second), timeout=20)
+    assert json.loads(dumps[1].read_text(encoding="utf-8"))["EVOSKILL_LLM_COMPLEX_MODEL"] == (
+        "opus"
+    )
     await manager.aclose()

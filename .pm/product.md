@@ -610,3 +610,13 @@ config/models.*.json      # 不動
 - 前端：新增「資料集」分頁（縮圖格狀、篩選、點選放大、匯入為待測）、「批次測試」分頁（選樣本範圍與策略、進度條、混淆矩陣、錯例清單）、「Prompt 訓練」分頁（獎勵曲線、候選清單與差異、holdout 成績、送審核）。
 
 順序：WO-027（VLM 複判）完成後依序做 WO-028 資料集瀏覽 → WO-029 批次測試 → WO-030 Prompt 訓練；實作由 Claude 子代理、審查由 agy（額度不足時改 codex）。真實 VLM 量測需 agy 額度。
+
+### 6.3 LLM 供應商／模型／effort 可在前端切換（2026-11-28 使用者指示：agy 額度用完時改用 Claude Code CLI）
+
+- 單一來源：`config/providers.json`（納入版控），取代 `config/models.agy.json` 與 `config/models.example.json`。每個供應商：name、label、protocol（cli）、command 範本（佔位符 `{prompt}`、`{modelName}`、`{effort}`、`{storageDir}`，不得出現本機絕對路徑）、models（name、label、適用角色 complex／simple）、efforts（允許值）、default 選擇。先收 agy（gemini-4-neon-high、gemini-3.8-flash-high；effort low｜medium｜high｜xhigh｜max）與 claude（fable、opus、sonnet、haiku；同上 effort），claude 的 command 固定 `--tools Read --allowedTools Read --add-dir {storageDir} --safe-mode --strict-mcp-config --no-session-persistence --output-format text`。
+- `LlmSelection`（provider、complex_model、simple_model、effort）：目前選擇，持久化於 `config/llm_selection.json`（.gitignore）；預設取 providers.json 的 default，環境變數 `EVOSKILL_LLM_PROVIDER` 等可覆寫啟動預設。
+- `ProviderRegistry`（Registry＋Factory）：驗證選擇、依選擇產生 CliLlmRouter 所需的模型清單（complex→tier 3、simple→tier 1）、檢查 CLI 是否已安裝（`shutil.which`）。
+- `SwitchableReasoner`（Proxy）：實作 `Reasoner` Protocol，內部持有目前的 LlmReasoner；`switch(selection)` 建新的、關掉舊的；進行中的 run 用開始時的實例，下一次 run 起生效。Container 的 reasoner 改為它。`EVOSKILL_REASONER=rule` 時不提供切換（API 回報 rule 模式）。
+- API：`GET /api/llm`（供應商、模型、effort 選項、各 CLI 是否可用、目前選擇）、`PUT /api/llm`（只接受登錄表內的名稱，否則 422）。
+- 批次／訓練子行程以環境變數接收目前選擇，與 API 使用同一供應商。
+- 前端：頁首顯示目前「供應商 · 模型 · effort」，點開設定面板可切換；CLI 未安裝的供應商顯示不可用。

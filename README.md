@@ -198,7 +198,12 @@ uv run evoskill batch --spec-file my_batch.json --events-file my_batch.events.js
 | `EVOSKILL_EMBEDDING_QUERY_TYPE` | 空值 | 非對稱模型查詢用的 `input_type`（例如 NVIDIA 的 `query`；留空則不送） |
 | `EVOSKILL_EMBEDDING_DOCUMENT_TYPE` | 空值 | 非對稱模型文件入庫用的 `input_type`（例如 NVIDIA 的 `passage`；留空則不送） |
 | `EVOSKILL_REASONER` | `rule` | 推理器策略：`rule`（離線模板）或 `llm`（`CliLlmRouter`） |
-| `EVOSKILL_MODELS_CONFIG` | `config/models.example.json` | LLM 模型設定檔路徑（`reasoner=llm` 時讀取） |
+| `EVOSKILL_PROVIDERS_CONFIG` | `config/providers.json` | LLM 供應商登錄表（納入版控；`reasoner=llm` 時讀取） |
+| `EVOSKILL_LLM_SELECTION_FILE` | `config/llm_selection.json` | 前端切換後的目前選擇（自動寫入，已列入 `.gitignore`） |
+| `EVOSKILL_LLM_PROVIDER` | 空值 | 選填：覆寫啟動時的供應商（`agy`、`claude`）；換供應商時其餘欄位取該供應商預設 |
+| `EVOSKILL_LLM_COMPLEX_MODEL` | 空值 | 選填：覆寫啟動時的複雜任務模型（須在登錄表內） |
+| `EVOSKILL_LLM_SIMPLE_MODEL` | 空值 | 選填：覆寫啟動時的簡單任務模型（須在登錄表內） |
+| `EVOSKILL_LLM_EFFORT` | 空值 | 選填：覆寫啟動時的 effort（`low`、`medium`、`high`、`xhigh`、`max`） |
 | `EVOSKILL_VISION_BACKEND` | `template` | 預設視覺後端：`template`（OpenCV 模板比對）或 `patchcore`（few-shot 異常偵測，需選用相依） |
 | `EVOSKILL_VISION_BACKEND_BY_PROCESS` | `{}` | 依製程覆寫視覺後端的 JSON，例如 `{"assembly":"patchcore"}` |
 | `EVOSKILL_VLM_RECHECK` | `on_miss` | 視覺技能節點的多模態複判時機：`off`（不複判）、`on_miss`（定位未命中才複判）、`always`（每次都複判）；只有 `EVOSKILL_REASONER=llm` 會真的呼叫模型，`rule` 一律不表示意見 |
@@ -228,26 +233,16 @@ tail -f logs/app.log
 - `mcp` 與 `api` 兩個常駐行程會以附加模式寫入同一個 `logs/app.log`，可透過 `[component pid]`（`seed`、`mcp`、`api`、`demo` 與行程編號）區分來源。
 - 為避免多行程同時輪替檔案造成競爭，日誌檔**不做自動輪替**；長時間執行後請自行清理（如刪除或清空 `logs/app.log`）。若不需寫檔，於 `.env` 設為 `EVOSKILL_LOG_FILE=` 即可。
 
-### 改用 LLM 推理與更換 `agy` 模型
+### 改用 LLM 推理、切換供應商／模型／effort
 
-1. 在 `.env` 中設定：
-   ```env
-   EVOSKILL_REASONER=llm
-   EVOSKILL_MODELS_CONFIG=config/models.example.json
-   ```
-2. `config/models.example.json` 支援 CLI（`agy`、`claude`、`codex`）與 OpenAI 相容 API 雙軌路由（`CliLlmRouter`），會依 `tier` 順序嘗試，若全部失敗則回傳 `BackendError`（不會默默退回 `rule`）。
-3. **更換 `agy` 模型**：編輯設定檔中 `"provider": "agy"` 項目的 `"modelName"` 即可；`command` 中的 `"{modelName}"` 佔位符會自動代入該欄位值，不必改動 `command` 陣列：
-   ```json
-   {
-     "provider": "agy",
-     "protocol": "cli",
-     "modelName": "gemini-4-neon-high",
-     "command": ["agy", "--model", "{modelName}", "-p", "{prompt}"],
-     "tier": 3
-   }
-   ```
+1. 在 `.env` 中設定 `EVOSKILL_REASONER=llm`。
+2. 供應商定義集中在 `config/providers.json`（納入版控，不含本機路徑）。目前收錄：
+   - `agy`：`gemini-4-neon-high`、`gemini-3.8-flash-high`
+   - `claude`（Claude Code CLI）：`fable`、`opus`、`sonnet`、`haiku`；指令固定為只有 Read 工具：`--tools Read --allowedTools Read --add-dir {storageDir} --safe-mode --strict-mcp-config --no-session-persistence --output-format text`
 
-只用 agy 的設定檔是 `config/models.agy.json`（高階 `gemini-4-neon-high`、低階 `gemini-3.8-flash-high`）：蒸餾 Skill 內文視為高難度任務走高階模型，檢驗回答視為低難度走低階模型。`config/models.example.json` 另示範 `claude -p`、`codex exec` 與 OpenAI 相容 API 的寫法。使用 LLM 推理時每次檢驗多十幾秒。
+   兩者的 effort 都是 `low`｜`medium`｜`high`｜`xhigh`｜`max`。`command` 是不經 shell 的 argv 範本，只允許 `{prompt}`、`{modelName}`、`{effort}`、`{storageDir}` 四個佔位符；`{storageDir}` 在執行時代入 `EVOSKILL_STORAGE_DIR` 的絕對路徑。載入時若缺欄位、出現絕對路徑或未知佔位符即報錯；`claude` 指令若多了 Read 以外的工具或少了限制旗標也會被拒絕。
+3. **在前端切換**：頁首按鈕顯示「供應商 · 複雜任務模型 · effort」，點開可選供應商（CLI 未安裝者停用）、複雜／簡單任務模型與 effort，儲存後立即生效、不需重啟（進行中的呼叫用原本的設定跑完）。對應 API：`GET /api/llm`、`PUT /api/llm`（只接受登錄表內的名稱，否則 422；CLI 未安裝或 `reasoner=rule` 時 409）。選擇會寫入 `config/llm_selection.json`，下次啟動沿用；`EVOSKILL_LLM_*` 環境變數可覆寫啟動預設。
+4. 複雜任務（蒸餾 Skill 內文、VLM 複判）走複雜任務模型，簡單任務（檢驗回答）走簡單任務模型；失敗時改試另一個，全部失敗則回傳 `BackendError`（不會默默退回 `rule`）。從前端啟動的批次測試子行程會以 `EVOSKILL_LLM_*` 環境變數收到目前選擇，與 API 使用同一個供應商。使用 LLM 推理時每次檢驗多十幾秒。
 
 ### 啟用 PatchCore 式 few-shot 視覺後端
 
@@ -344,7 +339,7 @@ uv run ruff check .
 
 曾評估 OS2D（AUROC 0.43–0.63，元件定位 10/10、IoU 0.78，但判斷不出瑕疵）故未採用。
 
-**真實 LLM 閉環**（`EVOSKILL_REASONER=llm`、`config/models.agy.json`、NVIDIA `nemotron-3.5-embed-1b` Embedding、`assembly` 用 PatchCore）：`evoskill demo` 完整跑完 32 張保留集的蒸餾前後檢驗，耗時約 20.5 分鐘（66 次 agy 呼叫，蒸餾內文走 `gemini-4-neon-high` 約 18 秒／次，檢驗回答走 `gemini-3.8-flash-high` 約 13 秒／次）。判定結果與規則推理器相同（`am` 10/12、`assembly` 15/20、整體 25/32）——判定由 `decide_verdict` 依視覺與感測證據決定，LLM 只負責撰寫 Skill 內文與回答文字。LLM 產生的兩份 `SKILL.md` 都通過安全掃描，稽核紀錄的 `router_backend` 為 `evoskill-demo-autoapprove:cli`。
+**真實 LLM 閉環**（`EVOSKILL_REASONER=llm`、`config/providers.json` 的 agy、NVIDIA `nemotron-3.5-embed-1b` Embedding、`assembly` 用 PatchCore）：`evoskill demo` 完整跑完 32 張保留集的蒸餾前後檢驗，耗時約 20.5 分鐘（66 次 agy 呼叫，蒸餾內文走 `gemini-4-neon-high` 約 18 秒／次，檢驗回答走 `gemini-3.8-flash-high` 約 13 秒／次）。判定結果與規則推理器相同（`am` 10/12、`assembly` 15/20、整體 25/32）——判定由 `decide_verdict` 依視覺與感測證據決定，LLM 只負責撰寫 Skill 內文與回答文字。LLM 產生的兩份 `SKILL.md` 都通過安全掃描，稽核紀錄的 `router_backend` 為 `evoskill-demo-autoapprove:cli`。
 
 ## 評測
 

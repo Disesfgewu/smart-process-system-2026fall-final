@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import sys
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -24,7 +23,7 @@ from src.services.evaluation.benchmarks.vlm_clients import (
 )
 from src.services.evaluation.benchmarks.vlm_prompts import (
     CATEGORY_CHECKLISTS,
-    DEFAULT_MODELS_CONFIG_PATH,
+    DEFAULT_PROVIDERS_CONFIG_PATH,
     PATCHCORE_THRESHOLD,
     RETRY_FORMAT_SUFFIX,
     UNPARSED_AUROC_SCORE,
@@ -491,7 +490,7 @@ async def test_evaluate_vlm_sample_marks_unparsed_after_second_failure(tmp_path:
 
 
 def test_build_agy_router_config_pins_single_model_with_print_timeout() -> None:
-    entries = build_agy_router_config(DEFAULT_MODELS_CONFIG_PATH, "gemini-4-neon-high")
+    entries = build_agy_router_config(DEFAULT_PROVIDERS_CONFIG_PATH, "gemini-4-neon-high")
     assert len(entries) == 1
     assert entries[0]["modelName"] == "gemini-4-neon-high"
     assert entries[0]["protocol"] == "cli"
@@ -500,41 +499,55 @@ def test_build_agy_router_config_pins_single_model_with_print_timeout() -> None:
     assert "--print-timeout" in cmd
     assert cmd.index("--print-timeout") < cmd.index("-p")
 
-    custom = build_agy_router_config(DEFAULT_MODELS_CONFIG_PATH, "gemini-custom-test")
+    custom = build_agy_router_config(DEFAULT_PROVIDERS_CONFIG_PATH, "gemini-custom-test")
     assert len(custom) == 1
     assert custom[0]["modelName"] == "gemini-custom-test"
 
 
 @pytest.mark.asyncio
 async def test_agy_cli_vlm_client_executes_subprocess_via_cli_llm_router(tmp_path: Path) -> None:
-    fake_models_cfg = tmp_path / "models.fake.json"
-    fake_models_cfg.write_text(
+    fake_providers_cfg = tmp_path / "providers.fake.json"
+    fake_providers_cfg.write_text(
         json.dumps(
-            [
-                {
-                    "provider": "fake-agy",
-                    "protocol": "cli",
-                    "modelName": "fake-gemini",
-                    "endpointUrl": "",
-                    "command": [
-                        sys.executable,
-                        "-c",
-                        (
-                            "import json, sys; "
-                            "print(json.dumps({'defect': False, 'confidence': 0.91, "
-                            "'reason': f'model={sys.argv[1]} len={len(sys.argv[2])}'}))"
-                        ),
-                        "{modelName}",
-                        "{prompt}",
-                    ],
-                    "timeout": 30,
-                    "tier": 1,
-                }
-            ]
+            {
+                "default_provider": "fake-agy",
+                "providers": [
+                    {
+                        "name": "fake-agy",
+                        "label": "Fake agy",
+                        "protocol": "cli",
+                        "command": [
+                            "python3",
+                            "-c",
+                            (  # no braces: they would read as template placeholders
+                                "import json, sys; "
+                                "print(json.dumps(dict(defect=False, confidence=0.91, "
+                                "reason='model=' + sys.argv[1] + ' effort=' + sys.argv[2] "
+                                "+ ' len=' + str(len(sys.argv[3])))))"
+                            ),
+                            "{modelName}",
+                            "{effort}",
+                            "{prompt}",
+                        ],
+                        "timeout": 30,
+                        "models": [
+                            {"name": "fake-gemini", "label": "Fake", "roles": ["complex", "simple"]}
+                        ],
+                        "efforts": ["low"],
+                        "default": {
+                            "complex_model": "fake-gemini",
+                            "simple_model": "fake-gemini",
+                            "effort": "low",
+                        },
+                    }
+                ],
+            }
         ),
         encoding="utf-8",
     )
-    client = AgyCliVlmClient("fake-gemini", models_config_path=fake_models_cfg)
+    client = AgyCliVlmClient(
+        "fake-gemini", providers_config_path=fake_providers_cfg, provider="fake-agy"
+    )
     try:
         raw = await client.complete("inspect /tmp/sample.png")
     finally:
@@ -546,6 +559,7 @@ async def test_agy_cli_vlm_client_executes_subprocess_via_cli_llm_router(tmp_pat
     assert decision.defect is False
     assert math.isclose(decision.confidence, 0.91)
     assert "model=fake-gemini" in decision.reason
+    assert "effort=low" in decision.reason
 
 
 # --- End-to-end mini batch with fake VLM & fake PatchCore --------------------

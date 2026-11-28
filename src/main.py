@@ -129,10 +129,16 @@ class ApiCommand(Command):
         from src.api.app import create_app
         from src.services.inspection.harness import Harness
 
-        harness = Harness(
-            container.settings, container.repo, container.reasoner, container.embedder
+        settings = container.settings
+        reasoner = container.reasoner  # one SwitchableReasoner shared by harness and /api/llm
+        harness = Harness(settings, container.repo, reasoner, container.embedder)
+        app = create_app(
+            settings,
+            container.repo,
+            harness,
+            reasoner=reasoner,
+            provider_registry=container.provider_registry if settings.reasoner == "llm" else None,
         )
-        app = create_app(container.settings, container.repo, harness)
         try:
             uvicorn.run(app, host=args.host, port=args.port, log_config=None)
         finally:

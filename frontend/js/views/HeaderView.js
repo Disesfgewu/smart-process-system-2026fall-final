@@ -7,6 +7,7 @@ export class HeaderView {
     this.els = {
       globalStatus: byId("global-status"),
       refreshAllBtn: byId("refresh-all-btn"),
+      llmSummary: byId("llm-summary"),
     };
 
     this.els.refreshAllBtn.addEventListener("click", () => {
@@ -14,6 +15,25 @@ export class HeaderView {
     });
 
     this.store.subscribe(() => this.renderStatus(), "status");
+    this.store.subscribe(() => this.renderLlm(), "llm");
+  }
+
+  renderLlm() {
+    const opts = this.store.llmOptions;
+    let text = "LLM 設定";
+    if (opts && opts.reasoner_mode !== "llm") {
+      text = "規則推理（rule）";
+    } else if (opts && opts.selection) {
+      const sel = opts.selection;
+      const provider = opts.providers.find((p) => p.name === sel.provider);
+      text =
+        (provider ? provider.label : sel.provider) +
+        " · " +
+        sel.complex_model +
+        " · " +
+        sel.effort;
+    }
+    this.els.llmSummary.textContent = text;
   }
 
   renderStatus() {

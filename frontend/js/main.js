@@ -8,6 +8,7 @@ import { DatasetBrowserView } from "./views/DatasetBrowserView.js";
 import { DistillFormView } from "./views/DistillFormView.js";
 import { EvidenceCanvasView } from "./views/EvidenceCanvasView.js";
 import { HeaderView } from "./views/HeaderView.js";
+import { LlmSettingsView } from "./views/LlmSettingsView.js";
 import { ReviewCardView } from "./views/ReviewCardView.js";
 import { SensorTableView } from "./views/SensorTableView.js";
 import { SessionListView } from "./views/SessionListView.js";
@@ -60,6 +61,9 @@ export class App {
       header: new HeaderView(this.store, {
         onRefreshAll: () => this.refreshAll(),
       }),
+      llmSettings: new LlmSettingsView(this.store, {
+        onSave: (selection) => this.saveLlmSelection(selection),
+      }),
       sessions: new SessionListView(this.store, {
         onSelectSession: (id) => this.selectSession(id),
         onUploadSession: (fd) => this.uploadSession(fd),
@@ -100,6 +104,18 @@ export class App {
         ]),
       onRunError: () => this.loadAuditLogs(),
     });
+  }
+
+  async loadLlmOptions() {
+    try {
+      this.store.setLlmOptions(await this.api.getLlmOptions());
+    } catch (err) {
+      this.views.chat.appendSystemMessage("載入 LLM 設定失敗：" + err.message, true);
+    }
+  }
+
+  async saveLlmSelection(selection) {
+    this.store.setLlmOptions(await this.api.updateLlmSelection(selection));
   }
 
   async loadSkills() {
@@ -369,7 +385,7 @@ export class App {
       false
     );
     try {
-      await Promise.all([this.loadSkills(), this.loadSessions()]);
+      await Promise.all([this.loadSkills(), this.loadSessions(), this.loadLlmOptions()]);
       this.store.setGlobalStatus("待機", "");
     } catch (err) {
       this.store.setGlobalStatus("初始化失敗", "error");

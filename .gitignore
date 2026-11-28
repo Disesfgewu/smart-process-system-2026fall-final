@@ -14,3 +14,6 @@ storage/*
 # Batch test run artifacts (reports, events, specs, logs)
 results/batches/*
 !results/batches/.gitkeep
+
+# Current LLM provider/model/effort selection (written by PUT /api/llm)
+config/llm_selection.json

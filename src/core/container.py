@@ -10,6 +10,7 @@ from src.core.config import Settings
 if TYPE_CHECKING:
     from src.db.repos import Repositories
     from src.services.embedding.base import Embedder
+    from src.services.llm.providers import ProviderRegistry
     from src.services.llm.reasoner import Reasoner
     from src.services.vision.registry import VisionRegistry
 
@@ -42,10 +43,19 @@ class Container:
         return get_embedder(self._settings)
 
     @cached_property
+    def provider_registry(self) -> ProviderRegistry:
+        from src.services.llm.providers import ProviderRegistry
+
+        return ProviderRegistry.from_settings(self._settings)
+
+    @cached_property
     def reasoner(self) -> Reasoner:
+        """RuleReasoner, or (reasoner=llm) a SwitchableReasoner over provider_registry."""
         from src.services.llm.reasoner import get_reasoner
 
-        return get_reasoner(self._settings)
+        if self._settings.reasoner == "rule":
+            return get_reasoner(self._settings)
+        return get_reasoner(self._settings, self.provider_registry)
 
     @cached_property
     def vision_registry(self) -> VisionRegistry:

@@ -37,10 +37,10 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     DEFAULT_CLI_TIMEOUT,
     DEFAULT_CONFIGS,
     DEFAULT_MODEL,
-    DEFAULT_MODELS_CONFIG_PATH,
     DEFAULT_MVTEC_LOCO_DIR,
     DEFAULT_N_PER_CLASS,
     DEFAULT_OUTPUT_PATH,
+    DEFAULT_PROVIDERS_CONFIG_PATH,
     DEFAULT_SEED,
     DEFAULT_TMP_DIR,
     PATCHCORE_NUM_REFERENCES,
@@ -109,7 +109,7 @@ class VlmBenchmark(AsyncBenchmark[list[CategorySplit], _VlmScoreOutcome]):
         seed: int = DEFAULT_SEED,
         output_path: Path | None = DEFAULT_OUTPUT_PATH,
         datasets_root: Path = DEFAULT_MVTEC_LOCO_DIR,
-        models_config_path: Path = DEFAULT_MODELS_CONFIG_PATH,
+        providers_config_path: Path = DEFAULT_PROVIDERS_CONFIG_PATH,
         tmp_dir: Path = DEFAULT_TMP_DIR,
         vlm_client: VlmClient | VlmCallable | None = None,
         patchcore_backend: VisionBackend | None = None,
@@ -121,7 +121,7 @@ class VlmBenchmark(AsyncBenchmark[list[CategorySplit], _VlmScoreOutcome]):
         self._seed = seed
         self._output_path = output_path
         self._datasets_root = Path(datasets_root)
-        self._models_config_path = Path(models_config_path)
+        self._providers_config_path = Path(providers_config_path)
         self._tmp_dir = Path(tmp_dir)
         self._vlm_client = vlm_client
         self._patchcore_backend = patchcore_backend
@@ -216,7 +216,7 @@ class VlmBenchmark(AsyncBenchmark[list[CategorySplit], _VlmScoreOutcome]):
         if self._vlm_client is None:
             client: VlmClient = AgyCliVlmClient(
                 self._model_name,
-                models_config_path=self._models_config_path,
+                providers_config_path=self._providers_config_path,
             )
         elif callable(self._vlm_client):
             client = CallableVlmClient(self._vlm_client)
@@ -337,7 +337,7 @@ async def run_evaluation(
     seed: int = DEFAULT_SEED,
     output_path: Path | None = DEFAULT_OUTPUT_PATH,
     datasets_root: Path = DEFAULT_MVTEC_LOCO_DIR,
-    models_config_path: Path = DEFAULT_MODELS_CONFIG_PATH,
+    providers_config_path: Path = DEFAULT_PROVIDERS_CONFIG_PATH,
     tmp_dir: Path = DEFAULT_TMP_DIR,
     vlm_client: VlmClient | VlmCallable | None = None,
     patchcore_backend: VisionBackend | None = None,
@@ -351,7 +351,7 @@ async def run_evaluation(
         seed=seed,
         output_path=output_path,
         datasets_root=datasets_root,
-        models_config_path=models_config_path,
+        providers_config_path=providers_config_path,
         tmp_dir=tmp_dir,
         vlm_client=vlm_client,
         patchcore_backend=patchcore_backend,
@@ -474,7 +474,7 @@ __all__ = [
     "DEFAULT_CLI_TIMEOUT",
     "DEFAULT_CONFIGS",
     "DEFAULT_MODEL",
-    "DEFAULT_MODELS_CONFIG_PATH",
+    "DEFAULT_PROVIDERS_CONFIG_PATH",
     "DEFAULT_MVTEC_LOCO_DIR",
     "DEFAULT_N_PER_CLASS",
     "DEFAULT_OUTPUT_PATH",

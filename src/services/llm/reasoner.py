@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import unicodedata
 from collections.abc import Callable
 from pathlib import Path
@@ -21,6 +22,7 @@ from src.schemas.inspection import (
     VisualCheckRequest,
     VisualCheckResult,
 )
+from src.schemas.llm import LlmSelection
 from src.services.llm.vlm_response import (
     JSON_FORMAT_INSTRUCTION,
     RETRY_FORMAT_SUFFIX,
@@ -28,6 +30,7 @@ from src.services.llm.vlm_response import (
 )
 
 if TYPE_CHECKING:
+    from src.services.llm.providers import ProviderRegistry
     from src.services.llm.router import CliLlmRouter
 
 logger = logging.getLogger(__name__)
@@ -288,6 +291,15 @@ class LlmReasoner:
                 return self._router.backend
         return "cli" if protocol == "cli" else "api"
 
+    @classmethod
+    def from_selection(
+        cls, registry: ProviderRegistry, selection: LlmSelection
+    ) -> LlmReasoner:
+        """Build a reasoner whose router holds the selection's complex and simple models."""
+        from src.services.llm.router import CliLlmRouter
+
+        return cls(CliLlmRouter(registry.router_config(selection), priority="taskComplex"))
+
     async def aclose(self) -> None:
         await self._router.close()
 
@@ -486,35 +498,139 @@ def build_visual_check_prompt(request: VisualCheckRequest) -> str:
     return "\n".join(lines)
 
 
-def _build_rule_reasoner(_settings: Settings) -> Reasoner:
+class _Slot:
+    """One wrapped reasoner instance with its in-flight call count."""
+
+    __slots__ = ("closed", "inflight", "reasoner", "retired", "selection")
+
+    def __init__(self, reasoner: Reasoner, selection: LlmSelection) -> None:
+        self.reasoner = reasoner
+        self.selection = selection
+        self.inflight = 0
+        self.retired = False
+        self.closed = False
+
+    def claim_close(self) -> bool:
+        """Under the owner's lock: True exactly once, when retired and idle."""
+        if self.retired and self.inflight == 0 and not self.closed:
+            self.closed = True
+            return True
+        return False
+
+
+class SwitchableReasoner:
+    """Proxy implementing Reasoner over a swappable LlmReasoner (thread- and task-safe).
+
+    Each call runs on the instance that was current when it started; ``switch`` builds the
+    new instance first (a bad selection changes nothing), swaps it in for subsequent calls,
+    and closes the old one as soon as its last in-flight call returns.
+    """
+
+    def __init__(
+        self,
+        factory: Callable[[LlmSelection], Reasoner],
+        selection: LlmSelection,
+    ) -> None:
+        self._factory = factory
+        self._lock = threading.Lock()
+        self._slot = _Slot(factory(selection), selection)
+
+    @property
+    def selection(self) -> LlmSelection:
+        return self._slot.selection
+
+    @property
+    def current(self) -> Reasoner:
+        return self._slot.reasoner
+
+    @property
+    def backend(self) -> str:
+        return self._slot.reasoner.backend
+
+    def _acquire(self) -> _Slot:
+        with self._lock:
+            slot = self._slot
+            slot.inflight += 1
+            return slot
+
+    async def _release(self, slot: _Slot) -> None:
+        with self._lock:
+            slot.inflight -= 1
+            close_now = slot.claim_close()
+        if close_now:
+            await slot.reasoner.aclose()
+
+    async def _retire(self, slot: _Slot) -> None:
+        with self._lock:
+            slot.retired = True
+            close_now = slot.claim_close()
+        if close_now:
+            await slot.reasoner.aclose()
+
+    async def describe_defect(
+        self,
+        defect_name: str,
+        description: str,
+        summary: SensorSummary,
+    ) -> str:
+        slot = self._acquire()
+        try:
+            return await slot.reasoner.describe_defect(defect_name, description, summary)
+        finally:
+            await self._release(slot)
+
+    async def compose_answer(self, answer: InspectionAnswer) -> str:
+        slot = self._acquire()
+        try:
+            return await slot.reasoner.compose_answer(answer)
+        finally:
+            await self._release(slot)
+
+    async def visual_check(self, request: VisualCheckRequest) -> VisualCheckResult | None:
+        slot = self._acquire()
+        try:
+            return await slot.reasoner.visual_check(request)
+        finally:
+            await self._release(slot)
+
+    async def switch(self, selection: LlmSelection) -> None:
+        """Make ``selection`` current for new calls; close the old instance once idle."""
+        new_slot = _Slot(self._factory(selection), selection)
+        with self._lock:
+            old, self._slot = self._slot, new_slot
+        await self._retire(old)
+
+    async def aclose(self) -> None:
+        await self._retire(self._slot)
+
+
+def _build_rule_reasoner(_settings: Settings, _registry: ProviderRegistry | None) -> Reasoner:
     return RuleReasoner()
 
 
-def _build_llm_reasoner(settings: Settings) -> Reasoner:
-    from src.services.llm.router import CliLlmRouter
+def _build_llm_reasoner(settings: Settings, registry: ProviderRegistry | None) -> Reasoner:
+    from src.services.llm.providers import ProviderRegistry, startup_selection
 
-    config_path = settings.models_config
-    if not config_path.exists():
-        raise ValidationError(f"LLM models config file not found: {config_path}")
-    try:
-        router = CliLlmRouter(config_path, priority="taskComplex")
-    except ValidationError:
-        raise
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
-        raise ValidationError(f"Invalid LLM models config {config_path}: {exc}") from exc
-    return LlmReasoner(router)
+    providers = registry if registry is not None else ProviderRegistry.from_settings(settings)
+    return SwitchableReasoner(
+        lambda selection: LlmReasoner.from_selection(providers, selection),
+        startup_selection(settings, providers),
+    )
 
 
-_REASONER_FACTORIES: dict[str, Callable[[Settings], Reasoner]] = {
+_REASONER_FACTORIES: dict[str, Callable[[Settings, ProviderRegistry | None], Reasoner]] = {
     "rule": _build_rule_reasoner,
     "llm": _build_llm_reasoner,
 }
 
 
-def get_reasoner(settings: Settings | None = None) -> Reasoner:
-    """Return a Reasoner implementation configured by Settings."""
+def get_reasoner(
+    settings: Settings | None = None,
+    registry: ProviderRegistry | None = None,
+) -> Reasoner:
+    """Return the configured Reasoner: RuleReasoner, or a SwitchableReasoner in llm mode."""
     cfg = settings if settings is not None else get_settings()
     factory = _REASONER_FACTORIES.get(cfg.reasoner)
     if factory is None:
         raise ValidationError(f"Unknown reasoner strategy: {cfg.reasoner!r}")
-    return factory(cfg)
+    return factory(cfg, registry)
