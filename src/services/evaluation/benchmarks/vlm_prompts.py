@@ -13,15 +13,17 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
-from src.schemas.common import BBox
+from src.schemas.common import AnomalyKind, BBox, SampleLabel, SampleSplit
+from src.schemas.dataset import SampleRecord
+from src.services.datasets import ImageVariant, MvtecLocoAdapter
 from src.services.evaluation.benchmarks.base import (
     DEFAULT_DATASETS_DIR,
     DEFAULT_RESULTS_DIR,
     MVTEC_LOCO_FULL_SUBDIR,
-    SampleItem,
+    dedupe_by_content,
     deterministic_seed,
-    scan_loco_split_items,
-    sha256_file,
+    loco_catalog,
+    select_patchcore_references,
 )
 from src.services.llm.vlm_response import JSON_FORMAT_INSTRUCTION, RETRY_FORMAT_SUFFIX
 
@@ -70,14 +72,6 @@ CATEGORY_CHECKLISTS: dict[str, str] = {
     ),
 }
 
-class AnomalyKind(StrEnum):
-    """Ground-truth subtype of an MVTec LOCO sample."""
-
-    GOOD = "good"
-    LOGICAL = "logical"
-    STRUCTURAL = "structural"
-
-
 class EvalConfigName(StrEnum):
     """Supported VLM evaluation configurations."""
 
@@ -95,22 +89,28 @@ DEFAULT_CONFIGS: tuple[EvalConfigName, ...] = (
 
 @dataclass(frozen=True)
 class CategorySplit:
-    """Leak-free deterministic split for one MVTec LOCO category."""
+    """Leak-free deterministic split of catalog records for one MVTec LOCO category."""
 
     category: str
-    good_exemplar: SampleItem
-    patchcore_references: tuple[SampleItem, ...]
-    test_good: tuple[SampleItem, ...]
-    test_logical: tuple[SampleItem, ...]
-    test_structural: tuple[SampleItem, ...]
+    good_exemplar: SampleRecord
+    patchcore_references: tuple[SampleRecord, ...]
+    test_good: tuple[SampleRecord, ...]
+    test_logical: tuple[SampleRecord, ...]
+    test_structural: tuple[SampleRecord, ...]
+    dataset_root: Path
     warnings: tuple[str, ...] = ()
 
     @property
-    def test_samples(self) -> tuple[tuple[SampleItem, AnomalyKind], ...]:
-        return (
-            tuple((item, AnomalyKind.GOOD) for item in self.test_good)
-            + tuple((item, AnomalyKind.LOGICAL) for item in self.test_logical)
-            + tuple((item, AnomalyKind.STRUCTURAL) for item in self.test_structural)
+    def test_samples(self) -> tuple[tuple[SampleRecord, AnomalyKind], ...]:
+        return tuple(
+            (item, item.anomaly_kind)
+            for item in (*self.test_good, *self.test_logical, *self.test_structural)
+        )
+
+    def image_path(self, record: SampleRecord) -> Path:
+        """Image file used for scoring (the resized_512 copy when present, as seeding does)."""
+        return MvtecLocoAdapter(self.dataset_root).image_path(
+            record.relative_path, ImageVariant.THUMB
         )
 
 
@@ -182,10 +182,10 @@ def validate_split_disjointness(split: CategorySplit) -> None:
     """Assert zero overlap in IDs, paths, or content hashes across refs and test groups."""
     ref_items = (split.good_exemplar, *split.patchcore_references)
     ref_ids = {item.sample_id for item in ref_items}
-    ref_paths = {item.image_path.resolve() for item in ref_items}
-    ref_hashes = {sha256_file(item.image_path) for item in ref_items}
+    ref_paths = {split.image_path(item).resolve() for item in ref_items}
+    ref_hashes = {item.sha256 for item in ref_items}
 
-    groups: tuple[tuple[str, tuple[SampleItem, ...]], ...] = (
+    groups: tuple[tuple[str, tuple[SampleRecord, ...]], ...] = (
         ("test_good", split.test_good),
         ("test_logical", split.test_logical),
         ("test_structural", split.test_structural),
@@ -197,8 +197,8 @@ def validate_split_disjointness(split: CategorySplit) -> None:
 
     for group_name, items in groups:
         for item in items:
-            resolved = item.image_path.resolve()
-            digest = sha256_file(resolved)
+            resolved = split.image_path(item).resolve()
+            digest = item.sha256
             if item.sample_id in ref_ids or resolved in ref_paths or digest in ref_hashes:
                 raise RuntimeError(
                     f"Data leakage in {split.category}: {group_name} sample "
@@ -239,14 +239,17 @@ def sample_category_split(
     if not cat_dir.is_dir():
         raise FileNotFoundError(f"MVTec LOCO category directory not found: {cat_dir}")
 
-    train_good_pool = scan_loco_split_items(category, cat_dir, "train/good", is_anomalous=False)
-    test_good_pool = scan_loco_split_items(category, cat_dir, "test/good", is_anomalous=False)
-    logical_pool = scan_loco_split_items(
-        category, cat_dir, "test/logical_anomalies", is_anomalous=True
-    )
-    structural_pool = scan_loco_split_items(
-        category, cat_dir, "test/structural_anomalies", is_anomalous=True
-    )
+    catalog = loco_catalog(Path(datasets_root))
+    records = catalog.filter(MvtecLocoAdapter.name, category=category)
+    train_good_pool = [r for r in records if r.split is SampleSplit.TRAIN]
+    test_records = [r for r in records if r.split is not SampleSplit.TRAIN]
+
+    def _test_pool(kind: AnomalyKind) -> list[SampleRecord]:
+        return dedupe_by_content([r for r in test_records if r.anomaly_kind is kind])
+
+    test_good_pool = [r for r in _test_pool(AnomalyKind.NONE) if r.label is SampleLabel.GOOD]
+    logical_pool = _test_pool(AnomalyKind.LOGICAL)
+    structural_pool = _test_pool(AnomalyKind.STRUCTURAL)
 
     if not train_good_pool:
         raise ValueError(f"Category {category} has no images in train/good under {cat_dir}")
@@ -258,22 +261,20 @@ def sample_category_split(
 
     warnings: list[str] = []
 
-    ref_rng = random.Random(deterministic_seed(seed, f"{category}:train_good"))
-    shuffled_train = list(train_good_pool)
-    ref_rng.shuffle(shuffled_train)
-    ref_count = min(n_patchcore_refs, len(shuffled_train))
-    if ref_count < n_patchcore_refs:
+    patchcore_references = select_patchcore_references(
+        train_good_pool, category, seed=seed, n_refs=n_patchcore_refs
+    )
+    if len(patchcore_references) < n_patchcore_refs:
         warnings.append(
-            f"{category}: train/good has only {len(shuffled_train)} images "
+            f"{category}: train/good has only {len(patchcore_references)} images "
             f"(< target {n_patchcore_refs} PatchCore references)"
         )
-    patchcore_references = tuple(shuffled_train[:ref_count])
     good_exemplar = patchcore_references[0]
 
-    ref_hashes = {sha256_file(item.image_path) for item in patchcore_references}
-    test_good_clean = [x for x in test_good_pool if sha256_file(x.image_path) not in ref_hashes]
-    logical_clean = [x for x in logical_pool if sha256_file(x.image_path) not in ref_hashes]
-    structural_clean = [x for x in structural_pool if sha256_file(x.image_path) not in ref_hashes]
+    ref_hashes = {item.sha256 for item in patchcore_references}
+    test_good_clean = [x for x in test_good_pool if x.sha256 not in ref_hashes]
+    logical_clean = [x for x in logical_pool if x.sha256 not in ref_hashes]
+    structural_clean = [x for x in structural_pool if x.sha256 not in ref_hashes]
 
     if len(test_good_clean) < n_per_class:
         raise ValueError(
@@ -337,6 +338,7 @@ def sample_category_split(
         test_good=sampled_good,
         test_logical=sampled_logical,
         test_structural=sampled_structural,
+        dataset_root=Path(datasets_root),
         warnings=tuple(warnings),
     )
     validate_split_disjointness(split)
@@ -351,7 +353,7 @@ class PromptStrategy(Protocol):
 
     def build_prompt(
         self,
-        sample: SampleItem,
+        sample: SampleRecord,
         split: CategorySplit,
         patchcore_obs: PatchCoreObservation | None = None,
         *,
@@ -367,15 +369,15 @@ class PureVlmStrategy:
 
     def build_prompt(
         self,
-        sample: SampleItem,
+        sample: SampleRecord,
         split: CategorySplit,
         patchcore_obs: PatchCoreObservation | None = None,
         *,
         dry_run_crop_placeholder: str | None = None,
     ) -> str:
-        del split, patchcore_obs, dry_run_crop_placeholder
+        del patchcore_obs, dry_run_crop_placeholder
         return (
-            f"請讀取這張待測影像：{sample.image_path.resolve()}\n\n"
+            f"請讀取這張待測影像：{split.image_path(sample).resolve()}\n\n"
             "這個工件有沒有瑕疵？\n\n"
             f"{JSON_FORMAT_INSTRUCTION}"
         )
@@ -389,7 +391,7 @@ class SkillChecklistVlmStrategy:
 
     def build_prompt(
         self,
-        sample: SampleItem,
+        sample: SampleRecord,
         split: CategorySplit,
         patchcore_obs: PatchCoreObservation | None = None,
         *,
@@ -399,8 +401,8 @@ class SkillChecklistVlmStrategy:
         checklist = CATEGORY_CHECKLISTS[split.category]
         return (
             "請讀取以下兩張本機影像並執行品質檢驗：\n"
-            f"1. 良品參考影像：{split.good_exemplar.image_path.resolve()}\n"
-            f"2. 待測影像：{sample.image_path.resolve()}\n\n"
+            f"1. 良品參考影像：{split.image_path(split.good_exemplar).resolve()}\n"
+            f"2. 待測影像：{split.image_path(sample).resolve()}\n\n"
             f"請依據以下「{split.category}」官方良品檢核清單逐項檢查待測影像：\n"
             f"{checklist}\n\n"
             '若待測影像違反任一良品條件，請判定為瑕疵（"defect": true）；'
@@ -417,7 +419,7 @@ class PatchCoreVlmStrategy:
 
     def build_prompt(
         self,
-        sample: SampleItem,
+        sample: SampleRecord,
         split: CategorySplit,
         patchcore_obs: PatchCoreObservation | None = None,
         *,
@@ -442,13 +444,13 @@ class PatchCoreVlmStrategy:
         if crop_display is not None:
             image_block = (
                 "請讀取以下兩張本機影像並執行品質檢驗：\n"
-                f"1. 待測完整影像：{sample.image_path.resolve()}\n"
+                f"1. 待測完整影像：{split.image_path(sample).resolve()}\n"
                 f"2. 視覺異常偵測器標出之最可疑區域放大裁切圖：{crop_display}{bbox_note}\n"
             )
         else:
             image_block = (
                 "請讀取以下本機影像並執行品質檢驗（前級偵測器未輸出局部裁切框）：\n"
-                f"1. 待測完整影像：{sample.image_path.resolve()}\n"
+                f"1. 待測完整影像：{split.image_path(sample).resolve()}\n"
             )
 
         return (
@@ -494,13 +496,13 @@ def render_dry_run(
 
         lines.append(
             f"  Good Exemplar (V2, from train/good): "
-            f"{split.good_exemplar.sample_id} -> {split.good_exemplar.image_path}"
+            f"{split.good_exemplar.sample_id} -> {split.image_path(split.good_exemplar)}"
         )
         lines.append(
             f"  PatchCore References ({len(split.patchcore_references)}, from train/good):"
         )
         for idx, ref in enumerate(split.patchcore_references, start=1):
-            lines.append(f"    {idx:2d}. {ref.sample_id} -> {ref.image_path}")
+            lines.append(f"    {idx:2d}. {ref.sample_id} -> {split.image_path(ref)}")
 
         lines.append(
             f"  Test Images (total={len(split.test_samples)}: "
@@ -509,7 +511,7 @@ def render_dry_run(
         )
         for idx, (item, kind) in enumerate(split.test_samples, start=1):
             lines.append(
-                f"    {idx:2d}. [{kind.value:10s}] {item.sample_id} -> {item.image_path}"
+                f"    {idx:2d}. [{kind.value:10s}] {item.sample_id} -> {split.image_path(item)}"
             )
 
         lines.append("")

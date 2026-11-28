@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://evoskill:evoskill@localhost:5433/evoskill"
     storage_dir: Path = Path("storage")
     dataset_splits_dir: Path = Path("results/splits")
+    batches_dir: Path = Path("results/batches")
     mcp_url: str = "http://127.0.0.1:8790/mcp"
     mcp_tool_timeout_s: float = Field(default=120.0, gt=0.0, allow_inf_nan=False)
     mcp_publish_timeout_s: float = Field(default=600.0, gt=0.0, allow_inf_nan=False)

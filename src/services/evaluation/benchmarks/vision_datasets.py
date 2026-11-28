@@ -10,9 +10,9 @@ import math
 import random
 import shutil
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -21,11 +21,10 @@ import pyarrow.parquet as pq
 from PIL import Image, UnidentifiedImageError
 
 from src.core.config import write_atomic
-from src.schemas.common import BBox
-from src.services.evaluation.benchmarks.base import (
-    MVTEC_LOCO_FULL_SUBDIR,
-    SampleItem,
-)
+from src.schemas.common import AnomalyKind, BBox, SampleLabel, SampleSplit
+from src.schemas.dataset import SampleRecord
+from src.services.datasets import MvtecLocoAdapter
+from src.services.evaluation.benchmarks.base import MVTEC_LOCO_FULL_SUBDIR, loco_catalog
 from src.services.seeding._io import (
     _compute_mask_bbox,
     _download_file,
@@ -43,6 +42,7 @@ from src.services.seeding.sources import (
     TL_CAXTON_GOOD_FLOW_MIN,
     TL_CAXTON_MIN_BRIGHTNESS,
     TL_CAXTON_TEACHING_BBOX,
+    TlCaxtonSource,
 )
 from src.services.vision.base import IMAGE_SUFFIXES
 
@@ -62,19 +62,33 @@ TL_CAXTON_OBVIOUS_FLOW_MIN = 150.0
 MAX_TOTAL_DOWNLOAD_BYTES = 1_800_000_000
 
 
+TL_CAXTON_CATEGORY = "extrusion"
+TL_CAXTON_BENCH_SUBDIR = "bench_cache"
+
+
 @dataclass(frozen=True)
 class DatasetSlice:
+    """Benchmark slice of SampleRecords plus the scored file and GT box of each sample id."""
+
     name: str
     description: str
-    good_ref_pool: tuple[SampleItem, ...]
-    defect_exemplar_pool: tuple[SampleItem, ...]
-    test_good: tuple[SampleItem, ...]
-    test_anomalous: tuple[SampleItem, ...]
+    good_ref_pool: tuple[SampleRecord, ...]
+    defect_exemplar_pool: tuple[SampleRecord, ...]
+    test_good: tuple[SampleRecord, ...]
+    test_anomalous: tuple[SampleRecord, ...]
+    image_paths: Mapping[str, Path] = field(default_factory=dict)
+    bboxes: Mapping[str, BBox] = field(default_factory=dict)
     notes: str = ""
 
     @property
-    def test_items(self) -> tuple[SampleItem, ...]:
+    def test_items(self) -> tuple[SampleRecord, ...]:
         return self.test_good + self.test_anomalous
+
+    def image_path(self, record: SampleRecord) -> Path:
+        return self.image_paths[record.sample_id]
+
+    def bbox(self, record: SampleRecord) -> BBox | None:
+        return self.bboxes.get(record.sample_id)
 
     @property
     def test_labels(self) -> np.ndarray:
@@ -106,7 +120,15 @@ def _validate_disjoint_slice(ds: DatasetSlice) -> None:
         )
 
 
-def _clean_tl_caxton_pool(datasets_dir: Path) -> tuple[list[SampleItem], list[SampleItem]]:
+@dataclass(frozen=True)
+class _TlPool:
+    good: list[SampleRecord]
+    over: list[SampleRecord]
+    image_paths: dict[str, Path]
+    flow_rates: dict[str, float]
+
+
+def _clean_tl_caxton_pool(datasets_dir: Path) -> _TlPool:
     """Clean TL-Caxton parquets using seeding rules and materialize bench cache."""
     tl_dir = datasets_dir / "tl-caxton"
     parquet_files = sorted(tl_dir.glob("*.parquet"))
@@ -163,49 +185,62 @@ def _clean_tl_caxton_pool(datasets_dir: Path) -> tuple[list[SampleItem], list[Sa
     good_raw.sort(key=lambda item: item[0])
     over_raw.sort(key=lambda item: item[0])
 
-    bench_dir = tl_dir / "bench_cache"
+    bench_dir = tl_dir / TL_CAXTON_BENCH_SUBDIR
     bench_dir.mkdir(parents=True, exist_ok=True)
+    image_paths: dict[str, Path] = {}
+    flow_rates: dict[str, float] = {}
 
-    def _materialize(items: list[tuple[str, bytes, str, float]], is_anom: bool) -> list[SampleItem]:
-        out: list[SampleItem] = []
+    def _materialize(
+        items: list[tuple[str, bytes, str, float]], is_anom: bool
+    ) -> list[SampleRecord]:
+        out: list[SampleRecord] = []
         for digest, payload, ext, flow in items:
             path = bench_dir / f"{digest[:16]}.{ext}"
             if not (path.is_file() and path.stat().st_size > 0):
                 write_atomic(path, payload)
-            out.append(
-                SampleItem(
-                    sample_id=f"tl-{digest[:16]}",
-                    image_path=path,
-                    is_anomalous=is_anom,
-                    bbox=TL_CAXTON_TEACHING_BBOX if is_anom else None,
-                    flow_rate=flow,
-                )
+            record = SampleRecord(
+                sample_id=f"tl-{digest[:16]}",
+                dataset=TlCaxtonSource.name,
+                category=TL_CAXTON_CATEGORY,
+                split=SampleSplit.HOLDOUT,
+                label=SampleLabel.DEFECT if is_anom else SampleLabel.GOOD,
+                anomaly_kind=AnomalyKind.STRUCTURAL if is_anom else AnomalyKind.NONE,
+                relative_path=f"{TL_CAXTON_BENCH_SUBDIR}/{path.name}",
+                sha256=digest,
             )
+            image_paths[record.sample_id] = path
+            flow_rates[record.sample_id] = flow
+            out.append(record)
         return out
 
-    return _materialize(good_raw, is_anom=False), _materialize(over_raw, is_anom=True)
+    good = _materialize(good_raw, is_anom=False)
+    over = _materialize(over_raw, is_anom=True)
+    return _TlPool(good=good, over=over, image_paths=image_paths, flow_rates=flow_rates)
 
 
 def load_tl_caxton_slices(datasets_dir: Path) -> dict[str, DatasetSlice]:
     """Build TL-Caxton slices (a) all over-extrusion (flow>110) and (b) obvious (flow>=150)."""
-    good_all, over_all = _clean_tl_caxton_pool(datasets_dir)
-    over_150 = [
-        x for x in over_all if x.flow_rate is not None and x.flow_rate >= TL_CAXTON_OBVIOUS_FLOW_MIN
-    ]
+    pool = _clean_tl_caxton_pool(datasets_dir)
+    good_all, over_all = pool.good, pool.over
+    over_150 = [x for x in over_all if pool.flow_rates[x.sample_id] >= TL_CAXTON_OBVIOUS_FLOW_MIN]
+    bboxes = {x.sample_id: TL_CAXTON_TEACHING_BBOX for x in over_all}
 
     rng_good = random.Random(SPLIT_SEED)
     good_shuffled = list(good_all)
     rng_good.shuffle(good_shuffled)
-    good_ref_pool = tuple(good_shuffled[:TL_CAXTON_REF_POOL_SIZE])
+    good_ref_pool = tuple(
+        x.model_copy(update={"split": SampleSplit.TRAIN})
+        for x in good_shuffled[:TL_CAXTON_REF_POOL_SIZE]
+    )
     test_good = tuple(
         good_shuffled[TL_CAXTON_REF_POOL_SIZE : TL_CAXTON_REF_POOL_SIZE + TL_CAXTON_TEST_GOOD_SIZE]
     )
 
     def _split_defects(
-        pool: list[SampleItem], seed_offset: int
-    ) -> tuple[tuple[SampleItem, ...], tuple[SampleItem, ...]]:
+        defects: list[SampleRecord], seed_offset: int
+    ) -> tuple[tuple[SampleRecord, ...], tuple[SampleRecord, ...]]:
         rng = random.Random(SPLIT_SEED + seed_offset)
-        shuffled = list(pool)
+        shuffled = list(defects)
         rng.shuffle(shuffled)
         exemplars = tuple(shuffled[:TL_CAXTON_EXEMPLAR_POOL_SIZE])
         test_anom = tuple(
@@ -227,6 +262,8 @@ def load_tl_caxton_slices(datasets_dir: Path) -> dict[str, DatasetSlice]:
             defect_exemplar_pool=ex_all,
             test_good=test_good,
             test_anomalous=test_all,
+            image_paths=pool.image_paths,
+            bboxes=bboxes,
             notes=f"Cleaned pool: good={len(good_all)}, over(>110)={len(over_all)}",
         ),
         "tl_caxton_over_150": DatasetSlice(
@@ -236,6 +273,8 @@ def load_tl_caxton_slices(datasets_dir: Path) -> dict[str, DatasetSlice]:
             defect_exemplar_pool=ex_150,
             test_good=test_good,
             test_anomalous=test_150,
+            image_paths=pool.image_paths,
+            bboxes=bboxes,
             notes=f"Cleaned pool: good={len(good_all)}, over(>=150)={len(over_150)}",
         ),
     }
@@ -432,60 +471,54 @@ def _load_mvtec_loco_slice(
     anomaly_type: str,
     description: str,
 ) -> DatasetSlice:
-    """Build a leak-free MVTec LOCO DatasetSlice from cached files."""
+    """Build a leak-free MVTec LOCO DatasetSlice from the catalog over the cached files."""
     resized_root = cat_dir / "resized_512"
+    catalog = loco_catalog(cat_dir.parent)
+    records = catalog.filter(MvtecLocoAdapter.name, category=category)
     seen_hashes: set[str] = set()
+    image_paths: dict[str, Path] = {}
+    bboxes: dict[str, BBox] = {}
 
     def _scan_dir(
         rel_dir: str,
         *,
-        is_anomalous: bool,
         gt_root: Path | None = None,
-    ) -> list[SampleItem]:
-        src_dir = cat_dir / rel_dir
-        items: list[SampleItem] = []
-        for img_path in _list_image_files(src_dir):
-            raw = img_path.read_bytes()
-            digest = hashlib.sha256(raw).hexdigest()
-            if digest in seen_hashes:
+    ) -> list[SampleRecord]:
+        items: list[SampleRecord] = []
+        for rec in records:
+            if PurePosixPath(rec.relative_path).parent != PurePosixPath(category, rel_dir):
                 continue
+            if rec.sha256 in seen_hashes:
+                continue
+            img_path = cat_dir.parent / rec.relative_path
             try:
-                with Image.open(io.BytesIO(raw)) as img:
+                with Image.open(img_path) as img:
                     img.verify()
             except (OSError, UnidentifiedImageError, ValueError):
                 continue
-            seen_hashes.add(digest)
+            seen_hashes.add(rec.sha256)
             resized_path = resized_root / rel_dir / f"{img_path.stem}.png"
             w, h = _materialize_loco_resized(img_path, resized_path)
-            bbox: BBox | None = None
+            image_paths[rec.sample_id] = resized_path
             if gt_root is not None:
                 bbox = _compute_mask_bbox(gt_root / img_path.stem, w, h)
-            items.append(
-                SampleItem(
-                    sample_id=f"{category}:{rel_dir}:{img_path.stem}",
-                    image_path=resized_path,
-                    is_anomalous=is_anomalous,
-                    bbox=bbox,
-                )
-            )
+                if bbox is not None:
+                    bboxes[rec.sample_id] = bbox
+            items.append(rec)
         return items
 
-    good_ref_pool = tuple(_scan_dir("train/good", is_anomalous=False))
-    test_good = tuple(_scan_dir("test/good", is_anomalous=False))
-    all_anom = _scan_dir(
-        f"test/{anomaly_type}",
-        is_anomalous=True,
-        gt_root=cat_dir / "ground_truth" / anomaly_type,
-    )
+    good_ref_pool = tuple(_scan_dir("train/good"))
+    test_good = tuple(_scan_dir("test/good"))
+    all_anom = _scan_dir(f"test/{anomaly_type}", gt_root=cat_dir / "ground_truth" / anomaly_type)
 
     rng = random.Random(_slice_seed(SPLIT_SEED, f"{category}:{anomaly_type}"))
     anom_shuffled = list(all_anom)
     rng.shuffle(anom_shuffled)
 
-    exemplar_pool: list[SampleItem] = []
+    exemplar_pool: list[SampleRecord] = []
     exemplar_ids: set[str] = set()
     for item in anom_shuffled:
-        if item.bbox is not None and len(exemplar_pool) < MVTEC_EXEMPLAR_POOL_SIZE:
+        if item.sample_id in bboxes and len(exemplar_pool) < MVTEC_EXEMPLAR_POOL_SIZE:
             exemplar_pool.append(item)
             exemplar_ids.add(item.sample_id)
 
@@ -497,6 +530,8 @@ def _load_mvtec_loco_slice(
         defect_exemplar_pool=tuple(exemplar_pool),
         test_good=test_good,
         test_anomalous=test_anomalous,
+        image_paths=image_paths,
+        bboxes=bboxes,
         notes=(
             f"category={category}, anomaly={anomaly_type}, "
             f"train_good_pool={len(good_ref_pool)}, exemplar_pool={len(exemplar_pool)}"

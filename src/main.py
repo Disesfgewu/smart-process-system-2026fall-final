@@ -16,12 +16,15 @@ import sys
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from src.core.config import get_settings
 from src.core.container import Container
 from src.core.errors import EvoSkillError
 from src.core.logging import setup_logging
+
+if TYPE_CHECKING:
+    from src.schemas.batch import BatchReport, BatchSpec
 
 logger = logging.getLogger(__name__)
 
@@ -215,6 +218,148 @@ class RedteamCommand(Command):
             )
         )
         return 0
+
+
+_BATCH_SPEC_FLAGS: tuple[str, ...] = (
+    "dataset",
+    "categories",
+    "splits",
+    "labels",
+    "anomaly_kinds",
+    "limit",
+    "sample_seed",
+    "strategy",
+    "checklist_skill",
+    "checklist_text",
+    "max_vlm_calls",
+    "concurrency",
+)
+
+
+@register
+class BatchCommand(Command):
+    name = "batch"
+    help = "Batch-test a dataset subset: PatchCore, VLM + checklist, or PatchCore + VLM."
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        from src.schemas.common import AnomalyKind, BatchStrategy, SampleLabel, SampleSplit
+
+        parser.add_argument("--dataset", help="Catalog dataset name (default: mvtec-loco).")
+        parser.add_argument(
+            "--category", "--categories", dest="categories", nargs="+", metavar="CATEGORY",
+            help="Categories to include (default: all).",
+        )
+        parser.add_argument(
+            "--split", "--splits", dest="splits", nargs="+",
+            choices=[s.value for s in SampleSplit], help="Splits to include (default: dev).",
+        )
+        parser.add_argument(
+            "--label", "--labels", dest="labels", nargs="+",
+            choices=[v.value for v in SampleLabel], help="Labels to include (default: all).",
+        )
+        parser.add_argument(
+            "--anomaly-kind", "--anomaly-kinds", dest="anomaly_kinds", nargs="+",
+            choices=[v.value for v in AnomalyKind],
+            help="Anomaly kinds to include (default: all).",
+        )
+        parser.add_argument("--limit", type=int, help="Sample at most N images (default: all).")
+        parser.add_argument(
+            "--sample-seed", type=int, help="Seed for drawing --limit samples (default: 42)."
+        )
+        parser.add_argument(
+            "--strategy", choices=[v.value for v in BatchStrategy],
+            help="Scoring strategy (default: patchcore).",
+        )
+        checklist = parser.add_mutually_exclusive_group()
+        checklist.add_argument(
+            "--skill", dest="checklist_skill", help="Use this skill's checklist and exemplar."
+        )
+        checklist.add_argument(
+            "--checklist", dest="checklist_text", help="Custom checklist text (audited first)."
+        )
+        parser.add_argument(
+            "--max-vlm-calls", type=int, help="VLM call budget; the rest stay unscored."
+        )
+        parser.add_argument("--concurrency", type=int, help="Parallel VLM calls (default: 1).")
+        parser.add_argument(
+            "--spec-file", type=Path, help="BatchSpec JSON; explicit flags override its fields."
+        )
+        parser.add_argument("--events-file", type=Path, help="Append progress events as JSONL.")
+        parser.add_argument("--batch-id", help="Batch id (default: generated).")
+
+    @staticmethod
+    def _spec(args: argparse.Namespace) -> BatchSpec:
+        import json
+
+        import pydantic
+
+        from src.core.errors import ValidationError
+        from src.schemas.batch import BatchSpec
+
+        data: dict[str, object] = {}
+        if args.spec_file is not None:
+            try:
+                loaded = json.loads(args.spec_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ValidationError(f"Cannot read --spec-file {args.spec_file}: {exc}") from exc
+            if not isinstance(loaded, dict):
+                raise ValidationError("--spec-file must hold a JSON object")
+            data.update(loaded)
+        for flag in _BATCH_SPEC_FLAGS:
+            value = getattr(args, flag)
+            if value is not None:
+                data[flag] = value
+        try:
+            return BatchSpec.model_validate(data)
+        except pydantic.ValidationError as exc:
+            raise ValidationError(f"Invalid batch spec: {exc}") from exc
+
+    def run(self, args: argparse.Namespace, container: Container) -> int:
+        import signal
+
+        from src.schemas.common import BatchStatus
+        from src.services.datasets import DatasetCatalog
+        from src.services.evaluation.batch import (
+            BatchRunner,
+            JsonlEventWriter,
+            format_batch_summary,
+            resolve_batch,
+        )
+
+        settings = container.settings
+        spec = self._spec(args)
+        catalog = DatasetCatalog(settings)
+        resolved = resolve_batch(spec, catalog, container.repo, settings)
+        # The VLM phase always uses the LLM reasoner (Reasoner.visual_check, the online path).
+        vlm = Container(settings.model_copy(update={"reasoner": "llm"}))
+        runner = BatchRunner(
+            settings,
+            catalog,
+            resolved,
+            patchcore_factory=lambda: container.vision_registry.get("patchcore"),
+            reasoner_factory=lambda: vlm.reasoner,
+            batch_id=args.batch_id,
+            emit=JsonlEventWriter(args.events_file) if args.events_file else None,
+        )
+
+        async def _main() -> BatchReport:
+            loop = asyncio.get_running_loop()
+            task = asyncio.current_task()
+            assert task is not None
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                loop.add_signal_handler(sig, task.cancel)
+            try:
+                return await runner.run()
+            finally:
+                for sig in (signal.SIGTERM, signal.SIGINT):
+                    loop.remove_signal_handler(sig)
+                await vlm.aclose()
+                await container.aclose()
+
+        report = asyncio.run(_main())
+        print(format_batch_summary(report, runner.report_path))
+        exit_codes = {BatchStatus.COMPLETED: 0, BatchStatus.CANCELLED: 130}
+        return exit_codes.get(report.status, 1)
 
 
 class _BenchmarkCommand(Command):

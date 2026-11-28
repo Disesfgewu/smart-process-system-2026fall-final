@@ -318,6 +318,101 @@
   </div>
 </main>
 
+<main id="tab-panel-batches" class="dataset-workspace batch-workspace" data-tab-panel="batches" role="tabpanel" hidden>
+  <div class="panel accent-primary">
+    <div class="panel-head">
+      <h2>批次測試</h2>
+      <span class="panel-meta">對資料集任意子集逐張評分；PatchCore 先跑完，再呼叫 VLM 複判</span>
+    </div>
+    <form id="batch-form" class="batch-form">
+      <div class="field">
+        <label for="batch-dataset">資料集</label>
+        <select id="batch-dataset" name="dataset"></select>
+      </div>
+      <div class="field">
+        <span class="field-label">類別（不勾＝全部）</span>
+        <div id="batch-categories" class="batch-checks"></div>
+      </div>
+      <div class="field">
+        <span class="field-label">切分（不勾＝全部）</span>
+        <div id="batch-splits" class="batch-checks"></div>
+      </div>
+      <div class="field">
+        <span class="field-label">標籤（不勾＝全部）</span>
+        <div id="batch-labels" class="batch-checks"></div>
+      </div>
+      <div class="field">
+        <span class="field-label">異常類型（不勾＝全部）</span>
+        <div id="batch-kinds" class="batch-checks"></div>
+      </div>
+      <div class="field">
+        <label for="batch-limit">張數（空白＝全部）</label>
+        <input id="batch-limit" type="number" min="1" max="1000" step="1" placeholder="全部">
+      </div>
+      <div class="field">
+        <label for="batch-seed">抽樣種子</label>
+        <input id="batch-seed" type="number" step="1" value="42">
+      </div>
+      <div class="field">
+        <label for="batch-strategy">策略</label>
+        <select id="batch-strategy" name="strategy"></select>
+      </div>
+      <div id="batch-checklist-fields" class="batch-checklist field full">
+        <span class="field-label">檢核清單來源（二擇一）</span>
+        <div class="batch-checks">
+          <label class="batch-check"><input id="batch-source-skill" type="radio" name="checklist-source" value="skill" checked><span>技能</span></label>
+          <label class="batch-check"><input id="batch-source-text" type="radio" name="checklist-source" value="text"><span>自訂文字（送出前先過技能稽核）</span></label>
+        </div>
+        <select id="batch-skill" aria-label="檢核清單技能"></select>
+        <textarea id="batch-checklist" rows="4" maxlength="4000" aria-label="自訂檢核清單" placeholder="例如：左右連接器腳位數必須相同，導線顏色須與腳位數相符。"></textarea>
+        <div class="batch-inline">
+          <div class="field">
+            <label for="batch-max-vlm">VLM 呼叫上限（空白＝不限）</label>
+            <input id="batch-max-vlm" type="number" min="0" step="1" placeholder="不限">
+          </div>
+          <div class="field">
+            <label for="batch-concurrency">並行數</label>
+            <input id="batch-concurrency" type="number" min="1" max="8" step="1" value="1">
+          </div>
+        </div>
+      </div>
+      <div class="form-actions field full">
+        <button id="batch-start-btn" type="submit" class="btn btn-primary btn-sm">開始</button>
+        <button id="batch-cancel-btn" type="button" class="btn btn-sm" disabled>取消</button>
+        <span id="batch-feedback" class="feedback"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>進度</h2>
+      <span id="batch-progress-label" class="panel-meta">尚未執行批次</span>
+    </div>
+    <progress id="batch-progress" class="batch-progress" max="1" value="0"></progress>
+    <div id="batch-live" class="batch-table" aria-live="polite"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="batch-report-title">批次結果</h2>
+    </div>
+    <div id="batch-metrics" class="dataset-summary"></div>
+    <h3 class="batch-subhead">混淆矩陣</h3>
+    <div id="batch-confusion" class="batch-table batch-confusion"></div>
+    <h3 class="batch-subhead">錯例</h3>
+    <div id="batch-errors" class="dataset-grid"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>歷史批次</h2>
+      <button id="batch-history-refresh" type="button" class="btn btn-sm">重新整理</button>
+    </div>
+    <div id="batch-history" class="batch-table"></div>
+  </div>
+</main>
+
 <div id="dataset-lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="dataset-lightbox-title" hidden>
   <div class="lightbox-card">
     <div class="panel-head">

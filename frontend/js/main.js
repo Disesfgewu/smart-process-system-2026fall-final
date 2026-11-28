@@ -2,6 +2,7 @@ import { ApiClient } from "./api.js";
 import { RunStreamController } from "./runStream.js";
 import { Store } from "./state.js";
 import { AuditView } from "./views/AuditView.js";
+import { BatchView } from "./views/BatchView.js";
 import { ChatView } from "./views/ChatView.js";
 import { DatasetBrowserView } from "./views/DatasetBrowserView.js";
 import { DistillFormView } from "./views/DistillFormView.js";
@@ -19,6 +20,7 @@ import { TicketPanelView } from "./views/TicketPanelView.js";
 export const TABS = Object.freeze([
   { id: "inspect", label: "檢驗", panelId: "tab-panel-inspect" },
   { id: "datasets", label: "資料集", panelId: "tab-panel-datasets" },
+  { id: "batches", label: "批次測試", panelId: "tab-panel-batches" },
 ]);
 
 const DATASET_PAGE_SIZE = 48;
@@ -29,6 +31,7 @@ export class App {
     this.store = new Store();
 
     this._datasetsLoaded = false;
+    this._batchesLoaded = false;
 
     this.views = {
       tabs: new TabsView(this.store, {
@@ -45,6 +48,14 @@ export class App {
         onFiltersChange: () => this.loadDatasetSamples(0),
         onPageChange: (offset) => this.loadDatasetSamples(offset),
         onImport: (sample) => this.importDatasetSample(sample),
+      }),
+      batches: new BatchView(this.store, {
+        imageUrl: (name, sampleId, variant) =>
+          this.api.datasetImageUrl(name, sampleId, variant),
+        onStart: (spec) => this.startBatch(spec),
+        onCancel: (batchId) => this.api.cancelBatch(batchId),
+        onSelectBatch: (batchId) => this.showBatch(batchId),
+        onRefreshHistory: () => this.loadBatchHistory(),
       }),
       header: new HeaderView(this.store, {
         onRefreshAll: () => this.refreshAll(),
@@ -183,10 +194,62 @@ export class App {
   }
 
   onTabActivated(tabId) {
-    if (tabId === "datasets" && !this._datasetsLoaded) {
+    if ((tabId === "datasets" || tabId === "batches") && !this._datasetsLoaded) {
       this._datasetsLoaded = true;
       this.loadDatasets();
     }
+    if (tabId === "batches" && !this._batchesLoaded) {
+      this._batchesLoaded = true;
+      this.loadBatchHistory({ followRunning: true });
+    }
+  }
+
+  async loadBatchHistory({ followRunning = false } = {}) {
+    try {
+      const rows = await this.api.listBatches();
+      this.store.setBatchHistory(rows);
+      const running = rows.find((row) => row.status === "running");
+      if (followRunning && running && !this.store.batchLive.batchId) {
+        this.followBatch(running.batch_id);
+      }
+    } catch (err) {
+      this._batchesLoaded = false;
+      this.views.batches.setFeedback("載入批次紀錄失敗：" + err.message, "err");
+    }
+  }
+
+  async showBatch(batchId) {
+    try {
+      this.store.setBatchReport(await this.api.getBatch(batchId));
+    } catch (err) {
+      this.views.batches.setFeedback("載入批次報告失敗：" + err.message, "err");
+    }
+  }
+
+  followBatch(batchId) {
+    this.store.resetBatchLive(batchId);
+    this.store.setBatchReport(null);
+    this.api.subscribeBatchEvents(batchId, {
+      onEvent: (ev) => {
+        this.store.applyBatchEvent(ev);
+        if (ev.type === "finished") {
+          this.showBatch(batchId);
+          this.loadBatchHistory();
+        }
+      },
+      onError: () => {
+        this.views.batches.setFeedback("進度串流中斷，請重新整理批次紀錄", "err");
+        this.showBatch(batchId);
+        this.loadBatchHistory();
+      },
+    });
+  }
+
+  async startBatch(spec) {
+    const res = await this.api.startBatch(spec);
+    this.followBatch(res.batch_id);
+    this.loadBatchHistory();
+    return res.batch_id;
   }
 
   async loadDatasets() {

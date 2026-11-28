@@ -32,9 +32,39 @@ from src.services.llm import RuleReasoner
 from tests.helpers import seed_caxton_env
 
 
+def test_cli_batch_spec_from_flags_and_spec_file(tmp_path: Path) -> None:
+    from src.main import BatchCommand
+    from src.schemas.common import BatchStrategy, SampleSplit
+
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "batch", "--category", "splicing_connectors", "--split", "dev", "holdout",
+            "--limit", "20", "--strategy", "patchcore+vlm", "--skill", "a-skill",
+            "--max-vlm-calls", "5", "--concurrency", "2",
+        ]
+    )
+    spec = BatchCommand._spec(args)
+    assert spec.categories == ["splicing_connectors"]
+    assert spec.splits == [SampleSplit.DEV, SampleSplit.HOLDOUT]
+    assert (spec.limit, spec.max_vlm_calls, spec.concurrency) == (20, 5, 2)
+    assert spec.strategy is BatchStrategy.PATCHCORE_VLM and spec.checklist_skill == "a-skill"
+
+    spec_file = tmp_path / "spec.json"
+    spec_file.write_text('{"limit": 3, "sample_seed": 9, "labels": ["defect"]}', encoding="utf-8")
+    from_file = BatchCommand._spec(
+        parser.parse_args(["batch", "--spec-file", str(spec_file), "--limit", "4"])
+    )
+    assert (from_file.limit, from_file.sample_seed) == (4, 9)
+    with pytest.raises(SystemExit):
+        parser.parse_args(["batch", "--skill", "a", "--checklist", "b"])
+    with pytest.raises(ValidationError):
+        BatchCommand._spec(parser.parse_args(["batch", "--strategy", "vlm"]))
+
+
 def test_cli_help_lists_all_subcommands() -> None:
     expected_subcmds = ("seed", "mcp", "api", "demo", "ablation", "redteam")
-    expected_choices = "{seed,mcp,api,demo,ablation,redteam,bench-vision,bench-vlm}"
+    expected_choices = "{seed,mcp,api,demo,ablation,redteam,batch,bench-vision,bench-vlm}"
     parser = build_parser()
     help_text = parser.format_help()
     for subcmd in expected_subcmds:

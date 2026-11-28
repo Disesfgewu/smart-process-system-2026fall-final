@@ -9,7 +9,8 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from src.core.config import write_atomic
-from src.schemas.dataset import SampleRecord, SampleSplit
+from src.schemas.common import SampleSplit
+from src.schemas.dataset import SampleRecord
 from src.services.datasets.base import ScannedSample, SourceSplit
 
 SPLIT_SEED = 42

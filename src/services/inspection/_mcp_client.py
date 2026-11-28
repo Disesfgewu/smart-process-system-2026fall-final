@@ -5,9 +5,10 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import mcp.types as types
@@ -24,7 +25,7 @@ from src.core.errors import (
     ValidationError,
 )
 from src.schemas.common import RunEventType, Verdict
-from src.schemas.inspection import LocateResult, RunEvent, SensorSummary
+from src.schemas.inspection import LocateResult, RunEvent, SensorSummary, VisualCheckResult
 from src.schemas.skill import SkillAuditReport, SkillSpec
 from src.services.sensors import holds
 from src.services.skills.audit import review
@@ -50,6 +51,40 @@ _VERDICT_SEVERITY: dict[Verdict, int] = {
     Verdict.SUSPECTED: 2,
     Verdict.DEFECT_CONFIRMED: 3,
 }
+
+
+VlmRecheckMode = Literal["off", "on_miss", "always"]
+VisualHitSource = Literal["locate", "vlm"]
+
+
+@dataclass(frozen=True, slots=True)
+class VisualDecision:
+    """Outcome of the visual-hit rule for one image against one visual skill."""
+
+    hit: bool
+    vlm_hit: bool
+    hit_by: VisualHitSource | None
+
+
+def needs_visual_recheck(mode: VlmRecheckMode, locate_matched: bool) -> bool:
+    """Whether the VLM re-check runs: never when off, only on a locate miss when on_miss."""
+    return mode == "always" or (mode == "on_miss" and not locate_matched)
+
+
+def decide_visual_hit(
+    locate_matched: bool,
+    check: VisualCheckResult | None,
+    *,
+    min_confidence: float,
+) -> VisualDecision:
+    """Sole visual-hit rule (harness and batch evaluation share it).
+
+    Visual hit = locate matched or (VLM judged defect with confidence >= min_confidence).
+    A missing VLM opinion (None) never contributes a hit.
+    """
+    vlm_hit = check is not None and check.defect and check.confidence >= min_confidence
+    hit_by: VisualHitSource | None = "locate" if locate_matched else ("vlm" if vlm_hit else None)
+    return VisualDecision(hit=locate_matched or vlm_hit, vlm_hit=vlm_hit, hit_by=hit_by)
 
 
 def _default_connect(

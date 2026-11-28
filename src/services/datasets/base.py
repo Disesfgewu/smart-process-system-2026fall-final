@@ -8,7 +8,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
-from src.schemas.dataset import AnomalyKind, SampleLabel
+from src.schemas.common import AnomalyKind, SampleLabel
 from src.services.vision.base import IMAGE_SUFFIXES
 
 _HASH_CHUNK = 1024 * 1024

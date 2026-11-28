@@ -15,9 +15,10 @@ import numpy as np
 from PIL import Image
 
 from src.core.config import write_atomic
-from src.schemas.common import BBox
+from src.schemas.common import AnomalyKind, BBox, SampleLabel
+from src.schemas.dataset import SampleRecord
 from src.schemas.inspection import VisualCheckResult
-from src.services.evaluation.benchmarks.base import SampleItem, compute_auroc
+from src.services.evaluation.benchmarks.base import compute_auroc, tally_predictions
 from src.services.evaluation.benchmarks.vlm_prompts import (
     AGY_PRINT_TIMEOUT,
     DEFAULT_CLI_TIMEOUT,
@@ -26,7 +27,6 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     UNPARSED_AUROC_SCORE,
     V3_CROP_MAX_SCALE,
     V3_CROP_TARGET_LONG_SIDE,
-    AnomalyKind,
     CategorySplit,
     MetricsSummary,
     PatchCoreObservation,
@@ -178,6 +178,20 @@ def prepare_v3_crop(
     return out_path.resolve()
 
 
+def observe_patchcore(
+    backend: VisionBackend,
+    query: Path,
+    exemplar: Path,
+    references: Sequence[Path],
+) -> tuple[BBox | None, float, float]:
+    """Score one image against train/good references at threshold 0: (bbox, score, seconds)."""
+    if len(references) < 2:
+        raise ValueError(f"PatchCore requires at least 2 good references, got {len(references)}")
+    t0 = time.perf_counter()
+    bbox, score = backend.locate(query, exemplar, threshold=0.0, references=list(references))
+    return bbox, float(score), time.perf_counter() - t0
+
+
 def run_patchcore_for_split(
     split: CategorySplit,
     backend: VisionBackend,
@@ -192,25 +206,19 @@ def run_patchcore_for_split(
             f"got {len(split.patchcore_references)}"
         )
 
-    ref_paths = [ref.image_path for ref in split.patchcore_references]
-    exemplar_path = split.good_exemplar.image_path
+    ref_paths = [split.image_path(ref) for ref in split.patchcore_references]
+    exemplar_path = split.image_path(split.good_exemplar)
     observations: dict[str, PatchCoreObservation] = {}
     cat_crop_dir = Path(tmp_dir) / split.category
 
     for item, _ in split.test_samples:
-        t0 = time.perf_counter()
-        bbox, score = backend.locate(
-            item.image_path,
-            exemplar_path,
-            threshold=0.0,
-            references=ref_paths,
-        )
-        elapsed = time.perf_counter() - t0
+        item_path = split.image_path(item)
+        bbox, score, elapsed = observe_patchcore(backend, item_path, exemplar_path, ref_paths)
 
         crop_path: Path | None = None
         if save_crops and bbox is not None:
             dest = cat_crop_dir / _crop_filename(item.sample_id)
-            crop_path = prepare_v3_crop(item.image_path, bbox, dest)
+            crop_path = prepare_v3_crop(item_path, bbox, dest)
 
         observations[item.sample_id] = PatchCoreObservation(
             bbox=bbox,
@@ -235,10 +243,10 @@ def build_patchcore_baseline_records(
         records.append(
             SampleEvalRecord(
                 sample_id=item.sample_id,
-                image_path=str(item.image_path.resolve()),
+                image_path=str(split.image_path(item).resolve()),
                 category=split.category,
                 anomaly_kind=kind,
-                is_anomalous=item.is_anomalous,
+                is_anomalous=item.label is SampleLabel.DEFECT,
                 predicted_defect=predicted,
                 confidence=obs.score if predicted else (1.0 - obs.score),
                 anomaly_score=obs.score,
@@ -257,8 +265,15 @@ def build_patchcore_baseline_records(
     return records
 
 
+def vlm_anomaly_score(decision: VisualCheckResult | None) -> float:
+    """Anomaly score of a VLM verdict for AUROC (neutral for an unparsed answer)."""
+    if decision is None:
+        return UNPARSED_AUROC_SCORE
+    return decision.confidence if decision.defect else (1.0 - decision.confidence)
+
+
 async def evaluate_vlm_sample(
-    sample: SampleItem,
+    sample: SampleRecord,
     anomaly_kind: AnomalyKind,
     split: CategorySplit,
     strategy: PromptStrategy,
@@ -329,10 +344,10 @@ async def evaluate_vlm_sample(
     if decision is None:
         return SampleEvalRecord(
             sample_id=sample.sample_id,
-            image_path=str(sample.image_path.resolve()),
+            image_path=str(split.image_path(sample).resolve()),
             category=split.category,
             anomaly_kind=anomaly_kind,
-            is_anomalous=sample.is_anomalous,
+            is_anomalous=sample.label is SampleLabel.DEFECT,
             predicted_defect=None,
             confidence=None,
             anomaly_score=UNPARSED_AUROC_SCORE,
@@ -348,13 +363,13 @@ async def evaluate_vlm_sample(
             crop_path=crop_path_str,
         )
 
-    anomaly_score = decision.confidence if decision.defect else (1.0 - decision.confidence)
+    anomaly_score = vlm_anomaly_score(decision)
     return SampleEvalRecord(
         sample_id=sample.sample_id,
-        image_path=str(sample.image_path.resolve()),
+        image_path=str(split.image_path(sample).resolve()),
         category=split.category,
         anomaly_kind=anomaly_kind,
-        is_anomalous=sample.is_anomalous,
+        is_anomalous=sample.label is SampleLabel.DEFECT,
         predicted_defect=decision.defect,
         confidence=round(decision.confidence, 6),
         anomaly_score=round(anomaly_score, 6),
@@ -380,49 +395,23 @@ def compute_metrics(
     if not records:
         raise ValueError(f"Cannot compute metrics for {category}/{config}: empty records")
 
-    tp = fp = tn = fn = 0
-    n_good = n_logical = n_structural = 0
-    tp_logical = tp_structural = 0
-    unparsed_count = 0
-    total_calls = 0
-    total_sec = 0.0
-
-    labels = np.empty(len(records), dtype=np.int64)
-    scores = np.empty(len(records), dtype=np.float64)
-
-    for idx, rec in enumerate(records):
-        labels[idx] = 1 if rec.is_anomalous else 0
-        scores[idx] = float(rec.anomaly_score)
-        total_calls += len(rec.call_durations_sec)
-        total_sec += sum(rec.call_durations_sec)
-
-        if rec.anomaly_kind == AnomalyKind.GOOD:
-            n_good += 1
-        elif rec.anomaly_kind == AnomalyKind.LOGICAL:
-            n_logical += 1
-        elif rec.anomaly_kind == AnomalyKind.STRUCTURAL:
-            n_structural += 1
-
-        if rec.unparsed or rec.predicted_defect is None:
-            unparsed_count += 1
-            if rec.is_anomalous:
-                fn += 1
-            else:
-                fp += 1
-            continue
-
-        if rec.is_anomalous and rec.predicted_defect:
-            tp += 1
-            if rec.anomaly_kind == AnomalyKind.LOGICAL:
-                tp_logical += 1
-            elif rec.anomaly_kind == AnomalyKind.STRUCTURAL:
-                tp_structural += 1
-        elif not rec.is_anomalous and rec.predicted_defect:
-            fp += 1
-        elif not rec.is_anomalous and not rec.predicted_defect:
-            tn += 1
-        else:
-            fn += 1
+    total_calls = sum(len(rec.call_durations_sec) for rec in records)
+    total_sec = sum(sum(rec.call_durations_sec) for rec in records)
+    labels = np.array([1 if rec.is_anomalous else 0 for rec in records], dtype=np.int64)
+    scores = np.array([float(rec.anomaly_score) for rec in records], dtype=np.float64)
+    tally = tally_predictions(
+        (
+            rec.is_anomalous,
+            None if rec.unparsed else rec.predicted_defect,
+            rec.anomaly_kind,
+        )
+        for rec in records
+    )
+    tp, fp, tn, fn = tally.tp, tally.fp, tally.tn, tally.fn
+    unparsed_count = tally.unparsed
+    n_good = tally.n_by_kind[AnomalyKind.NONE]
+    n_logical = tally.n_by_kind[AnomalyKind.LOGICAL]
+    n_structural = tally.n_by_kind[AnomalyKind.STRUCTURAL]
 
     n_samples = len(records)
     n_anomalous = n_samples - n_good
@@ -432,10 +421,10 @@ def compute_metrics(
         if n_good > 0 and n_anomalous > 0
         else None
     )
-    logical_recall = round(tp_logical / float(n_logical), 6) if n_logical > 0 else None
-    structural_recall = (
-        round(tp_structural / float(n_structural), 6) if n_structural > 0 else None
-    )
+    logical_recall = tally.recall(AnomalyKind.LOGICAL)
+    structural_recall = tally.recall(AnomalyKind.STRUCTURAL)
+    logical_recall = round(logical_recall, 6) if logical_recall is not None else None
+    structural_recall = round(structural_recall, 6) if structural_recall is not None else None
     sec_per_call = round(total_sec / float(total_calls), 6) if total_calls > 0 else 0.0
     sec_per_sample = round(total_sec / float(n_samples), 6)
 

@@ -1,4 +1,4 @@
-"""Shared benchmark base template, dataset scanning, AUROC, hashing, and JSON output."""
+"""Shared benchmark template, catalog helpers, PatchCore references, AUROC, and JSON output."""
 
 from __future__ import annotations
 
@@ -6,37 +6,25 @@ import asyncio
 import hashlib
 import json
 import math
+import random
 import time
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from src.core.config import write_atomic
-from src.schemas.common import BBox
-from src.services.seeding._io import _list_image_files
+from src.core.config import get_settings, write_atomic
+from src.schemas.common import AnomalyKind
+from src.schemas.dataset import SampleRecord
+from src.services.datasets import DatasetCatalog, MvtecLocoAdapter
 
 DEFAULT_DATASETS_DIR = Path("storage/datasets")
 DEFAULT_RESULTS_DIR = Path("results")
 MVTEC_LOCO_FULL_SUBDIR = "mvtec-loco-full"
-
-
-@dataclass(frozen=True)
-class SampleItem:
-    """Single dataset image item shared across vision and VLM benchmarks."""
-
-    sample_id: str
-    image_path: Path
-    is_anomalous: bool
-    bbox: BBox | None = None
-    flow_rate: float | None = None
-
-
-def sha256_file(path: Path) -> str:
-    """Return the hex SHA-256 digest of a file's raw bytes."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def deterministic_seed(base: int, key: str) -> int:
@@ -82,6 +70,89 @@ def compute_auroc(labels: np.ndarray, scores: np.ndarray) -> float:
     return float(u_stat / (n_pos * n_neg))
 
 
+def _ratio(num: int, den: int) -> float | None:
+    return num / float(den) if den > 0 else None
+
+
+@dataclass(frozen=True)
+class ConfusionTally:
+    """Confusion counts with per-anomaly-kind totals; the one metric core of every evaluation."""
+
+    tp: int = 0
+    fp: int = 0
+    tn: int = 0
+    fn: int = 0
+    unparsed: int = 0
+    n_by_kind: Counter[AnomalyKind] = field(default_factory=Counter)
+    tp_by_kind: Counter[AnomalyKind] = field(default_factory=Counter)
+
+    @property
+    def n(self) -> int:
+        return self.tp + self.fp + self.tn + self.fn
+
+    @property
+    def accuracy(self) -> float | None:
+        return _ratio(self.tp + self.tn, self.n)
+
+    def recall(self, kind: AnomalyKind) -> float | None:
+        """Defect recall restricted to one anomaly kind (None when the kind is absent)."""
+        return _ratio(self.tp_by_kind[kind], self.n_by_kind[kind])
+
+    @property
+    def defect_recall(self) -> float | None:
+        return _ratio(self.tp, self.tp + self.fn)
+
+    @property
+    def good_specificity(self) -> float | None:
+        return _ratio(self.tn, self.tn + self.fp)
+
+    @property
+    def good_false_alarm_rate(self) -> float | None:
+        return _ratio(self.fp, self.tn + self.fp)
+
+    @property
+    def balanced_accuracy(self) -> float | None:
+        """Mean of defect recall and good specificity over the classes present."""
+        rates = [r for r in (self.defect_recall, self.good_specificity) if r is not None]
+        return sum(rates) / len(rates) if rates else None
+
+
+def tally_predictions(
+    rows: Iterable[tuple[bool, bool | None, AnomalyKind]],
+) -> ConfusionTally:
+    """Tally (is_defect, predicted_defect, anomaly_kind) rows.
+
+    ``predicted_defect is None`` means an unparsed answer: it is kept and counted as an
+    error (FP for a good sample, FN for a defect), never dropped.
+    """
+    tp = fp = tn = fn = unparsed = 0
+    n_by_kind: Counter[AnomalyKind] = Counter()
+    tp_by_kind: Counter[AnomalyKind] = Counter()
+    for is_defect, predicted, kind in rows:
+        n_by_kind[kind] += 1
+        if predicted is None:
+            unparsed += 1
+            predicted = not is_defect
+        if is_defect and predicted:
+            tp += 1
+            tp_by_kind[kind] += 1
+        elif is_defect:
+            fn += 1
+        elif predicted:
+            fp += 1
+        else:
+            tn += 1
+    return ConfusionTally(
+        tp=tp,
+        fp=fp,
+        tn=tn,
+        fn=fn,
+        unparsed=unparsed,
+        n_by_kind=n_by_kind,
+        tp_by_kind=tp_by_kind,
+    )
+
+
 def verify_auroc_self_check() -> None:
     """Abort immediately if AUROC calculation fails canonical edge-case checks."""
     labels = np.array([0, 0, 0, 1, 1, 1], dtype=np.int64)
@@ -112,38 +183,35 @@ def write_benchmark_json(output_path: Path, payload: dict[str, Any]) -> None:
     )
 
 
-def resolve_loco_split_dir(category_dir: Path, rel_dir: str) -> Path:
-    """Prefer resized_512/<rel_dir> when populated, else fall back to <rel_dir>."""
-    resized = category_dir / "resized_512" / rel_dir
-    if _list_image_files(resized):
-        return resized
-    return category_dir / rel_dir
+def loco_catalog(datasets_root: Path) -> DatasetCatalog:
+    """DatasetCatalog over one MVTec LOCO copy rooted at datasets_root (no split file written)."""
+    adapter = MvtecLocoAdapter(Path(datasets_root))
+    return DatasetCatalog(get_settings(), {adapter.name: adapter}, record_splits=False)
 
 
-def scan_loco_split_items(
+def dedupe_by_content(records: Sequence[SampleRecord]) -> list[SampleRecord]:
+    """Keep the first record of each distinct SHA-256 digest (catalog order)."""
+    seen: set[str] = set()
+    unique: list[SampleRecord] = []
+    for rec in records:
+        if rec.sha256 not in seen:
+            seen.add(rec.sha256)
+            unique.append(rec)
+    return unique
+
+
+def select_patchcore_references(
+    train_good: Sequence[SampleRecord],
     category: str,
-    category_dir: Path,
-    rel_dir: str,
     *,
-    is_anomalous: bool,
-) -> list[SampleItem]:
-    """Scan and content-deduplicate images in an MVTec LOCO split directory."""
-    split_dir = resolve_loco_split_dir(category_dir, rel_dir)
-    seen_hashes: set[str] = set()
-    items: list[SampleItem] = []
-    for img_path in _list_image_files(split_dir):
-        digest = sha256_file(img_path)
-        if digest in seen_hashes:
-            continue
-        seen_hashes.add(digest)
-        items.append(
-            SampleItem(
-                sample_id=f"{category}:{rel_dir}:{img_path.stem}",
-                image_path=img_path.resolve(),
-                is_anomalous=is_anomalous,
-            )
-        )
-    return items
+    seed: int,
+    n_refs: int,
+) -> tuple[SampleRecord, ...]:
+    """Deterministically draw up to n_refs content-distinct train/good references."""
+    pool = dedupe_by_content(train_good)
+    rng = random.Random(deterministic_seed(seed, f"{category}:train_good"))
+    rng.shuffle(pool)
+    return tuple(pool[:n_refs])
 
 
 class Benchmark[TLoaded, TRaw](ABC):

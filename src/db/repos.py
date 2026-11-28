@@ -62,6 +62,11 @@ _SQL_FIND_SESSION_BY_IMAGE_URI = """
 SELECT session_id, asset_code, process_type, image_uri, status, created_at
 FROM inspection_sessions WHERE image_uri = %s
 """
+_SQL_FIND_SESSION_BY_ASSET_CODE = """
+SELECT session_id, asset_code, process_type, image_uri, status, created_at
+FROM inspection_sessions WHERE asset_code = %s
+ORDER BY created_at ASC, session_id ASC LIMIT 1
+"""
 _SQL_SET_SESSION_STATUS = """
 UPDATE inspection_sessions SET status = %s WHERE session_id = %s
 RETURNING session_id, asset_code, process_type, image_uri, status, created_at
@@ -367,6 +372,12 @@ class SessionRepository(BaseRepository):
     def find_by_image_uri(self, image_uri: str) -> InspectionSession | None:
         return self._fetch_optional(_SQL_FIND_SESSION_BY_IMAGE_URI, (image_uri,), _row_to_session)
 
+    def find_by_asset_code(self, asset_code: str) -> InspectionSession | None:
+        """Oldest session carrying asset_code, if any."""
+        return self._fetch_optional(
+            _SQL_FIND_SESSION_BY_ASSET_CODE, (asset_code,), _row_to_session
+        )
+
     def set_status(self, session_id: UUID, status: SessionStatus) -> InspectionSession:
         return self._fetch_one(
             _SQL_SET_SESSION_STATUS,
@@ -597,6 +608,9 @@ class Repositories(BaseRepository):
 
     def find_session_by_image_uri(self, image_uri: str) -> InspectionSession | None:
         return self.sessions.find_by_image_uri(image_uri)
+
+    def find_session_by_asset_code(self, asset_code: str) -> InspectionSession | None:
+        return self.sessions.find_by_asset_code(asset_code)
 
     def set_session_status(self, session_id: UUID, status: SessionStatus) -> InspectionSession:
         return self.sessions.set_status(session_id, status)

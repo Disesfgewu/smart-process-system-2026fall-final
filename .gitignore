@@ -10,3 +10,7 @@ logs/*.log
 app.log
 storage/*
 !storage/.gitkeep
+
+# Batch test run artifacts (reports, events, specs, logs)
+results/batches/*
+!results/batches/.gitkeep

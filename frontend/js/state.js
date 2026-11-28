@@ -13,6 +13,10 @@ export class Store {
     };
   }
 
+  static emptyBatchLive() {
+    return { batchId: null, status: null, phase: null, done: 0, total: 0, items: [] };
+  }
+
   static emptyDatasetFilters() {
     return { category: "", split: "", label: "", anomaly_kind: "" };
   }
@@ -37,6 +41,10 @@ export class Store {
     this.datasetFilters = Store.emptyDatasetFilters();
     this.datasetPage = { items: [], total: 0, limit: 48, offset: 0 };
     this.datasetSelectedSample = null;
+    // Batch tests: history rows, the report on display, and the live progress of a running batch.
+    this.batchHistory = [];
+    this.batchReport = null;
+    this.batchLive = Store.emptyBatchLive();
     // Per-session results (verdict, evidence, DAG); only the selected session's entry is rendered.
     this.sessionResults = new Map();
     this._listeners = new Set();
@@ -126,6 +134,39 @@ export class Store {
   setDatasetSelectedSample(sample) {
     this.datasetSelectedSample = sample || null;
     this._notify("datasetLightbox");
+  }
+
+  setBatchHistory(rows) {
+    this.batchHistory = Array.isArray(rows) ? rows : [];
+    this._notify("batchHistory");
+  }
+
+  setBatchReport(report) {
+    this.batchReport = report || null;
+    this._notify("batchReport");
+  }
+
+  resetBatchLive(batchId, status = "running") {
+    this.batchLive = { ...Store.emptyBatchLive(), batchId, status };
+    this._notify("batchLive");
+  }
+
+  applyBatchEvent(ev) {
+    const live = this.batchLive;
+    if (!ev || ev.batch_id !== live.batchId) return;
+    const payload = ev.payload || {};
+    if (ev.type === "started") {
+      live.total = payload.total || 0;
+    } else if (ev.type === "progress") {
+      live.phase = payload.phase || null;
+    } else if (ev.type === "item" && payload.item) {
+      live.items = [payload.item, ...live.items].slice(0, 50);
+      live.done = payload.done || live.done + 1;
+      live.total = payload.total || live.total;
+    } else if (ev.type === "finished") {
+      live.status = payload.status || "completed";
+    }
+    this._notify("batchLive");
   }
 
   setBusy(busy) {

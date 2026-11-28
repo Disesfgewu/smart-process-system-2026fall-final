@@ -13,14 +13,8 @@ from fastapi.responses import FileResponse
 from src.api.deps import RepoDep, SettingsDep
 from src.api.routes.sessions import create_session
 from src.db.models.session import InspectionSession
-from src.schemas.dataset import (
-    SAMPLE_ID_PATTERN,
-    AnomalyKind,
-    DatasetSummary,
-    SampleLabel,
-    SamplePage,
-    SampleSplit,
-)
+from src.schemas.common import AnomalyKind, SampleLabel, SampleSplit
+from src.schemas.dataset import SAMPLE_ID_PATTERN, DatasetSummary, SamplePage
 from src.services.datasets import DatasetCatalog, ImageVariant
 
 MAX_PAGE_LIMIT = 200
@@ -106,10 +100,9 @@ async def import_dataset_sample(
     record = await asyncio.to_thread(catalog.get, name, _checked_sample_id(sample_id))
     asset_code = import_asset_code(name, record.sample_id)
     async with request.app.state.dataset_import_lock:
-        sessions = await asyncio.to_thread(repo.list_sessions)
-        for existing in sessions:
-            if existing.asset_code == asset_code:
-                return existing
+        existing = await asyncio.to_thread(repo.find_session_by_asset_code, asset_code)
+        if existing is not None:
+            return existing
         path = catalog.image_path(name, record.sample_id, ImageVariant.ORIGINAL)
         raw = await asyncio.to_thread(path.read_bytes)
         upload = UploadFile(file=io.BytesIO(raw), filename=path.name)

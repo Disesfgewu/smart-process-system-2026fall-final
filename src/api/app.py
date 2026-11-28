@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.api.routes import ALL_ROUTERS
+from src.api.routes import batches as batch_routes
 from src.api.routes import datasets as dataset_routes
 from src.core.config import Settings
 from src.core.errors import (
@@ -25,6 +26,7 @@ from src.core.errors import (
 )
 from src.db.repos import Repositories
 from src.services.datasets import DatasetCatalog
+from src.services.evaluation.batch_jobs import BatchJobManager
 from src.services.inspection.harness import Harness
 from src.services.inspection.runs import DEFAULT_APPROVAL_TIMEOUT_SECONDS, RunManager
 
@@ -88,9 +90,11 @@ def create_app(
     approval_timeout: float = DEFAULT_APPROVAL_TIMEOUT_SECONDS,
     frontend_path: Path | None = None,
     dataset_catalog: DatasetCatalog | None = None,
+    batch_manager: BatchJobManager | None = None,
 ) -> FastAPI:
     """Create the EvoSkill FastAPI application with injected dependencies."""
     manager = RunManager(harness, approval_timeout=approval_timeout)
+    batches = batch_manager if batch_manager is not None else BatchJobManager(settings)
     index_file = frontend_path if frontend_path is not None else DEFAULT_FRONTEND_INDEX
 
     @asynccontextmanager
@@ -98,6 +102,7 @@ def create_app(
         try:
             yield
         finally:
+            await batches.aclose()
             await manager.aclose()
             await harness.aclose()
 
@@ -113,6 +118,7 @@ def create_app(
         dataset_catalog if dataset_catalog is not None else DatasetCatalog(settings)
     )
     app.state.dataset_import_lock = asyncio.Lock()
+    app.state.batch_manager = batches
     _register_error_handlers(app)
 
     @app.get("/", include_in_schema=False)
@@ -124,5 +130,6 @@ def create_app(
     for router in ALL_ROUTERS:
         app.include_router(router)
     app.include_router(dataset_routes.router)
+    app.include_router(batch_routes.router)
     app.mount("/static", StaticFiles(directory=index_file.parent, check_dir=False), name="static")
     return app

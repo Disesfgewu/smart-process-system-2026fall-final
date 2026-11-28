@@ -45,6 +45,7 @@ def make_settings(
         "reasoner": "rule",
         "vision_backend": "template",
         "dataset_splits_dir": tmp_path / "results" / "splits",
+        "batches_dir": tmp_path / "results" / "batches",
     }
     params.update(overrides)
     return Settings(_env_file=None, **params)
@@ -268,3 +269,41 @@ def build_fake_mvtec_loco(
         manifest = {"assembly-eval-01": {"source": "mvtec-loco", "role": "holdout"}}
         (storage_dir / "slice_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return root
+
+
+# Stand-in for `python -m src.main batch`: argv = batch_id spec_file events_file mode, where
+# mode "finish" writes events + a completed report, "crash" exits 3 after two events, and
+# "hang" spawns a grandchild (pid in grandchild.pid) and sleeps until killed.
+FAKE_BATCH = r'''
+import json, subprocess, sys, time
+from pathlib import Path
+
+batch_id, spec_file, events_file, mode = sys.argv[1:5]
+spec = json.loads(Path(spec_file).read_text())
+ts = "2026-11-28T00:00:00Z"
+samples = [
+    {"sample_id": f"s{i}", "category": "c", "split": "dev", "label": "good",
+     "anomaly_kind": "none"}
+    for i in range(3)
+]
+item = dict(samples[0], status="scored", predicted_defect=False, anomaly_score=0.1)
+
+def emit(seq, kind, payload):
+    with open(events_file, "a") as fh:
+        fh.write(json.dumps({"batch_id": batch_id, "seq": seq, "type": kind,
+                             "payload": payload, "ts": ts}) + "\n")
+
+emit(1, "started", {"total": 3, "samples": samples})
+emit(2, "item", {"item": item, "done": 1, "total": 3})
+if mode == "finish":
+    emit(3, "finished", {"status": "completed"})
+    report = {"batch_id": batch_id, "spec": spec, "status": "completed", "started_at": ts,
+              "finished_at": ts, "items": [item]}
+    Path(spec_file).with_name(f"{batch_id}.json").write_text(json.dumps(report))
+elif mode == "crash":
+    sys.exit(3)
+else:
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    Path(spec_file).with_name("grandchild.pid").write_text(str(child.pid))
+    time.sleep(120)
+'''

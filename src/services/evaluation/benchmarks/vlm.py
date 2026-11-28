@@ -12,11 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from src.core.errors import BackendError, ValidationError
-from src.services.evaluation.benchmarks.base import (
-    AsyncBenchmark,
-    SampleItem,
-    verify_auroc_self_check,
-)
+from src.schemas.common import AnomalyKind, SampleLabel
+from src.schemas.dataset import SampleRecord
+from src.services.evaluation.benchmarks.base import AsyncBenchmark, verify_auroc_self_check
 from src.services.evaluation.benchmarks.vlm_clients import (
     AgyCliVlmClient,
     CallableVlmClient,
@@ -50,7 +48,6 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     UNPARSED_AUROC_SCORE,
     V3_CROP_MAX_SCALE,
     V3_CROP_TARGET_LONG_SIDE,
-    AnomalyKind,
     CategorySplit,
     EvalConfigName,
     MetricsSummary,
@@ -75,11 +72,11 @@ from src.services.vision.patchcore import PatchCoreBackend
 logger = logging.getLogger(__name__)
 
 
-def _serialize_sample_item(item: SampleItem) -> dict[str, Any]:
+def _serialize_sample(split: CategorySplit, item: SampleRecord) -> dict[str, Any]:
     return {
         "sample_id": item.sample_id,
-        "image_path": str(item.image_path.resolve()),
-        "is_anomalous": item.is_anomalous,
+        "image_path": str(split.image_path(item).resolve()),
+        "is_anomalous": item.label is SampleLabel.DEFECT,
     }
 
 
@@ -311,13 +308,15 @@ class VlmBenchmark(AsyncBenchmark[list[CategorySplit], _VlmScoreOutcome]):
             },
             "splits": {
                 split.category: {
-                    "good_exemplar": _serialize_sample_item(split.good_exemplar),
+                    "good_exemplar": _serialize_sample(split, split.good_exemplar),
                     "patchcore_references": [
-                        _serialize_sample_item(r) for r in split.patchcore_references
+                        _serialize_sample(split, r) for r in split.patchcore_references
                     ],
-                    "test_good": [_serialize_sample_item(x) for x in split.test_good],
-                    "test_logical": [_serialize_sample_item(x) for x in split.test_logical],
-                    "test_structural": [_serialize_sample_item(x) for x in split.test_structural],
+                    "test_good": [_serialize_sample(split, x) for x in split.test_good],
+                    "test_logical": [_serialize_sample(split, x) for x in split.test_logical],
+                    "test_structural": [
+                        _serialize_sample(split, x) for x in split.test_structural
+                    ],
                     "warnings": list(split.warnings),
                 }
                 for split in loaded

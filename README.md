@@ -147,6 +147,41 @@ API：`GET /api/datasets`（摘要）、`GET /api/datasets/{name}/samples`（`li
 
 **dev／holdout 切分**：LOCO 的 train 只有良品，保持為 `train`；test 依「類別＋標籤＋異常類型」分層，各層以固定種子 42 洗牌後一半（無條件捨去）分到 `dev`、其餘為 `holdout`。已抽進 seed 切片的影像（與 seed 下載快取 `storage/datasets/mvtec-loco/` 的 SHA-256 相同者，且 `slice_manifest.json` 有 `mvtec-loco` 紀錄）標為 `in_seed_slice`，一律放 `holdout`，不會進 `dev`。dev 用來訓練提示詞，holdout 只用於最後報成績。切分結果寫入 `results/splits/mvtec-loco.json`（位置可用 `EVOSKILL_DATASET_SPLITS_DIR` 調整），內容不含時間戳，同樣的檔案重跑得到逐位元相同的結果。目前為 train 120、dev 264（良品 128／瑕疵 136）、holdout 267（良品 129／瑕疵 138），其中 24 張在 seed 切片內。
 
+### 批次測試
+
+對資料集的任意子集逐張評分，看混淆矩陣、各類召回與錯例。三種策略：
+
+| 策略 | 做法 |
+|---|---|
+| `patchcore` | PatchCore 分數 ≥ 門檻（預設 0.6；指定技能時用技能的 `threshold`）即判瑕疵 |
+| `vlm` | 只用 VLM＋檢核清單（`Reasoner.visual_check`，與線上複判同一個提示詞與解析器）；VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE` 才算命中 |
+| `patchcore+vlm` | 先 PatchCore，再依 `EVOSKILL_VLM_RECHECK`（`on_miss`／`always`；設為 `off` 時批次改用 `on_miss`）呼叫 VLM 複判，命中規則與線上 harness 共用同一個函式 |
+
+- PatchCore 的良品參考取該類別 `train/good`（扣除本批次樣本），以抽樣種子固定抽 16 張，作法與 `bench-vlm` 相同；VLM 的良品參考圖是其中第一張。
+- 檢核清單來源二擇一：**技能**（用技能描述當檢核清單，並附上該技能的瑕疵範本）或**自訂文字**（送出前先過技能稽核規則，命中任何 L3 規則直接拒絕；瑕疵範本取同製程最新、含範本的視覺技能，沒有就拒絕）。
+- 執行順序固定為「全部樣本先跑完 PatchCore，再載入 LLM 跑 VLM」，避免 macOS 上 faiss 與 torch 同時載入而當掉。VLM 可並行（`concurrency` ≤ 8），超過 `max_vlm_calls` 的樣本標為「未評分」，不計入混淆矩陣（不是算錯）；VLM 無法解析的回答在 `vlm` 策略中保留並算錯（良品算誤報、瑕疵算漏檢），在 `patchcore+vlm` 中視為「沒有意見」、沿用定位結果。
+- 指標：TP／FP／TN／FN、準確率、平衡準確率（瑕疵召回與良品特異度的平均）、各異常類型召回、良品誤報率、AUROC、平均耗時、VLM 呼叫數與無法解析數。報告寫到 `results/batches/<batch_id>.json`（`EVOSKILL_BATCHES_DIR` 可調整），逐筆事件寫到同目錄的 `<batch_id>.events.jsonl`；這些都是執行產物，已列入 `.gitignore`。
+
+**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限與並行數，按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡、混淆矩陣與錯例（縮圖、真值、預測、PatchCore 分數、VLM 理由）。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次。
+
+API 行程不做任何評分（也不載入 torch），而是以子行程執行 `python -m src.main batch --spec-file … --events-file … --batch-id …`（不經 shell、獨立 process group），讀事件檔轉成 SSE；取消會終止整個 process group。端點：`POST /api/batches`（回 `batch_id`；規格錯誤 422、已有批次在跑 409）、`GET /api/batches`（歷史）、`GET /api/batches/{id}`（報告）、`GET /api/batches/{id}/events`（SSE）、`POST /api/batches/{id}/cancel`。
+
+**CLI（可無人值守）**：
+
+```bash
+# PatchCore，splicing_connectors 的 dev 抽 20 張
+uv run evoskill batch --dataset mvtec-loco --category splicing_connectors --split dev --limit 20 --strategy patchcore
+
+# PatchCore＋VLM 複判，用技能的檢核清單，最多呼叫 VLM 30 次、並行 2
+uv run evoskill batch --category splicing_connectors --split dev --strategy patchcore+vlm \
+  --skill splicing-connector-anomaly --max-vlm-calls 30 --concurrency 2
+
+# 規格也可以放在 JSON 檔（欄位同 BatchSpec），命令列參數會覆寫檔案內容
+uv run evoskill batch --spec-file my_batch.json --events-file my_batch.events.jsonl
+```
+
+結束時印出摘要表與報告路徑；結束碼：完成 0、失敗 1、取消（SIGTERM／Ctrl-C，報告標為 `cancelled`）130。`uv run evoskill batch --help` 列出全部參數。VLM 策略一律使用 LLM 推理器（`config/models.*.json`，見下方「改用 LLM 推理」），會消耗模型額度。
+
 ## 設定
 
 設定集中在 `.env`（由 `.env.example` 複製，皆以 `EVOSKILL_` 為前綴）：

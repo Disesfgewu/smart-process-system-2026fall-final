@@ -1,0 +1,809 @@
+"""Batch test: score a catalog subset with a registered strategy, PatchCore first, then the VLM.
+
+Ordering matters: every PatchCore (torch) score is computed before the reasoner (whose LLM
+router loads faiss) is created, which avoids the macOS faiss+torch OpenMP crash. The VLM
+re-check always goes through ``Reasoner.visual_check`` (the online prompt and parser), and the
+patchcore+vlm hit rule is the harness rule (``decide_visual_hit``).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import random
+import re
+import time
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal, Protocol
+from uuid import uuid4
+
+import numpy as np
+
+from src.core.config import Settings, storage_path, write_atomic
+from src.core.errors import NotFoundError, ValidationError
+from src.schemas.batch import (
+    BATCH_ID_PATTERN,
+    VLM_STRATEGIES,
+    BatchEvent,
+    BatchItemResult,
+    BatchMetrics,
+    BatchReport,
+    BatchSpec,
+    BatchSummary,
+)
+from src.schemas.common import (
+    AnomalyKind,
+    BatchEventType,
+    BatchItemStatus,
+    BatchStatus,
+    BatchStrategy,
+    SampleLabel,
+    SampleSplit,
+)
+from src.schemas.dataset import SampleRecord
+from src.schemas.inspection import VisualCheckRequest, VisualCheckResult
+from src.services.datasets import DatasetCatalog, ImageVariant
+from src.services.evaluation.benchmarks.base import (
+    compute_auroc,
+    deterministic_seed,
+    select_patchcore_references,
+    tally_predictions,
+)
+from src.services.evaluation.benchmarks.vlm_clients import observe_patchcore, vlm_anomaly_score
+from src.services.evaluation.benchmarks.vlm_prompts import (
+    PATCHCORE_NUM_REFERENCES,
+    PATCHCORE_THRESHOLD,
+)
+from src.services.inspection._mcp_client import (
+    VlmRecheckMode,
+    decide_visual_hit,
+    needs_visual_recheck,
+)
+from src.services.skills import audit
+from src.services.vision.base import VisionBackend
+
+if TYPE_CHECKING:
+    from src.db.models import Skill
+    from src.db.repos import Repositories
+    from src.services.llm.reasoner import Reasoner
+
+logger = logging.getLogger(__name__)
+
+PHASE_PATCHCORE = "patchcore"
+PHASE_VLM = "vlm"
+BUDGET_EXHAUSTED = "VLM call budget exhausted"
+NOT_EVALUATED = "not evaluated (batch ended early)"
+
+_BATCH_ID_RE = re.compile(BATCH_ID_PATTERN)
+
+EmitEvent = Callable[[BatchEvent], Awaitable[None]]
+HitBy = Literal["locate", "vlm"]
+
+
+# --- ids and files ------------------------------------------------------------------------
+
+
+def new_batch_id(now: datetime | None = None) -> str:
+    stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S")
+    return f"{stamp}-{uuid4().hex[:8]}"
+
+
+def checked_batch_id(batch_id: str) -> str:
+    if not _BATCH_ID_RE.fullmatch(batch_id):
+        raise ValidationError(f"Invalid batch id: {batch_id!r}")
+    return batch_id
+
+
+def batch_report_path(settings: Settings, batch_id: str) -> Path:
+    return settings.batches_dir / f"{checked_batch_id(batch_id)}.json"
+
+
+def batch_events_path(settings: Settings, batch_id: str) -> Path:
+    return settings.batches_dir / f"{checked_batch_id(batch_id)}.events.jsonl"
+
+
+def write_report(path: Path, report: BatchReport) -> None:
+    write_atomic(path, (report.model_dump_json(indent=2) + "\n").encode("utf-8"))
+
+
+def read_report(path: Path) -> BatchReport:
+    if not path.is_file():
+        raise NotFoundError(f"Batch report not found: {path.stem}")
+    return BatchReport.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def list_reports(batches_dir: Path) -> list[BatchSummary]:
+    """History rows for every readable report, newest first."""
+    summaries: list[BatchSummary] = []
+    if not batches_dir.is_dir():
+        return summaries
+    for path in batches_dir.glob("*.json"):
+        if not _BATCH_ID_RE.fullmatch(path.stem):
+            continue
+        try:
+            report = read_report(path)
+        except (OSError, ValueError) as exc:
+            logger.warning("Skipping unreadable batch report %s: %s", path, exc)
+            continue
+        summaries.append(summarize(report))
+    summaries.sort(key=lambda s: (s.started_at, s.batch_id), reverse=True)
+    return summaries
+
+
+def summarize(report: BatchReport) -> BatchSummary:
+    return BatchSummary(
+        batch_id=report.batch_id,
+        status=report.status,
+        strategy=report.spec.strategy,
+        dataset=report.spec.dataset,
+        categories=sorted({item.category for item in report.items})
+        or list(report.spec.categories),
+        started_at=report.started_at,
+        finished_at=report.finished_at,
+        metrics=report.metrics,
+    )
+
+
+class JsonlEventWriter:
+    """Append each BatchEvent as one JSON line (flushed per event so readers can tail it)."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    async def __call__(self, event: BatchEvent) -> None:
+        with self._path.open("a", encoding="utf-8") as fh:
+            fh.write(event.model_dump_json() + "\n")
+            fh.flush()
+
+
+# --- metrics (the single implementation) ----------------------------------------------------
+
+
+def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
+    """Confusion matrix and rates over SCORED/UNPARSED items via the shared benchmark tally."""
+    evaluated = [
+        i for i in items if i.status in (BatchItemStatus.SCORED, BatchItemStatus.UNPARSED)
+    ]
+    tally = tally_predictions(
+        (
+            item.label is SampleLabel.DEFECT,
+            item.predicted_defect if item.status is BatchItemStatus.SCORED else None,
+            item.anomaly_kind,
+        )
+        for item in evaluated
+    )
+    kinds = sorted(
+        {i.anomaly_kind for i in evaluated if i.anomaly_kind is not AnomalyKind.NONE},
+        key=lambda k: k.value,
+    )
+    auroc: float | None = None
+    scores = [i.anomaly_score for i in evaluated]
+    labels = [1 if i.label is SampleLabel.DEFECT else 0 for i in evaluated]
+    if evaluated and all(s is not None for s in scores) and 0 < sum(labels) < len(labels):
+        auroc = compute_auroc(
+            np.asarray(labels, dtype=np.int64), np.asarray(scores, dtype=np.float64)
+        )
+    timed = [i.latency_s for i in items if i.status is not BatchItemStatus.UNSCORED]
+    return BatchMetrics(
+        n_total=len(items),
+        n_evaluated=len(evaluated),
+        n_unscored=sum(1 for i in items if i.status is BatchItemStatus.UNSCORED),
+        n_error=sum(1 for i in items if i.status is BatchItemStatus.ERROR),
+        tp=tally.tp,
+        fp=tally.fp,
+        tn=tally.tn,
+        fn=tally.fn,
+        accuracy=tally.accuracy,
+        balanced_accuracy=tally.balanced_accuracy,
+        recall_by_kind={kind.value: tally.recall(kind) for kind in kinds},
+        good_false_alarm_rate=tally.good_false_alarm_rate,
+        auroc=auroc,
+        mean_latency_s=(sum(timed) / len(timed)) if timed else None,
+        vlm_calls=sum(1 for i in items if i.vlm_called),
+        unparsed=sum(1 for i in items if i.vlm_called and i.vlm is None),
+    )
+
+
+# --- spec resolution ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ChecklistSource:
+    """Checklist text plus the skill whose exemplar crop is shown to the VLM."""
+
+    skill_name: str
+    checklist: str
+    exemplar_path: Path
+
+
+@dataclass(frozen=True)
+class ResolvedBatch:
+    spec: BatchSpec
+    samples: tuple[SampleRecord, ...]
+    references: Mapping[str, tuple[SampleRecord, ...]]
+    checklists: Mapping[str, ChecklistSource]
+    threshold: float
+
+
+def select_samples(records: Sequence[SampleRecord], spec: BatchSpec) -> list[SampleRecord]:
+    """Filter catalog records by the spec, then draw ``limit`` of them with ``sample_seed``."""
+    available = {r.category for r in records}
+    unknown = sorted(set(spec.categories) - available)
+    if unknown:
+        raise ValidationError(
+            f"Unknown categories for {spec.dataset!r}: {unknown}; available: {sorted(available)}"
+        )
+    matched = [
+        r
+        for r in records
+        if (not spec.categories or r.category in spec.categories)
+        and (not spec.splits or r.split in spec.splits)
+        and (not spec.labels or r.label in spec.labels)
+        and (not spec.anomaly_kinds or r.anomaly_kind in spec.anomaly_kinds)
+    ]
+    if spec.limit is not None and len(matched) > spec.limit:
+        rng = random.Random(deterministic_seed(spec.sample_seed, f"batch:{spec.dataset}"))
+        matched = sorted(rng.sample(matched, spec.limit), key=lambda r: r.sample_id)
+    return matched
+
+
+def _skill_exemplar(skill: Skill, repo: Repositories, settings: Settings) -> Path:
+    if skill.spec.exemplar_id is None:
+        raise ValidationError(f"Skill {skill.spec.name!r} has no visual exemplar")
+    exemplar = repo.get_exemplar(skill.spec.exemplar_id)
+    return storage_path(exemplar.crop_uri, settings)
+
+
+def _resolve_checklists(
+    spec: BatchSpec,
+    samples: Sequence[SampleRecord],
+    catalog: DatasetCatalog,
+    repo: Repositories,
+    settings: Settings,
+) -> tuple[dict[str, ChecklistSource], float | None]:
+    categories = sorted({r.category for r in samples})
+    if spec.checklist_skill is not None:
+        try:
+            skill = repo.get_skill(spec.checklist_skill)
+        except NotFoundError as exc:
+            raise ValidationError(f"Unknown skill: {spec.checklist_skill!r}") from exc
+        source = ChecklistSource(
+            skill_name=skill.spec.name,
+            checklist=skill.spec.description,
+            exemplar_path=_skill_exemplar(skill, repo, settings),
+        )
+        return {cat: source for cat in categories}, skill.spec.threshold
+
+    text = (spec.checklist_text or "").strip()
+    findings = audit(text)
+    if findings:
+        rules = sorted({f.rule for f in findings})
+        raise ValidationError(f"checklist_text rejected by the Skill audit (L3): {rules}")
+    skills = sorted(repo.list_skills(), key=lambda s: s.created_at, reverse=True)
+    sources: dict[str, ChecklistSource] = {}
+    for cat in categories:
+        process_type = catalog.process_type(next(r for r in samples if r.category == cat))
+        owner = next(
+            (
+                s
+                for s in skills
+                if s.spec.process_type == process_type and s.spec.exemplar_id is not None
+            ),
+            None,
+        )
+        if owner is None:
+            raise ValidationError(
+                f"checklist_text needs a published visual skill for process {process_type!r} "
+                f"(category {cat!r}) to supply the defect exemplar"
+            )
+        sources[cat] = ChecklistSource(
+            skill_name=owner.spec.name,
+            checklist=text,
+            exemplar_path=_skill_exemplar(owner, repo, settings),
+        )
+    return sources, None
+
+
+def resolve_batch(
+    spec: BatchSpec,
+    catalog: DatasetCatalog,
+    repo: Repositories,
+    settings: Settings,
+) -> ResolvedBatch:
+    """Validate a spec against the catalog and registry (no torch, no LLM)."""
+    try:
+        records = catalog.records(spec.dataset)
+    except NotFoundError as exc:
+        raise ValidationError(str(exc)) from exc
+    samples = select_samples(records, spec)
+    if not samples:
+        raise ValidationError("No samples match the batch filters")
+
+    sample_ids = {r.sample_id for r in samples}
+    references: dict[str, tuple[SampleRecord, ...]] = {}
+    for cat in sorted({r.category for r in samples}):
+        pool = [
+            r
+            for r in records
+            if r.category == cat
+            and r.split is SampleSplit.TRAIN
+            and r.label is SampleLabel.GOOD
+            and r.sample_id not in sample_ids
+        ]
+        refs = select_patchcore_references(
+            pool, cat, seed=spec.sample_seed, n_refs=PATCHCORE_NUM_REFERENCES
+        )
+        if len(refs) < 2:
+            raise ValidationError(
+                f"Category {cat!r} needs at least 2 train/good references outside the batch"
+            )
+        references[cat] = refs
+
+    checklists: dict[str, ChecklistSource] = {}
+    threshold: float | None = None
+    if spec.strategy in VLM_STRATEGIES:
+        checklists, threshold = _resolve_checklists(spec, samples, catalog, repo, settings)
+    return ResolvedBatch(
+        spec=spec,
+        samples=tuple(samples),
+        references=references,
+        checklists=checklists,
+        threshold=threshold if threshold is not None else PATCHCORE_THRESHOLD,
+    )
+
+
+# --- scoring strategies (Strategy + Registry) -----------------------------------------------
+
+
+@dataclass(frozen=True)
+class Decision:
+    status: BatchItemStatus
+    predicted_defect: bool | None
+    hit_by: HitBy | None
+
+
+class ScoringStrategy(Protocol):
+    """How one sample becomes a prediction from PatchCore and/or the VLM re-check."""
+
+    name: BatchStrategy
+    uses_patchcore: bool
+
+    def needs_vlm(self, locate_matched: bool) -> bool: ...
+
+    def decide(
+        self,
+        locate_matched: bool,
+        check: VisualCheckResult | None,
+        *,
+        min_confidence: float,
+    ) -> Decision: ...
+
+
+class PatchCoreScoring:
+    name = BatchStrategy.PATCHCORE
+    uses_patchcore = True
+
+    def needs_vlm(self, locate_matched: bool) -> bool:
+        del locate_matched
+        return False
+
+    def decide(
+        self,
+        locate_matched: bool,
+        check: VisualCheckResult | None,
+        *,
+        min_confidence: float,
+    ) -> Decision:
+        del check, min_confidence
+        return Decision(
+            BatchItemStatus.SCORED, locate_matched, "locate" if locate_matched else None
+        )
+
+
+class VlmScoring:
+    """VLM + checklist alone: an unparsed answer is kept and counted as an error."""
+
+    name = BatchStrategy.VLM
+    uses_patchcore = False
+
+    def needs_vlm(self, locate_matched: bool) -> bool:
+        del locate_matched
+        return True
+
+    def decide(
+        self,
+        locate_matched: bool,
+        check: VisualCheckResult | None,
+        *,
+        min_confidence: float,
+    ) -> Decision:
+        del locate_matched
+        if check is None:
+            return Decision(BatchItemStatus.UNPARSED, None, None)
+        visual = decide_visual_hit(False, check, min_confidence=min_confidence)
+        return Decision(BatchItemStatus.SCORED, visual.hit, visual.hit_by)
+
+
+class PatchCoreVlmScoring:
+    """PatchCore then the VLM re-check, with the harness re-check mode and hit rule."""
+
+    name = BatchStrategy.PATCHCORE_VLM
+    uses_patchcore = True
+
+    def __init__(self, mode: VlmRecheckMode) -> None:
+        self._mode: VlmRecheckMode = mode
+
+    def needs_vlm(self, locate_matched: bool) -> bool:
+        return needs_visual_recheck(self._mode, locate_matched)
+
+    def decide(
+        self,
+        locate_matched: bool,
+        check: VisualCheckResult | None,
+        *,
+        min_confidence: float,
+    ) -> Decision:
+        visual = decide_visual_hit(locate_matched, check, min_confidence=min_confidence)
+        return Decision(BatchItemStatus.SCORED, visual.hit, visual.hit_by)
+
+
+def _recheck_mode(settings: Settings) -> VlmRecheckMode:
+    # The batch asked for the VLM explicitly, so "off" falls back to the default on_miss.
+    return "on_miss" if settings.vlm_recheck == "off" else settings.vlm_recheck
+
+
+SCORING_STRATEGIES: dict[BatchStrategy, Callable[[Settings], ScoringStrategy]] = {
+    BatchStrategy.PATCHCORE: lambda _settings: PatchCoreScoring(),
+    BatchStrategy.VLM: lambda _settings: VlmScoring(),
+    BatchStrategy.PATCHCORE_VLM: lambda settings: PatchCoreVlmScoring(_recheck_mode(settings)),
+}
+
+
+# --- runner ---------------------------------------------------------------------------------
+
+
+@dataclass
+class _Located:
+    score: float
+    matched: bool
+    elapsed: float
+
+
+class BatchRunner:
+    """Scores a resolved batch: PatchCore over every sample, then lazily the VLM phase."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        catalog: DatasetCatalog,
+        resolved: ResolvedBatch,
+        *,
+        patchcore_factory: Callable[[], VisionBackend],
+        reasoner_factory: Callable[[], Reasoner],
+        batch_id: str | None = None,
+        emit: EmitEvent | None = None,
+        report_path: Path | None = None,
+    ) -> None:
+        self._settings = settings
+        self._catalog = catalog
+        self._resolved = resolved
+        self._spec = resolved.spec
+        self._strategy = SCORING_STRATEGIES[self._spec.strategy](settings)
+        self._patchcore_factory = patchcore_factory
+        self._reasoner_factory = reasoner_factory
+        self.batch_id = checked_batch_id(batch_id) if batch_id else new_batch_id()
+        self._emit_sink = emit
+        self._report_path = (
+            report_path if report_path is not None else batch_report_path(settings, self.batch_id)
+        )
+        self._seq = 0
+        self._results: dict[str, BatchItemResult] = {}
+        self._started_at = datetime.now(UTC)
+
+    @property
+    def report_path(self) -> Path:
+        return self._report_path
+
+    def _image(self, record: SampleRecord) -> Path:
+        return self._catalog.image_path(record.dataset, record.sample_id, ImageVariant.THUMB)
+
+    async def _emit(self, event_type: BatchEventType, payload: dict[str, object]) -> None:
+        if self._emit_sink is None:
+            return
+        self._seq += 1
+        await self._emit_sink(
+            BatchEvent(
+                batch_id=self.batch_id,
+                seq=self._seq,
+                type=event_type,
+                payload=dict(payload),
+                ts=datetime.now(UTC),
+            )
+        )
+
+    async def _finish(
+        self,
+        record: SampleRecord,
+        status: BatchItemStatus,
+        *,
+        predicted: bool | None = None,
+        anomaly_score: float | None = None,
+        located: _Located | None = None,
+        check: VisualCheckResult | None = None,
+        vlm_called: bool = False,
+        hit_by: HitBy | None = None,
+        latency_s: float = 0.0,
+        error: str | None = None,
+    ) -> None:
+        item = BatchItemResult(
+            sample_id=record.sample_id,
+            category=record.category,
+            split=record.split,
+            label=record.label,
+            anomaly_kind=record.anomaly_kind,
+            status=status,
+            predicted_defect=predicted if status is BatchItemStatus.SCORED else None,
+            anomaly_score=anomaly_score,
+            patchcore_score=located.score if located is not None else None,
+            vlm=check,
+            vlm_called=vlm_called,
+            hit_by=hit_by,
+            latency_s=round(latency_s, 6),
+            error=error,
+        )
+        self._results[record.sample_id] = item
+        await self._emit(
+            BatchEventType.ITEM,
+            {
+                "item": item.model_dump(mode="json"),
+                "done": len(self._results),
+                "total": len(self._resolved.samples),
+            },
+        )
+
+    async def _decide(
+        self,
+        record: SampleRecord,
+        located: _Located | None,
+        check: VisualCheckResult | None,
+        *,
+        vlm_called: bool,
+        latency_s: float,
+    ) -> None:
+        matched = located.matched if located is not None else False
+        decision = self._strategy.decide(
+            matched, check, min_confidence=self._settings.vlm_min_confidence
+        )
+        score = located.score if located is not None else vlm_anomaly_score(check)
+        await self._finish(
+            record,
+            decision.status,
+            predicted=decision.predicted_defect,
+            anomaly_score=score,
+            located=located,
+            check=check,
+            vlm_called=vlm_called,
+            hit_by=decision.hit_by,
+            latency_s=latency_s,
+        )
+
+    async def _patchcore_phase(self) -> dict[str, _Located]:
+        located: dict[str, _Located] = {}
+        samples = self._resolved.samples
+        backend = self._patchcore_factory()
+        for done, record in enumerate(samples, start=1):
+            refs = [self._image(r) for r in self._resolved.references[record.category]]
+            try:
+                _bbox, score, elapsed = await asyncio.to_thread(
+                    observe_patchcore, backend, self._image(record), refs[0], refs
+                )
+            except Exception as exc:
+                logger.warning("PatchCore failed on %s: %s", record.sample_id, exc)
+                message = str(exc) or type(exc).__name__
+                await self._finish(record, BatchItemStatus.ERROR, error=message)
+            else:
+                matched = score >= self._resolved.threshold
+                obs = _Located(score=score, matched=matched, elapsed=elapsed)
+                located[record.sample_id] = obs
+                if not self._strategy.needs_vlm(obs.matched):
+                    await self._decide(record, obs, None, vlm_called=False, latency_s=elapsed)
+            await self._emit(
+                BatchEventType.PROGRESS,
+                {"phase": PHASE_PATCHCORE, "done": done, "total": len(samples)},
+            )
+        return located
+
+    def _visual_request(self, record: SampleRecord) -> VisualCheckRequest:
+        source = self._resolved.checklists[record.category]
+        return VisualCheckRequest(
+            query_path=self._image(record),
+            exemplar_path=source.exemplar_path,
+            reference_path=self._image(self._resolved.references[record.category][0]),
+            skill_name=source.skill_name,
+            checklist=source.checklist,
+        )
+
+    async def _vlm_phase(self, located: Mapping[str, _Located]) -> None:
+        pending = [r for r in self._resolved.samples if r.sample_id not in self._results]
+        if not pending:
+            return
+        budget = self._spec.max_vlm_calls
+        allowed = pending if budget is None else pending[:budget]
+        for record in pending[len(allowed) :]:
+            obs = located.get(record.sample_id)
+            await self._finish(
+                record,
+                BatchItemStatus.UNSCORED,
+                located=obs,
+                anomaly_score=obs.score if obs is not None else None,
+                error=BUDGET_EXHAUSTED,
+            )
+        if not allowed:
+            return
+
+        reasoner = self._reasoner_factory()  # created only now: after every PatchCore score
+        semaphore = asyncio.Semaphore(self._spec.concurrency)
+        done = 0
+
+        async def _check(record: SampleRecord) -> None:
+            nonlocal done
+            obs = located.get(record.sample_id)
+            async with semaphore:
+                t0 = time.perf_counter()
+                try:
+                    check = await reasoner.visual_check(self._visual_request(record))
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # visual_check should never raise; treat as no opinion
+                    logger.warning("VLM re-check failed on %s: %s", record.sample_id, exc)
+                    check = None
+                elapsed = time.perf_counter() - t0
+            latency = elapsed + (obs.elapsed if obs is not None else 0.0)
+            await self._decide(record, obs, check, vlm_called=True, latency_s=latency)
+            done += 1
+            await self._emit(
+                BatchEventType.PROGRESS,
+                {"phase": PHASE_VLM, "done": done, "total": len(allowed)},
+            )
+
+        await asyncio.gather(*(_check(r) for r in allowed))
+
+    def _report(self, status: BatchStatus, error: str | None = None) -> BatchReport:
+        items = [
+            self._results.get(r.sample_id)
+            or BatchItemResult(
+                sample_id=r.sample_id,
+                category=r.category,
+                split=r.split,
+                label=r.label,
+                anomaly_kind=r.anomaly_kind,
+                status=BatchItemStatus.UNSCORED,
+                error=NOT_EVALUATED,
+            )
+            for r in self._resolved.samples
+        ]
+        running = status is BatchStatus.RUNNING
+        return BatchReport(
+            batch_id=self.batch_id,
+            spec=self._spec,
+            status=status,
+            started_at=self._started_at,
+            finished_at=None if running else datetime.now(UTC),
+            patchcore_threshold=self._resolved.threshold if self._strategy.uses_patchcore else None,
+            vlm_min_confidence=(
+                self._settings.vlm_min_confidence
+                if self._spec.strategy in VLM_STRATEGIES
+                else None
+            ),
+            references=[
+                r.sample_id for refs in self._resolved.references.values() for r in refs
+            ],
+            items=[] if running else items,
+            metrics=None if running else compute_batch_metrics(items),
+            error=error,
+        )
+
+    async def run(self) -> BatchReport:
+        """Run every phase and write the report; cancellation yields a CANCELLED report."""
+        self._started_at = datetime.now(UTC)
+        write_report(self._report_path, self._report(BatchStatus.RUNNING))
+        await self._emit(
+            BatchEventType.STARTED,
+            {
+                "strategy": self._spec.strategy.value,
+                "total": len(self._resolved.samples),
+                "samples": [
+                    r.model_dump(
+                        mode="json",
+                        include={"sample_id", "category", "split", "label", "anomaly_kind"},
+                    )
+                    for r in self._resolved.samples
+                ],
+            },
+        )
+        status = BatchStatus.COMPLETED
+        error: str | None = None
+        try:
+            located = await self._patchcore_phase() if self._strategy.uses_patchcore else {}
+            await self._vlm_phase(located)
+        except asyncio.CancelledError:
+            status = BatchStatus.CANCELLED
+        except Exception as exc:
+            logger.exception("Batch %s failed", self.batch_id)
+            status, error = BatchStatus.FAILED, f"{type(exc).__name__}: {exc}"
+        report = self._report(status, error)
+        write_report(self._report_path, report)
+        await self._emit(
+            BatchEventType.FINISHED,
+            {
+                "status": status.value,
+                "error": error,
+                "metrics": report.metrics.model_dump(mode="json") if report.metrics else None,
+            },
+        )
+        return report
+
+
+# --- terminal summary -----------------------------------------------------------------------
+
+
+def _fmt(value: float | None, digits: int = 4) -> str:
+    return f"{value:.{digits}f}" if value is not None else "N/A"
+
+
+def format_batch_summary(report: BatchReport, report_path: Path | None = None) -> str:
+    m = report.metrics
+    lines = [
+        f"Batch {report.batch_id} [{report.status.value}] strategy={report.spec.strategy.value} "
+        f"dataset={report.spec.dataset}",
+    ]
+    if report.error:
+        lines.append(f"Error: {report.error}")
+    if m is not None:
+        rows = [
+            ("samples (total/evaluated/unscored/error)",
+             f"{m.n_total}/{m.n_evaluated}/{m.n_unscored}/{m.n_error}"),
+            ("TP/FP/TN/FN", f"{m.tp}/{m.fp}/{m.tn}/{m.fn}"),
+            ("accuracy", _fmt(m.accuracy)),
+            ("balanced_accuracy", _fmt(m.balanced_accuracy)),
+            *((f"recall[{kind}]", _fmt(val)) for kind, val in m.recall_by_kind.items()),
+            ("good_false_alarm_rate", _fmt(m.good_false_alarm_rate)),
+            ("auroc", _fmt(m.auroc)),
+            ("mean_latency_s", _fmt(m.mean_latency_s, 3)),
+            ("vlm_calls / unparsed", f"{m.vlm_calls} / {m.unparsed}"),
+        ]
+        width = max(len(k) for k, _ in rows)
+        lines.extend(f"  {k.ljust(width)} : {v}" for k, v in rows)
+    if report_path is not None:
+        lines.append(f"Report: {report_path}")
+    return "\n".join(lines)
+
+
+__all__ = [
+    "SCORING_STRATEGIES",
+    "BatchRunner",
+    "ChecklistSource",
+    "Decision",
+    "JsonlEventWriter",
+    "PatchCoreScoring",
+    "PatchCoreVlmScoring",
+    "ResolvedBatch",
+    "ScoringStrategy",
+    "VlmScoring",
+    "batch_events_path",
+    "batch_report_path",
+    "checked_batch_id",
+    "compute_batch_metrics",
+    "format_batch_summary",
+    "list_reports",
+    "new_batch_id",
+    "read_report",
+    "resolve_batch",
+    "select_samples",
+    "summarize",
+    "write_report",
+]

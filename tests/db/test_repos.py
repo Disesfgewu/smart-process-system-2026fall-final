@@ -750,3 +750,17 @@ def test_create_session_with_readings_rolls_back_session_on_reading_error(
         repo.get_session(session.session_id)
     assert repo.list_sessions() == []
     assert repo.list_readings(session.session_id) == []
+
+
+def test_find_session_by_asset_code_returns_oldest_or_none(repo: Repositories) -> None:
+    base = datetime.now(UTC)
+    newer = repo.create_session(_make_session(asset_code="dataset:x:1", created_at=base))
+    older = repo.create_session(
+        _make_session(asset_code="dataset:x:1", created_at=base - timedelta(minutes=5))
+    )
+    repo.create_session(_make_session(asset_code="dataset:x:2"))
+
+    found = repo.find_session_by_asset_code("dataset:x:1")
+    assert found is not None
+    assert found.session_id == older.session_id != newer.session_id
+    assert repo.find_session_by_asset_code("dataset:x:missing") is None

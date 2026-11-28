@@ -2,33 +2,12 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
-
 from pydantic import Field
 
-from src.schemas.common import _FrozenModel
+from src.schemas.common import AnomalyKind, SampleLabel, SampleSplit, _FrozenModel
 
 SAMPLE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
 SHA256_PATTERN = r"^[0-9a-f]{64}$"
-
-
-class SampleSplit(StrEnum):
-    """Catalog split: LOCO train (good only), and the fixed dev/holdout halves of test."""
-
-    TRAIN = "train"
-    DEV = "dev"
-    HOLDOUT = "holdout"
-
-
-class SampleLabel(StrEnum):
-    GOOD = "good"
-    DEFECT = "defect"
-
-
-class AnomalyKind(StrEnum):
-    NONE = "none"
-    LOGICAL = "logical"
-    STRUCTURAL = "structural"
 
 
 class SampleRecord(_FrozenModel):

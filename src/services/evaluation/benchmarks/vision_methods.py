@@ -15,7 +15,8 @@ import numpy as np
 from PIL import Image
 
 from src.schemas.common import BBox
-from src.services.evaluation.benchmarks.base import SampleItem, compute_auroc
+from src.schemas.dataset import SampleRecord
+from src.services.evaluation.benchmarks.base import compute_auroc
 from src.services.evaluation.benchmarks.vision_datasets import DatasetSlice
 from src.services.vision.base import crop
 from src.services.vision.template import TemplateMatchBackend
@@ -109,17 +110,16 @@ class TemplateMatchMethod:
             for seed in seeds:
                 rng = random.Random(seed)
                 exemplar = rng.choice(ds.defect_exemplar_pool)
-                if exemplar.bbox is None:
+                exemplar_bbox = ds.bbox(exemplar)
+                if exemplar_bbox is None:
                     raise RuntimeError(f"Defect exemplar {exemplar.sample_id} is missing bbox")
-                crop_path = (
-                    tmp_root / f"{ds.name}_s{seed}_{exemplar.sample_id.replace(':', '_')}.png"
-                )
-                crop(exemplar.image_path, exemplar.bbox, crop_path)
+                crop_path = tmp_root / f"{ds.name}_s{seed}_{exemplar.sample_id}.png"
+                crop(ds.image_path(exemplar), exemplar_bbox, crop_path)
 
                 scores = np.empty(len(test_items), dtype=np.float64)
                 t0 = time.perf_counter()
                 for idx, item in enumerate(test_items):
-                    _, score = self._backend.locate(item.image_path, crop_path, threshold=0.0)
+                    _, score = self._backend.locate(ds.image_path(item), crop_path, threshold=0.0)
                     scores[idx] = score
                 total_elapsed += time.perf_counter() - t0
                 total_images += len(test_items)
@@ -174,8 +174,8 @@ class _FewShotVisionMethod(ABC):
     def _score_seed(
         self,
         context: Any,
-        chosen_refs: list[SampleItem],
-        exemplar: SampleItem | None,
+        chosen_refs: list[SampleRecord],
+        exemplar: SampleRecord | None,
     ) -> tuple[np.ndarray, float]:
         """Score all test items for one (k, seed) trial and return (scores, elapsed_sec)."""
 
@@ -307,7 +307,7 @@ class PatchCoreWRN50Method(_FewShotVisionMethod):
         cat = torch.cat([f2, f3], dim=1)
         return cat.squeeze(0).permute(1, 2, 0).reshape(-1, cat.shape[1])
 
-    def _extract_item(self, item: SampleItem) -> tuple[np.ndarray, float]:
+    def _extract_item(self, ds: DatasetSlice, item: SampleRecord) -> tuple[np.ndarray, float]:
         cached = self._feat_cache.get(item.sample_id)
         if cached is not None:
             return cached
@@ -315,7 +315,7 @@ class PatchCoreWRN50Method(_FewShotVisionMethod):
 
         t0 = time.perf_counter()
         x = _load_rgb_resized_tensor(
-            item.image_path, NEURAL_INPUT_SIZE, Image.Resampling.BILINEAR
+            ds.image_path(item), NEURAL_INPUT_SIZE, Image.Resampling.BILINEAR
         ).to(self._device)
         with torch.no_grad():
             patches = self._forward_patches(x).cpu().numpy().astype(np.float16)
@@ -328,13 +328,13 @@ class PatchCoreWRN50Method(_FewShotVisionMethod):
 
         self._ensure_model()
         ref_feats = {
-            item.sample_id: torch.from_numpy(self._extract_item(item)[0].astype(np.float32))
+            item.sample_id: torch.from_numpy(self._extract_item(ds, item)[0].astype(np.float32))
             for item in ds.good_ref_pool
         }
         test_feats: list[Any] = []
         extract_times: list[float] = []
         for item in ds.test_items:
-            arr, dt = self._extract_item(item)
+            arr, dt = self._extract_item(ds, item)
             test_feats.append(torch.from_numpy(arr.astype(np.float32)))
             extract_times.append(dt)
         return (ref_feats, test_feats), float(np.mean(extract_times)), ""
@@ -342,8 +342,8 @@ class PatchCoreWRN50Method(_FewShotVisionMethod):
     def _score_seed(
         self,
         context: Any,
-        chosen_refs: list[SampleItem],
-        exemplar: SampleItem | None,
+        chosen_refs: list[SampleRecord],
+        exemplar: SampleRecord | None,
     ) -> tuple[np.ndarray, float]:
         del exemplar
         import torch
@@ -393,7 +393,9 @@ class _SharedDinoV2Extractor:
     def grid_size(self) -> int:
         return self._grid_size
 
-    def extract(self, item: SampleItem) -> tuple[np.ndarray, tuple[int, int], float]:
+    def extract(
+        self, ds: DatasetSlice, item: SampleRecord
+    ) -> tuple[np.ndarray, tuple[int, int], float]:
         cached = self._cache.get(item.sample_id)
         if cached is not None:
             return cached
@@ -402,7 +404,7 @@ class _SharedDinoV2Extractor:
 
         self._ensure_model()
         t0 = time.perf_counter()
-        with Image.open(item.image_path) as img:
+        with Image.open(ds.image_path(item)) as img:
             orig_size = img.size
             rgb = img.convert("RGB").resize(
                 (NEURAL_INPUT_SIZE, NEURAL_INPUT_SIZE), Image.Resampling.BICUBIC
@@ -461,11 +463,13 @@ class DinoV2PatchKNNMethod(_FewShotVisionMethod):
         self._extractor = extractor
 
     def _prepare_slice(self, ds: DatasetSlice) -> tuple[Any, float, str]:
-        ref_feats = {item.sample_id: self._extractor.extract(item)[0] for item in ds.good_ref_pool}
+        ref_feats = {
+            item.sample_id: self._extractor.extract(ds, item)[0] for item in ds.good_ref_pool
+        }
         test_feats: list[np.ndarray] = []
         extract_times: list[float] = []
         for item in ds.test_items:
-            patches, _, dt = self._extractor.extract(item)
+            patches, _, dt = self._extractor.extract(ds, item)
             test_feats.append(patches)
             extract_times.append(dt)
         top_m = max(1, int(round(TOP_PATCH_FRACTION * test_feats[0].shape[0])))
@@ -474,8 +478,8 @@ class DinoV2PatchKNNMethod(_FewShotVisionMethod):
     def _score_seed(
         self,
         context: Any,
-        chosen_refs: list[SampleItem],
-        exemplar: SampleItem | None,
+        chosen_refs: list[SampleRecord],
+        exemplar: SampleRecord | None,
     ) -> tuple[np.ndarray, float]:
         del exemplar
         ref_feats, test_feats, top_m = context
@@ -503,19 +507,22 @@ class ContrastiveDefectGoodMethod(_FewShotVisionMethod):
         self._extractor = extractor
 
     def _prepare_slice(self, ds: DatasetSlice) -> tuple[Any, float, str]:
-        ref_feats = {item.sample_id: self._extractor.extract(item)[0] for item in ds.good_ref_pool}
+        ref_feats = {
+            item.sample_id: self._extractor.extract(ds, item)[0] for item in ds.good_ref_pool
+        }
         ex_feats: dict[str, np.ndarray] = {}
         for item in ds.defect_exemplar_pool:
-            if item.bbox is None:
+            item_bbox = ds.bbox(item)
+            if item_bbox is None:
                 raise RuntimeError(f"Defect exemplar {item.sample_id} is missing bbox")
-            patches, orig_size, _ = self._extractor.extract(item)
+            patches, orig_size, _ = self._extractor.extract(ds, item)
             ex_feats[item.sample_id] = _select_bbox_patches(
-                patches, orig_size, item.bbox, self._extractor.grid_size
+                patches, orig_size, item_bbox, self._extractor.grid_size
             )
         test_feats: list[np.ndarray] = []
         extract_times: list[float] = []
         for item in ds.test_items:
-            patches, _, dt = self._extractor.extract(item)
+            patches, _, dt = self._extractor.extract(ds, item)
             test_feats.append(patches)
             extract_times.append(dt)
         top_m = max(1, int(round(TOP_PATCH_FRACTION * test_feats[0].shape[0])))
@@ -528,8 +535,8 @@ class ContrastiveDefectGoodMethod(_FewShotVisionMethod):
     def _score_seed(
         self,
         context: Any,
-        chosen_refs: list[SampleItem],
-        exemplar: SampleItem | None,
+        chosen_refs: list[SampleRecord],
+        exemplar: SampleRecord | None,
     ) -> tuple[np.ndarray, float]:
         assert exemplar is not None
         ref_feats, ex_feats, test_feats, top_m = context

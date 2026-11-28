@@ -82,6 +82,10 @@ class InMemoryRepository:
                 return sess
         return None
 
+    def find_session_by_asset_code(self, asset_code: str) -> InspectionSession | None:
+        matches = [s for s in self.sessions.values() if s.asset_code == asset_code]
+        return min(matches, key=lambda s: (s.created_at, str(s.session_id))) if matches else None
+
     def set_session_status(self, session_id: UUID, status: SessionStatus) -> InspectionSession:
         sess = self.get_session(session_id)
         updated = sess.model_copy(update={"status": status})

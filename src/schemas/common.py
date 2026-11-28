@@ -77,6 +77,52 @@ class ApprovalKind(StrEnum):
     MAINTENANCE_TICKET = "maintenance_ticket"
 
 
+class SampleSplit(StrEnum):
+    """Catalog split: LOCO train (good only), and the fixed dev/holdout halves of test."""
+
+    TRAIN = "train"
+    DEV = "dev"
+    HOLDOUT = "holdout"
+
+
+class SampleLabel(StrEnum):
+    GOOD = "good"
+    DEFECT = "defect"
+
+
+class AnomalyKind(StrEnum):
+    NONE = "none"
+    LOGICAL = "logical"
+    STRUCTURAL = "structural"
+
+
+class BatchStrategy(StrEnum):
+    PATCHCORE = "patchcore"
+    VLM = "vlm"
+    PATCHCORE_VLM = "patchcore+vlm"
+
+
+class BatchStatus(StrEnum):
+    RUNNING = "running"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    FAILED = "failed"
+
+
+class BatchItemStatus(StrEnum):
+    SCORED = "scored"
+    UNPARSED = "unparsed"
+    UNSCORED = "unscored"
+    ERROR = "error"
+
+
+class BatchEventType(StrEnum):
+    STARTED = "started"
+    PROGRESS = "progress"
+    ITEM = "item"
+    FINISHED = "finished"
+
+
 class BBox(_FrozenModel):
     x1: int = Field(ge=0)
     y1: int = Field(ge=0)

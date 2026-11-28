@@ -8,7 +8,7 @@ from pathlib import Path
 
 from src.core.config import Settings
 from src.core.errors import NotFoundError
-from src.schemas.dataset import AnomalyKind, SampleLabel
+from src.schemas.common import AnomalyKind, SampleLabel
 from src.services.datasets.base import (
     ImageVariant,
     ScannedSample,

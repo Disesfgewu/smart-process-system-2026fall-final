@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from src.schemas.common import BBox
+from src.schemas.common import AnomalyKind, BBox
 from src.services.evaluation.benchmarks.vlm import build_parser, run_evaluation
 from src.services.evaluation.benchmarks.vlm_clients import (
     AgyCliVlmClient,
@@ -28,7 +28,6 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PATCHCORE_THRESHOLD,
     RETRY_FORMAT_SUFFIX,
     UNPARSED_AUROC_SCORE,
-    AnomalyKind,
     CategorySplit,
     EvalConfigName,
     PureVlmStrategy,
@@ -64,7 +63,7 @@ def _build_synthetic_loco_dataset(
     n_structural: int = 5,
     use_resized_512: bool = False,
 ) -> Path:
-    cat_root = root / category / "resized_512" if use_resized_512 else root / category
+    cat_root = root / category
     counter = 1
     for rel_dir, count in (
         ("train/good", n_train_good),
@@ -74,6 +73,8 @@ def _build_synthetic_loco_dataset(
     ):
         for i in range(count):
             _write_unique_png(cat_root / rel_dir / f"{i:03d}.png", counter)
+            if use_resized_512:
+                _write_unique_png(cat_root / "resized_512" / rel_dir / f"{i:03d}.png", counter)
             counter += 1
     return root
 
@@ -177,7 +178,7 @@ def _make_record(
     unparsed: bool = False,
     durations: tuple[float, ...] = (1.5,),
 ) -> SampleEvalRecord:
-    is_anomalous = kind != AnomalyKind.GOOD
+    is_anomalous = kind != AnomalyKind.NONE
     if unparsed or predicted_defect is None or confidence is None:
         anomaly_score = UNPARSED_AUROC_SCORE
     else:
@@ -205,10 +206,10 @@ def test_compute_metrics_perfect_separation_and_confidence_inversion() -> None:
     # Anomalous samples have defect=True with high confidence (0.95, 0.7) -> scores 0.95, 0.7.
     records = [
         _make_record(
-            "g1", kind=AnomalyKind.GOOD, predicted_defect=False, confidence=0.9, durations=(1.0,)
+            "g1", kind=AnomalyKind.NONE, predicted_defect=False, confidence=0.9, durations=(1.0,)
         ),
         _make_record(
-            "g2", kind=AnomalyKind.GOOD, predicted_defect=False, confidence=0.8, durations=(2.0,)
+            "g2", kind=AnomalyKind.NONE, predicted_defect=False, confidence=0.8, durations=(2.0,)
         ),
         _make_record(
             "l1",
@@ -244,12 +245,12 @@ def test_compute_metrics_unparsed_counted_as_error_and_not_dropped() -> None:
     records = [
         # Good TN (score 0.1)
         _make_record(
-            "g1", kind=AnomalyKind.GOOD, predicted_defect=False, confidence=0.9, durations=(1.0,)
+            "g1", kind=AnomalyKind.NONE, predicted_defect=False, confidence=0.9, durations=(1.0,)
         ),
         # Good UNPARSED -> counted as FP (score 0.5), 2 calls due to retry
         _make_record(
             "g2",
-            kind=AnomalyKind.GOOD,
+            kind=AnomalyKind.NONE,
             predicted_defect=None,
             confidence=None,
             unparsed=True,
@@ -300,7 +301,7 @@ def test_compute_metrics_unparsed_counted_as_error_and_not_dropped() -> None:
 
 def test_compute_metrics_handles_zero_logical_samples() -> None:
     records = [
-        _make_record("g1", kind=AnomalyKind.GOOD, predicted_defect=False, confidence=0.9),
+        _make_record("g1", kind=AnomalyKind.NONE, predicted_defect=False, confidence=0.9),
         _make_record("s1", kind=AnomalyKind.STRUCTURAL, predicted_defect=True, confidence=0.9),
     ]
     summary = compute_metrics("pushpins", "V1", records)
@@ -340,8 +341,8 @@ def test_sample_category_split_disjoint_balanced_and_deterministic(tmp_path: Pat
     assert split_a.warnings == ()
 
     # Verify strict path and content disjointness between train/good refs and test samples.
-    ref_paths = {x.image_path.resolve() for x in split_a.patchcore_references}
-    test_paths = {x.image_path.resolve() for x, _ in split_a.test_samples}
+    ref_paths = {split_a.image_path(x).resolve() for x in split_a.patchcore_references}
+    test_paths = {split_a.image_path(x).resolve() for x, _ in split_a.test_samples}
     assert ref_paths.isdisjoint(test_paths)
     assert all("resized_512" in str(p) for p in ref_paths | test_paths)
 
@@ -364,11 +365,11 @@ def test_sample_category_split_filters_duplicate_bytes_and_detects_leakage(tmp_p
         root, "splicing_connectors", n_per_class=2, seed=7, n_patchcore_refs=4
     )
     ref_hashes = {
-        hashlib.sha256(x.image_path.read_bytes()).hexdigest()
+        hashlib.sha256(split.image_path(x).read_bytes()).hexdigest()
         for x in split.patchcore_references
     }
     test_hashes = {
-        hashlib.sha256(x.image_path.read_bytes()).hexdigest()
+        hashlib.sha256(split.image_path(x).read_bytes()).hexdigest()
         for x, _ in split.test_samples
     }
     assert ref_hashes.isdisjoint(test_hashes)
@@ -381,6 +382,7 @@ def test_sample_category_split_filters_duplicate_bytes_and_detects_leakage(tmp_p
         test_good=(split.good_exemplar,),
         test_logical=split.test_logical,
         test_structural=split.test_structural,
+        dataset_root=split.dataset_root,
     )
     with pytest.raises(RuntimeError, match="Data leakage"):
         validate_split_disjointness(leaky)
@@ -564,14 +566,15 @@ async def test_run_evaluation_small_batch_v1_v2_v3_and_patchcore(tmp_path: Path)
     # Configure deterministic fake PatchCore scores & boxes for the 4 sampled test images.
     scores_by_path: dict[Path, tuple[BBox | None, float]] = {}
     for item, kind in split_preview.test_samples:
-        if kind == AnomalyKind.GOOD:
-            scores_by_path[item.image_path] = (BBox(x1=10, y1=10, x2=50, y2=40), 0.25)
+        item_path = split_preview.image_path(item)
+        if kind == AnomalyKind.NONE:
+            scores_by_path[item_path] = (BBox(x1=10, y1=10, x2=50, y2=40), 0.25)
         elif kind == AnomalyKind.LOGICAL:
             # Subtle logical anomaly missed by PatchCore (0.45 < 0.6)
-            scores_by_path[item.image_path] = (BBox(x1=20, y1=15, x2=70, y2=60), 0.45)
+            scores_by_path[item_path] = (BBox(x1=20, y1=15, x2=70, y2=60), 0.45)
         else:
             # Structural anomaly caught by PatchCore (0.85 >= 0.6)
-            scores_by_path[item.image_path] = (BBox(x1=30, y1=20, x2=90, y2=70), 0.85)
+            scores_by_path[item_path] = (BBox(x1=30, y1=20, x2=90, y2=70), 0.85)
 
     fake_patchcore = _FakePatchCoreBackend(scores_by_path)
     prompts_logged: list[str] = []
@@ -680,7 +683,7 @@ async def test_run_evaluation_prints_summary_before_write_failure(
     )
     split_preview = sample_category_split(root, "splicing_connectors", n_per_class=2, seed=42)
     fake_patchcore = _FakePatchCoreBackend(
-        {item.image_path: (None, 0.1) for item, _kind in split_preview.test_samples}
+        {split_preview.image_path(x): (None, 0.1) for x, _kind in split_preview.test_samples}
     )
 
     def _fail_write(_path: Path, _payload: dict[str, object]) -> None:

@@ -2,6 +2,7 @@ export class ApiClient {
   constructor(baseUrl = "") {
     this.baseUrl = baseUrl;
     this._activeEventSource = null;
+    this._batchEventSource = null;
   }
 
   async requestJson(path, options) {
@@ -122,6 +123,57 @@ export class ApiClient {
         "/import",
       { method: "POST" }
     );
+  }
+
+  startBatch(spec) {
+    return this._postJson("/api/batches", spec);
+  }
+
+  listBatches() {
+    return this.requestJson("/api/batches");
+  }
+
+  getBatch(batchId) {
+    return this.requestJson("/api/batches/" + encodeURIComponent(batchId));
+  }
+
+  cancelBatch(batchId) {
+    return this.requestJson(
+      "/api/batches/" + encodeURIComponent(batchId) + "/cancel",
+      { method: "POST" }
+    );
+  }
+
+  closeBatchStream() {
+    if (this._batchEventSource) {
+      this._batchEventSource.close();
+      this._batchEventSource = null;
+    }
+  }
+
+  subscribeBatchEvents(batchId, { onEvent, onError } = {}) {
+    this.closeBatchStream();
+    const es = new EventSource(
+      this.baseUrl + "/api/batches/" + encodeURIComponent(batchId) + "/events"
+    );
+    this._batchEventSource = es;
+    es.onmessage = (msgEvent) => {
+      let ev;
+      try {
+        ev = JSON.parse(msgEvent.data);
+      } catch (_err) {
+        return;
+      }
+      if (onEvent) onEvent(ev);
+      if (ev.type === "finished") this.closeBatchStream();
+    };
+    es.onerror = () => {
+      if (this._batchEventSource === es) {
+        this.closeBatchStream();
+        if (onError) onError();
+      }
+    };
+    return es;
   }
 
   closeActiveStream() {

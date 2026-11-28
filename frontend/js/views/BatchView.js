@@ -1,0 +1,444 @@
+import { buildTable, byId, el, formatNum, setFeedback } from "../dom.js";
+import { ANOMALY_LABELS, SAMPLE_LABELS, SPLIT_LABELS } from "./DatasetBrowserView.js";
+
+export const STRATEGY_LABELS = Object.freeze({
+  patchcore: "PatchCore",
+  vlm: "VLM＋檢核清單",
+  "patchcore+vlm": "PatchCore＋VLM 複判",
+});
+
+export const BATCH_STATUS_LABELS = Object.freeze({
+  running: "執行中",
+  completed: "完成",
+  cancelled: "已取消",
+  failed: "失敗",
+});
+
+const ITEM_STATUS_LABELS = Object.freeze({
+  scored: "已評分",
+  unparsed: "無法解析",
+  unscored: "未評分",
+  error: "錯誤",
+});
+
+const HIT_BY_LABELS = Object.freeze({ locate: "定位命中", vlm: "VLM 複判命中" });
+
+const VLM_STRATEGIES = new Set(["vlm", "patchcore+vlm"]);
+
+function badgeForStatus(status) {
+  if (status === "completed") return "badge badge-teal";
+  if (status === "failed") return "badge badge-danger";
+  if (status === "running") return "badge badge-primary";
+  return "badge badge-warn";
+}
+
+function pct(val) {
+  return val === null || val === undefined ? "-" : (Number(val) * 100).toFixed(1) + "%";
+}
+
+function predictionText(item) {
+  if (item.status !== "scored") return ITEM_STATUS_LABELS[item.status] || item.status;
+  return item.predicted_defect ? "瑕疵" : "良品";
+}
+
+function isWrong(item) {
+  if (item.status === "unparsed") return true;
+  return item.status === "scored" && item.predicted_defect !== (item.label === "defect");
+}
+
+function checkboxGroup(container, name, options, checkedValues) {
+  const nodes = options.map(([val, text]) => {
+    const label = el("label", "batch-check");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = name;
+    input.value = val;
+    input.checked = checkedValues.includes(val);
+    label.appendChild(input);
+    label.appendChild(el("span", "", text));
+    return label;
+  });
+  container.replaceChildren(...nodes);
+}
+
+function checkedValues(container) {
+  return Array.from(container.querySelectorAll("input[type=checkbox]:checked")).map(
+    (input) => input.value
+  );
+}
+
+function intOrNull(input) {
+  const raw = String(input.value || "").trim();
+  if (!raw) return null;
+  const val = Number(raw);
+  return Number.isInteger(val) ? val : null;
+}
+
+/**
+ * Batch test tab: spec form, start/cancel, live progress, metric cards, confusion matrix,
+ * mis-classified samples, and history. All network access goes through the callbacks.
+ */
+export class BatchView {
+  constructor(store, { imageUrl, onStart, onCancel, onSelectBatch, onRefreshHistory } = {}) {
+    this.store = store;
+    this.imageUrl = imageUrl;
+    this.onStart = onStart;
+    this.onCancel = onCancel;
+    this.onSelectBatch = onSelectBatch;
+    this.onRefreshHistory = onRefreshHistory;
+    this.els = {
+      form: byId("batch-form"),
+      dataset: byId("batch-dataset"),
+      categories: byId("batch-categories"),
+      splits: byId("batch-splits"),
+      labels: byId("batch-labels"),
+      kinds: byId("batch-kinds"),
+      limit: byId("batch-limit"),
+      seed: byId("batch-seed"),
+      strategy: byId("batch-strategy"),
+      sourceSkill: byId("batch-source-skill"),
+      sourceText: byId("batch-source-text"),
+      skill: byId("batch-skill"),
+      checklist: byId("batch-checklist"),
+      maxVlm: byId("batch-max-vlm"),
+      concurrency: byId("batch-concurrency"),
+      checklistFields: byId("batch-checklist-fields"),
+      startBtn: byId("batch-start-btn"),
+      cancelBtn: byId("batch-cancel-btn"),
+      feedback: byId("batch-feedback"),
+      progress: byId("batch-progress"),
+      progressLabel: byId("batch-progress-label"),
+      live: byId("batch-live"),
+      reportTitle: byId("batch-report-title"),
+      metrics: byId("batch-metrics"),
+      confusion: byId("batch-confusion"),
+      errors: byId("batch-errors"),
+      history: byId("batch-history"),
+      historyRefresh: byId("batch-history-refresh"),
+    };
+    this._renderStaticOptions();
+    this._bindEvents();
+    this.store.subscribe(() => this.renderDatasetOptions(), "datasets");
+    this.store.subscribe(() => this.renderSkillOptions(), "skills");
+    this.store.subscribe(() => this.renderLive(), "batchLive");
+    this.store.subscribe(() => this.renderReport(), "batchReport");
+    this.store.subscribe(() => this.renderHistory(), "batchHistory");
+    this.renderLive();
+    this.renderReport();
+  }
+
+  _renderStaticOptions() {
+    checkboxGroup(this.els.splits, "splits", Object.entries(SPLIT_LABELS), ["dev"]);
+    checkboxGroup(this.els.labels, "labels", Object.entries(SAMPLE_LABELS), []);
+    checkboxGroup(this.els.kinds, "anomaly_kinds", Object.entries(ANOMALY_LABELS), []);
+    const options = Object.entries(STRATEGY_LABELS).map(([val, text]) => {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = text;
+      return opt;
+    });
+    this.els.strategy.replaceChildren(...options);
+    this._syncChecklistFields();
+  }
+
+  _bindEvents() {
+    this.els.form.addEventListener("submit", (evt) => {
+      evt.preventDefault();
+      this._start();
+    });
+    this.els.dataset.addEventListener("change", () => this.renderCategoryOptions());
+    this.els.strategy.addEventListener("change", () => this._syncChecklistFields());
+    this.els.sourceSkill.addEventListener("change", () => this._syncChecklistFields());
+    this.els.sourceText.addEventListener("change", () => this._syncChecklistFields());
+    this.els.cancelBtn.addEventListener("click", () => this._cancel());
+    this.els.historyRefresh.addEventListener("click", () => {
+      if (this.onRefreshHistory) this.onRefreshHistory();
+    });
+  }
+
+  _syncChecklistFields() {
+    const needsChecklist = VLM_STRATEGIES.has(this.els.strategy.value);
+    this.els.checklistFields.hidden = !needsChecklist;
+    const useText = this.els.sourceText.checked;
+    this.els.skill.disabled = !needsChecklist || useText;
+    this.els.checklist.disabled = !needsChecklist || !useText;
+    this.els.maxVlm.disabled = !needsChecklist;
+    this.els.concurrency.disabled = !needsChecklist;
+  }
+
+  buildSpec() {
+    const spec = {
+      dataset: this.els.dataset.value || "mvtec-loco",
+      categories: checkedValues(this.els.categories),
+      splits: checkedValues(this.els.splits),
+      labels: checkedValues(this.els.labels),
+      anomaly_kinds: checkedValues(this.els.kinds),
+      limit: intOrNull(this.els.limit),
+      sample_seed: intOrNull(this.els.seed) ?? 42,
+      strategy: this.els.strategy.value,
+    };
+    if (VLM_STRATEGIES.has(spec.strategy)) {
+      if (this.els.sourceText.checked) {
+        spec.checklist_text = this.els.checklist.value;
+      } else {
+        spec.checklist_skill = this.els.skill.value || null;
+      }
+      spec.max_vlm_calls = intOrNull(this.els.maxVlm);
+      spec.concurrency = intOrNull(this.els.concurrency) ?? 1;
+    }
+    return spec;
+  }
+
+  async _start() {
+    if (!this.onStart) return;
+    this.els.startBtn.disabled = true;
+    setFeedback(this.els.feedback, "送出中…");
+    try {
+      const batchId = await this.onStart(this.buildSpec());
+      setFeedback(this.els.feedback, "已開始批次 " + batchId, "ok");
+    } catch (err) {
+      setFeedback(this.els.feedback, "無法開始：" + err.message, "err");
+    } finally {
+      this.renderLive();
+    }
+  }
+
+  async _cancel() {
+    const batchId = this.store.batchLive.batchId;
+    if (!batchId || !this.onCancel) return;
+    this.els.cancelBtn.disabled = true;
+    try {
+      await this.onCancel(batchId);
+      setFeedback(this.els.feedback, "已送出取消", "ok");
+    } catch (err) {
+      setFeedback(this.els.feedback, "取消失敗：" + err.message, "err");
+      this.els.cancelBtn.disabled = false;
+    }
+  }
+
+  setFeedback(text, tone = "") {
+    setFeedback(this.els.feedback, text, tone);
+  }
+
+  renderDatasetOptions() {
+    const current = this.els.dataset.value;
+    const options = this.store.datasets.map((d) => {
+      const opt = document.createElement("option");
+      opt.value = d.name;
+      opt.textContent = d.name + "（" + d.total + "）";
+      return opt;
+    });
+    this.els.dataset.replaceChildren(...options);
+    if (this.store.datasets.some((d) => d.name === current)) this.els.dataset.value = current;
+    this.renderCategoryOptions();
+  }
+
+  renderCategoryOptions() {
+    const summary = this.store.datasets.find((d) => d.name === this.els.dataset.value);
+    const categories = summary ? summary.categories : [];
+    const keep = checkedValues(this.els.categories);
+    checkboxGroup(
+      this.els.categories,
+      "categories",
+      categories.map((c) => [c, c + "（" + (summary.by_category[c] || 0) + "）"]),
+      keep
+    );
+  }
+
+  renderSkillOptions() {
+    const current = this.els.skill.value;
+    const visual = this.store.skills.filter((s) => s.spec && s.spec.exemplar_id);
+    const options = visual.map((s) => {
+      const opt = document.createElement("option");
+      opt.value = s.spec.name;
+      opt.textContent = s.spec.name + " v" + s.spec.version;
+      return opt;
+    });
+    if (!options.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "（沒有含範本的視覺技能）";
+      options.push(opt);
+    }
+    this.els.skill.replaceChildren(...options);
+    if (visual.some((s) => s.spec.name === current)) this.els.skill.value = current;
+  }
+
+  renderLive() {
+    const live = this.store.batchLive;
+    const running = live.status === "running";
+    this.els.startBtn.disabled = running;
+    this.els.cancelBtn.disabled = !running;
+    this.els.progress.max = Math.max(live.total, 1);
+    this.els.progress.value = live.done;
+    const phase = live.phase ? "（階段：" + live.phase + "）" : "";
+    this.els.progressLabel.textContent = live.batchId
+      ? live.batchId +
+        " · " +
+        (BATCH_STATUS_LABELS[live.status] || live.status || "-") +
+        " · " +
+        live.done +
+        " / " +
+        live.total +
+        phase
+      : "尚未執行批次";
+
+    const rows = live.items.map((item) => {
+      const tr = el("tr", isWrong(item) ? "batch-row-wrong" : "");
+      tr.appendChild(el("td", "mono", item.sample_id));
+      tr.appendChild(el("td", "", SAMPLE_LABELS[item.label] || item.label));
+      tr.appendChild(el("td", "", predictionText(item)));
+      tr.appendChild(el("td", "mono", formatNum(item.patchcore_score, 3)));
+      tr.appendChild(el("td", "", item.hit_by ? HIT_BY_LABELS[item.hit_by] : "-"));
+      tr.appendChild(el("td", "mono", formatNum(item.latency_s, 2) + "s"));
+      return tr;
+    });
+    if (!rows.length) {
+      this.els.live.replaceChildren(el("div", "empty-note", "逐筆結果會在這裡即時出現"));
+      return;
+    }
+    this.els.live.replaceChildren(
+      buildTable(["樣本", "真值", "預測", "PatchCore", "命中來源", "耗時"], rows)
+    );
+  }
+
+  _metricBox(label, value) {
+    const box = el("div", "metric-box");
+    box.appendChild(el("span", "metric-label", label));
+    box.appendChild(el("span", "metric-val", value));
+    return box;
+  }
+
+  renderReport() {
+    const report = this.store.batchReport;
+    if (!report) {
+      this.els.reportTitle.textContent = "批次結果";
+      this.els.metrics.replaceChildren(el("div", "empty-note", "選擇或完成一個批次後顯示指標"));
+      this.els.confusion.replaceChildren();
+      this.els.errors.replaceChildren();
+      return;
+    }
+    this.els.reportTitle.textContent =
+      "批次結果 · " +
+      report.batch_id +
+      " · " +
+      (STRATEGY_LABELS[report.spec.strategy] || report.spec.strategy) +
+      " · " +
+      (BATCH_STATUS_LABELS[report.status] || report.status);
+
+    const m = report.metrics;
+    if (!m) {
+      const note = report.status === "running" ? "批次執行中…" : report.error || "沒有指標";
+      this.els.metrics.replaceChildren(el("div", "empty-note", note));
+      this.els.confusion.replaceChildren();
+      this.els.errors.replaceChildren();
+      return;
+    }
+    const boxes = [
+      ["準確率", pct(m.accuracy)],
+      ["平衡準確率", pct(m.balanced_accuracy)],
+      ...Object.entries(m.recall_by_kind).map(([kind, val]) => [
+        (ANOMALY_LABELS[kind] || kind) + "召回",
+        pct(val),
+      ]),
+      ["良品誤報率", pct(m.good_false_alarm_rate)],
+      ["AUROC", formatNum(m.auroc, 3)],
+      ["平均耗時", formatNum(m.mean_latency_s, 2) + "s"],
+      ["評分／未評分／錯誤", m.n_evaluated + "／" + m.n_unscored + "／" + m.n_error],
+      ["VLM 呼叫／無法解析", m.vlm_calls + "／" + m.unparsed],
+    ];
+    const metricNodes = boxes.map(([label, val]) => this._metricBox(label, val));
+    if (report.error) metricNodes.push(this._metricBox("錯誤", report.error));
+    this.els.metrics.replaceChildren(...metricNodes);
+
+    const row = (truth, hit, miss) => {
+      const tr = el("tr");
+      tr.appendChild(el("th", "", truth));
+      tr.appendChild(el("td", "mono", String(hit)));
+      tr.appendChild(el("td", "mono", String(miss)));
+      return tr;
+    };
+    this.els.confusion.replaceChildren(
+      buildTable(
+        ["真值＼預測", "預測瑕疵", "預測良品"],
+        [row("瑕疵", m.tp, m.fn), row("良品", m.fp, m.tn)]
+      )
+    );
+
+    const wrong = report.items.filter(isWrong);
+    if (!wrong.length) {
+      this.els.errors.replaceChildren(el("div", "empty-note", "沒有錯例"));
+      return;
+    }
+    const cards = wrong.map((item) => {
+      const card = el("div", "dataset-card batch-error-card");
+      const img = el("img");
+      img.loading = "lazy";
+      img.alt = item.sample_id;
+      img.src = this.imageUrl(report.spec.dataset, item.sample_id, "thumb");
+      card.appendChild(img);
+      card.appendChild(el("div", "dataset-card-id", item.sample_id));
+      const truth =
+        (SAMPLE_LABELS[item.label] || item.label) +
+        (item.anomaly_kind !== "none"
+          ? "（" + (ANOMALY_LABELS[item.anomaly_kind] || item.anomaly_kind) + "）"
+          : "");
+      card.appendChild(el("div", "panel-meta", "真值：" + truth));
+      card.appendChild(el("div", "panel-meta", "預測：" + predictionText(item)));
+      if (item.patchcore_score !== null && item.patchcore_score !== undefined) {
+        card.appendChild(
+          el("div", "panel-meta mono", "PatchCore " + formatNum(item.patchcore_score, 3))
+        );
+      }
+      if (item.vlm) {
+        card.appendChild(
+          el(
+            "div",
+            "batch-reason",
+            "VLM（信心 " +
+              formatNum(item.vlm.confidence, 2) +
+              "，" +
+              (item.vlm.defect ? "判瑕疵" : "判良品") +
+              "）：" +
+              (item.vlm.reason || "未提供理由")
+          )
+        );
+      }
+      return card;
+    });
+    this.els.errors.replaceChildren(...cards);
+  }
+
+  renderHistory() {
+    const rows = this.store.batchHistory.map((row) => {
+      const tr = el("tr", "batch-history-row");
+      tr.tabIndex = 0;
+      tr.appendChild(el("td", "mono", row.batch_id));
+      const status = el("td");
+      status.appendChild(
+        el("span", badgeForStatus(row.status), BATCH_STATUS_LABELS[row.status] || row.status)
+      );
+      tr.appendChild(status);
+      tr.appendChild(el("td", "", STRATEGY_LABELS[row.strategy] || row.strategy));
+      tr.appendChild(el("td", "", (row.categories || []).join("、") || "全部"));
+      const m = row.metrics;
+      tr.appendChild(el("td", "mono", m ? String(m.n_total) : "-"));
+      tr.appendChild(el("td", "mono", m ? pct(m.balanced_accuracy) : "-"));
+      const open = () => {
+        if (this.onSelectBatch) this.onSelectBatch(row.batch_id);
+      };
+      tr.addEventListener("click", open);
+      tr.addEventListener("keydown", (evt) => {
+        if (evt.key === "Enter") open();
+      });
+      return tr;
+    });
+    if (!rows.length) {
+      this.els.history.replaceChildren(el("div", "empty-note", "尚無批次紀錄"));
+      return;
+    }
+    this.els.history.replaceChildren(
+      buildTable(["批次", "狀態", "策略", "類別", "張數", "平衡準確率"], rows)
+    );
+  }
+}

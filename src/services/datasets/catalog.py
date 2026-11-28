@@ -10,13 +10,8 @@ from pathlib import Path
 
 from src.core.config import Settings
 from src.core.errors import NotFoundError
-from src.schemas.dataset import (
-    AnomalyKind,
-    DatasetSummary,
-    SampleLabel,
-    SampleRecord,
-    SampleSplit,
-)
+from src.schemas.common import AnomalyKind, SampleLabel, SampleSplit
+from src.schemas.dataset import DatasetSummary, SampleRecord
 from src.services.datasets.base import DatasetAdapter, ImageVariant
 from src.services.datasets.mvtec_loco import MvtecLocoAdapter
 from src.services.datasets.splits import assign_splits, render_split_file, write_split_file
@@ -42,8 +37,11 @@ class DatasetCatalog:
         self,
         settings: Settings,
         adapters: Mapping[str, DatasetAdapter] | None = None,
+        *,
+        record_splits: bool = True,
     ) -> None:
         self._settings = settings
+        self._record_splits = record_splits
         self._adapters: dict[str, DatasetAdapter] = (
             dict(adapters)
             if adapters is not None
@@ -87,7 +85,7 @@ class DatasetCatalog:
                 )
                 for s in scanned
             )
-            if records:
+            if records and self._record_splits:
                 write_split_file(self.split_file(name), render_split_file(name, records))
             loaded = _Loaded(records=records, by_id={r.sample_id: r for r in records})
             self._cache[name] = loaded

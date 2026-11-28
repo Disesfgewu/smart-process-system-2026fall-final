@@ -1017,8 +1017,113 @@ tbody tr:last-child td {
   border: 1px solid var(--hair);
 }
 
+/* ---- Batch tests (BatchView) ---- */
+.batch-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+
+.batch-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.batch-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.batch-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--hair);
+  padding-top: 8px;
+}
+
+.batch-checklist[hidden] {
+  display: none;
+}
+
+.batch-form .form-actions {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.batch-workspace .dataset-summary .empty-note {
+  grid-column: 1 / -1;
+}
+
+.batch-inline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 10px;
+}
+
+.batch-progress {
+  width: 100%;
+  height: 12px;
+  margin: 6px 0 10px;
+  accent-color: var(--accent);
+}
+
+.batch-table {
+  overflow-x: auto;
+}
+
+.batch-row-wrong td {
+  background: var(--danger-bg);
+}
+
+.batch-confusion table {
+  max-width: 420px;
+}
+
+.batch-subhead {
+  font-size: 13px;
+  margin: 14px 0 6px;
+  color: var(--ink2);
+}
+
+.batch-error-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: var(--band);
+}
+
+.batch-reason {
+  font-size: 12px;
+  color: var(--ink2);
+  white-space: pre-wrap;
+}
+
+.batch-history-row {
+  cursor: pointer;
+}
+
+.batch-history-row:hover td,
+.batch-history-row:focus td {
+  background: var(--accent-bg);
+}
+
 @media (max-width: 720px) {
-  .dataset-filters {
+  .dataset-filters,
+  .batch-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .topbar {

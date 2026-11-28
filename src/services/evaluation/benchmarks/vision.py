@@ -15,7 +15,6 @@ from src.services.evaluation.benchmarks.base import (
     DEFAULT_DATASETS_DIR,
     DEFAULT_RESULTS_DIR,
     Benchmark,
-    SampleItem,
     compute_auroc,
     verify_auroc_self_check,
 )
@@ -267,7 +266,6 @@ __all__ = [
     "DatasetSlice",
     "DinoV2PatchKNNMethod",
     "PatchCoreWRN50Method",
-    "SampleItem",
     "TemplateMatchMethod",
     "VisionBenchmark",
     "VisionMethod",

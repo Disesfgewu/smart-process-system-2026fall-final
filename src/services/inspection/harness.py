@@ -56,6 +56,8 @@ from src.services.inspection._mcp_client import (
     _is_mcp_timeout,
     _make_emitter,
     _parse_elicitation_message,
+    decide_visual_hit,
+    needs_visual_recheck,
 )
 from src.services.llm.reasoner import Reasoner
 from src.services.safety import requires_approval, risk_of
@@ -299,8 +301,7 @@ class Harness:
         Visual hit = locate matched or (VLM defect and confidence >= vlm_min_confidence).
         Any failure means "no opinion": the locate evidence is returned unchanged.
         """
-        mode = self._settings.vlm_recheck
-        if mode == "off" or (mode == "on_miss" and detection.matched):
+        if not needs_visual_recheck(self._settings.vlm_recheck, detection.matched):
             return detection
         try:
             request = self._build_visual_check_request(session, spec)
@@ -310,7 +311,9 @@ class Harness:
             return detection
         if check is None:
             return detection
-        vlm_hit = check.defect and check.confidence >= self._settings.vlm_min_confidence
+        vlm_hit = decide_visual_hit(
+            detection.matched, check, min_confidence=self._settings.vlm_min_confidence
+        ).vlm_hit
         logger.info(
             "VLM re-check skill=%s locate_matched=%s defect=%s confidence=%.2f vlm_hit=%s",
             spec.name,
