@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -24,10 +24,11 @@ from src.schemas.inspection import (
     VisualCheckRequest,
     VisualCheckResult,
 )
+from src.schemas.llm import LlmSelection
 from src.schemas.skill import SkillSpec
 from src.services.embedding import HashEmbedder
 from src.services.inspection import ElicitationFn, Harness
-from src.services.llm import RuleReasoner
+from src.services.llm import RuleReasoner, SwitchableReasoner
 from src.services.skills import cp_score, render_skill_md, skill_uri
 from tests.fakes import InMemoryRepository
 from tests.helpers import EventCollector, make_settings
@@ -346,3 +347,58 @@ async def test_non_default_min_confidence_is_honoured(
     expected = Verdict.DEFECT_CONFIRMED if expected_hit else Verdict.NOT_DETECTED
     assert answer.verdict == expected
     assert _node_finished(events)["visual_hit"] is expected_hit
+
+
+@dataclass
+class _ProbeReasoner(RuleReasoner):
+    """Records which instance served each call; ``on_visual`` runs inside visual_check."""
+
+    name: str = ""
+    calls: list[str] = field(default_factory=list)
+    closed: int = 0
+    on_visual: Callable[[], Awaitable[None]] | None = None
+
+    async def visual_check(self, request: VisualCheckRequest) -> VisualCheckResult | None:
+        self.calls.append("visual_check")
+        if self.on_visual is not None:
+            await self.on_visual()
+        return _vlm(True, 0.92)
+
+    async def compose_answer(self, answer: InspectionAnswer) -> str:
+        self.calls.append(f"compose_answer(closed={self.closed})")
+        return f"{self.name}: " + await super().compose_answer(answer)
+
+    async def aclose(self) -> None:
+        self.closed += 1
+
+
+@pytest.mark.asyncio
+async def test_switch_mid_run_keeps_the_run_on_its_pinned_instance(tmp_path: Path) -> None:
+    ws = _workspace(tmp_path)
+    sonnet = LlmSelection(
+        provider="claude", complex_model="sonnet", simple_model="haiku", effort="low"
+    )
+    opus = sonnet.model_copy(update={"complex_model": "opus"})
+    built: list[_ProbeReasoner] = []
+
+    def _factory(selection: LlmSelection) -> _ProbeReasoner:
+        built.append(_ProbeReasoner(name=selection.complex_model))
+        return built[-1]
+
+    proxy = SwitchableReasoner(_factory, sonnet)
+
+    async def _switch() -> None:  # between the run's visual_check and its compose_answer
+        await proxy.switch(opus)
+
+    built[0].on_visual = _switch
+    answer, _events = await _inspect(ws, proxy, score=0.34)  # type: ignore[arg-type]
+
+    first, second = built
+    assert answer.text.startswith("sonnet: ")
+    assert first.calls == ["visual_check", "compose_answer(closed=0)"]
+    assert second.calls == []
+    assert first.closed == 1 and second.closed == 0  # the old one closes when the run ends
+    answer2, _ = await _inspect(ws, proxy, score=0.34)  # type: ignore[arg-type]
+    assert answer2.text.startswith("opus: ") and second.calls[0] == "visual_check"
+    await proxy.aclose()
+    assert second.closed == 1

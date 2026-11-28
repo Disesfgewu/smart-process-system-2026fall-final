@@ -14,6 +14,7 @@ from src.schemas.inspection import SensorSummary, VisualCheckRequest, VisualChec
 from src.schemas.llm import LlmSelection
 from src.services.llm import LlmReasoner, SwitchableReasoner
 from src.services.llm.providers import ProviderRegistry
+from src.services.llm.reasoner import ReasonerClosedError
 from tests.services.llm.test_llm import _sample_answer
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -205,3 +206,89 @@ async def test_container_llm_reasoner_is_switchable_over_its_registry(tmp_path: 
     assert isinstance(reasoner, SwitchableReasoner)
     assert reasoner.selection == container.provider_registry.default_selection()
     await container.aclose()
+
+
+@pytest.mark.asyncio
+async def test_pin_keeps_one_instance_across_a_switch() -> None:
+    factory = _Factory()
+    proxy = SwitchableReasoner(factory, SONNET)
+    old = factory.built[0]
+    async with proxy.pin() as pinned:
+        assert pinned is old
+        await proxy.switch(OPUS)
+        assert old.closed == 0, "a pinned instance stays open after it is switched out"
+        assert await pinned.compose_answer(_sample_answer(Verdict.NOT_DETECTED)) == (
+            "compose_answer@sonnet"
+        )
+        async with proxy.pin() as later:
+            assert later is factory.built[1]
+    assert old.closed == 1
+    await proxy.aclose()
+
+
+@pytest.mark.asyncio
+async def test_closed_proxy_rejects_calls_pins_and_switches(tmp_path: Path) -> None:
+    factory = _Factory()
+    proxy = SwitchableReasoner(factory, SONNET)
+    await proxy.aclose()
+    assert proxy.closed and factory.built[0].closed == 1
+    with pytest.raises(ReasonerClosedError):
+        await proxy.compose_answer(_sample_answer(Verdict.NOT_DETECTED))
+    with pytest.raises(ReasonerClosedError):
+        await proxy.visual_check(_visual_request(tmp_path))
+    with pytest.raises(ReasonerClosedError):
+        async with proxy.pin():
+            pass
+    with pytest.raises(ReasonerClosedError):
+        await proxy.switch(OPUS)
+    assert len(factory.built) == 1  # nothing was built after close
+    assert factory.built[0].calls == []
+
+
+def test_aclose_during_switch_build_leaves_no_open_instance() -> None:
+    class _ClosingFactory(_Factory):
+        """Closes the proxy from another thread while the OPUS instance is being built."""
+
+        proxy: SwitchableReasoner | None = None
+
+        def __call__(self, selection: LlmSelection) -> _FakeReasoner:
+            if selection.complex_model == "opus" and self.proxy is not None:
+                closer = threading.Thread(target=lambda: asyncio.run(self.proxy.aclose()))
+                closer.start()
+                closer.join()
+            return super().__call__(selection)
+
+    factory = _ClosingFactory()
+    proxy = SwitchableReasoner(factory, SONNET)
+    factory.proxy = proxy
+
+    async def _go() -> None:
+        with pytest.raises(ReasonerClosedError):
+            await proxy.switch(OPUS)
+        with pytest.raises(ReasonerClosedError):
+            await proxy.compose_answer(_sample_answer(Verdict.NOT_DETECTED))
+
+    asyncio.run(_go())
+    assert len(factory.built) == 2
+    assert all(r.closed == 1 for r in factory.built), "no instance may be left open"
+    assert all(r.calls == [] for r in factory.built)
+
+
+def test_concurrent_switches_and_close_leave_every_instance_closed() -> None:
+    factory = _Factory()
+    proxy = SwitchableReasoner(factory, SONNET)
+
+    def _switch(selection: LlmSelection) -> None:
+        try:
+            asyncio.run(proxy.switch(selection))
+        except ReasonerClosedError:
+            pass
+
+    threads = [threading.Thread(target=_switch, args=(s,)) for s in [SONNET, OPUS] * 10]
+    threads.insert(10, threading.Thread(target=lambda: asyncio.run(proxy.aclose())))
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert proxy.closed
+    assert all(r.closed == 1 for r in factory.built)

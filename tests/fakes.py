@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
@@ -21,6 +22,7 @@ from src.db.models import (
 )
 from src.schemas.common import Metric, SessionStatus
 from src.services.embedding import EmbedRole, HashEmbedder
+from src.services.llm.vlm_response import RETRY_FORMAT_SUFFIX
 
 
 def _dot(a: Sequence[float], b: Sequence[float]) -> float:
@@ -187,3 +189,34 @@ class InMemoryRepository:
         )
         logs.reverse()
         return logs[:limit]
+
+
+class ReaskRouter:
+    """CliLlmRouter stand-in for LlmReasoner: an unparseable first answer to every check.
+
+    The format re-ask (prompt ending in RETRY_FORMAT_SUFFIX) gets a valid ``defect`` verdict;
+    every prompt is recorded, so tests count the requests actually sent.
+    """
+
+    last_protocol: str | None = "cli"
+    backend: str = "cli"
+
+    def __init__(self, *, defect: bool = False) -> None:
+        self.defect = defect
+        self.prompts: list[str] = []
+
+    async def connect(
+        self,
+        inputStr: str,
+        modelName: str | None = None,
+        priority: str = "",
+        isComplex: bool = True,
+    ) -> str:
+        del modelName, priority, isComplex
+        self.prompts.append(inputStr)
+        if not inputStr.endswith(RETRY_FORMAT_SUFFIX):
+            return "我覺得看起來還好"
+        return json.dumps({"defect": self.defect, "confidence": 0.9, "reason": "ok"})
+
+    async def close(self) -> None:
+        return None

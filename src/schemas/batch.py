@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -16,6 +16,7 @@ from src.schemas.common import (
     BatchStrategy,
     SampleLabel,
     SampleSplit,
+    VisualHitSource,
     _FrozenModel,
 )
 from src.schemas.inspection import VisualCheckResult
@@ -69,7 +70,11 @@ class BatchSpec(_FrozenModel):
 
 
 class BatchItemResult(_FrozenModel):
-    """Outcome for one sample. ``predicted_defect`` is None unless status is SCORED."""
+    """Outcome for one sample. ``predicted_defect`` is None unless status is SCORED.
+
+    ``vlm_called``: the VLM re-check ran; ``vlm_requests``: model requests it actually sent
+    (the format re-ask included), which is what ``BatchMetrics.vlm_calls`` sums.
+    """
 
     sample_id: str
     category: str
@@ -82,7 +87,8 @@ class BatchItemResult(_FrozenModel):
     patchcore_score: float | None = None
     vlm: VisualCheckResult | None = None
     vlm_called: bool = False
-    hit_by: Literal["locate", "vlm"] | None = None
+    vlm_requests: int = Field(default=0, ge=0)
+    hit_by: VisualHitSource | None = None
     latency_s: float = 0.0
     error: str | None = None
 

@@ -17,7 +17,7 @@ from src.db.models import InspectionAnswer
 from src.schemas.common import Verdict
 from src.schemas.inspection import LocateResult, VisualCheckRequest, VisualCheckResult
 from src.services.llm import LlmReasoner, RuleReasoner
-from src.services.llm.reasoner import build_visual_check_prompt
+from src.services.llm.reasoner import build_visual_check_prompt, metered_visual_check
 from src.services.llm.vlm_response import JSON_FORMAT_INSTRUCTION, RETRY_FORMAT_SUFFIX
 
 _GOOD_REPLY = '{"defect": true, "confidence": 0.92, "reason": "一邊 2 個接頭、一邊 5 個"}'
@@ -230,3 +230,31 @@ def test_build_prompt_raises_validation_error_on_control_char_path(tmp_path: Pat
     req = _request(tmp_path).model_copy(update={"query_path": tmp_path / "a\rb.png"})
     with pytest.raises(ValidationError):
         build_visual_check_prompt(req)
+
+
+@pytest.mark.asyncio
+async def test_meter_reports_requests_sent_and_caps_the_reask(tmp_path: Path) -> None:
+    router = _FakeRouter(["not json", _GOOD_REPLY])
+    with metered_visual_check() as meter:
+        assert await _reasoner(router).visual_check(_request(tmp_path)) is not None
+    assert meter.requests == 2 == len(router.prompts)
+
+    capped = _FakeRouter(["not json", _GOOD_REPLY])
+    with metered_visual_check(1) as meter:
+        assert await _reasoner(capped).visual_check(_request(tmp_path)) is None
+    assert meter.requests == 1 == len(capped.prompts)  # no re-ask beyond the cap
+
+    unsafe = _request(tmp_path).model_copy(update={"query_path": tmp_path / "a\nb.png"})
+    with metered_visual_check() as meter:
+        assert await _reasoner(_FakeRouter([])).visual_check(unsafe) is None
+    assert meter.requests == 0
+
+
+@pytest.mark.asyncio
+async def test_unmetered_reasoner_counts_as_one_request(tmp_path: Path) -> None:
+    with metered_visual_check() as meter:
+        assert await RuleReasoner().visual_check(_request(tmp_path)) is None
+    assert meter.requests == 1
+    with pytest.raises(ValidationError):
+        with metered_visual_check(0):
+            pass

@@ -60,7 +60,8 @@ class CommandPolicy:
     """What an executable's command template must and must not contain.
 
     ``pinned``: each flag must appear, and every occurrence must be followed by that value.
-    ``required``: flags that must appear. ``forbidden``: tokens that may not appear at all.
+    ``required``: flags that must appear. ``forbidden``: tokens that may not appear at all,
+    alone or as the name part of ``--flag=value``.
     """
 
     pinned: Mapping[str, str]
@@ -147,7 +148,12 @@ def validate_command_template(spec: ProviderSpec) -> None:
         raise ValidationError(
             f"Provider {spec.name!r}: {executable} command must contain {', '.join(missing)}"
         )
-    bad = sorted(token for token in command if token in policy.forbidden)
+    # A forbidden flag is refused both as "--flag value" and as "--flag=value".
+    bad = sorted(
+        token
+        for token in command
+        if token in policy.forbidden or token.partition("=")[0] in policy.forbidden
+    )
     if bad:
         raise ValidationError(
             f"Provider {spec.name!r}: {executable} command may not contain {', '.join(bad)}"

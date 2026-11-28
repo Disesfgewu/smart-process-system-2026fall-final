@@ -13,14 +13,14 @@ import pytest
 from src.api.app import create_app
 from src.schemas.common import BatchStatus
 from src.services.embedding import HashEmbedder
-from src.services.evaluation.batch_jobs import BatchJobManager
+from src.services.evaluation.batch_jobs import JobManager
 from src.services.inspection import Harness
 from src.services.llm import RuleReasoner
 from tests.fakes import InMemoryRepository
 from tests.helpers import FAKE_BATCH, build_fake_mvtec_loco, make_settings
 
 
-def _client(tmp_path: Path, mode: str) -> tuple[httpx.AsyncClient, BatchJobManager]:
+def _client(tmp_path: Path, mode: str) -> tuple[httpx.AsyncClient, JobManager]:
     settings = make_settings(tmp_path)
     build_fake_mvtec_loco(settings.storage_dir)
     script = tmp_path / "fake_batch.py"
@@ -29,7 +29,7 @@ def _client(tmp_path: Path, mode: str) -> tuple[httpx.AsyncClient, BatchJobManag
     def _command(batch_id: str, spec_file: Path, events_file: Path) -> list[str]:
         return [sys.executable, str(script), batch_id, str(spec_file), str(events_file), mode]
 
-    manager = BatchJobManager(settings, command_factory=_command, poll_interval_s=0.05)
+    manager = JobManager(settings, command_factory=_command, poll_interval_s=0.05)
     repo = InMemoryRepository()
     harness = Harness(settings, repo, RuleReasoner(), HashEmbedder())
     app = create_app(settings, repo, harness, batch_manager=manager)
@@ -59,7 +59,7 @@ async def test_batch_spec_validation_errors(tmp_path: Path) -> None:
             resp = await client.post("/api/batches", json=body)
             assert resp.status_code == 422, (body, resp.text)
         assert (await client.get("/api/batches")).json() == []
-        assert manager.active_batch_id is None
+        assert manager.active_job_id is None
 
 
 @pytest.mark.asyncio
@@ -111,7 +111,7 @@ async def test_second_batch_conflicts_and_cancel_stops_it(tmp_path: Path) -> Non
         resp = await client.post(f"/api/batches/{batch_id}/cancel")
         assert resp.status_code == 200
         for _ in range(200):
-            if manager.active_batch_id is None:
+            if manager.active_job_id is None:
                 break
             await asyncio.sleep(0.05)
         report = (await client.get(f"/api/batches/{batch_id}")).json()

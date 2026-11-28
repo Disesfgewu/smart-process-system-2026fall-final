@@ -1,4 +1,4 @@
-"""BatchJobManager tests with a fake batch command (no torch, no LLM, no shell)."""
+"""JobManager tests with a fake batch command (no torch, no LLM, no shell)."""
 
 from __future__ import annotations
 
@@ -13,18 +13,18 @@ import pytest
 from src.core.config import Settings
 from src.schemas.batch import BatchEvent, BatchSpec
 from src.schemas.common import BatchEventType, BatchItemStatus, BatchStatus
-from src.services.evaluation.batch_jobs import BatchConflictError, BatchJobManager
+from src.services.evaluation.batch_jobs import JobConflictError, JobManager
 from tests.helpers import FAKE_BATCH, make_settings
 
 
-def _manager(settings: Settings, script: Path, mode: str | list[str]) -> BatchJobManager:
+def _manager(settings: Settings, script: Path, mode: str | list[str]) -> JobManager:
     modes = mode if isinstance(mode, list) else [mode]
 
     def _command(batch_id: str, spec_file: Path, events_file: Path) -> list[str]:
         current = modes.pop(0) if len(modes) > 1 else modes[0]
         return [sys.executable, str(script), batch_id, str(spec_file), str(events_file), current]
 
-    return BatchJobManager(
+    return JobManager(
         settings, command_factory=_command, poll_interval_s=0.05, kill_grace_s=2.0
     )
 
@@ -36,7 +36,7 @@ def fake(tmp_path: Path) -> tuple[Settings, Path]:
     return make_settings(tmp_path), script
 
 
-async def _collect(manager: BatchJobManager, batch_id: str) -> list[BatchEvent]:
+async def _collect(manager: JobManager, batch_id: str) -> list[BatchEvent]:
     return [event async for event in manager.stream_events(batch_id)]
 
 
@@ -63,9 +63,9 @@ async def test_events_are_forwarded_and_report_is_kept(fake: tuple[Settings, Pat
     assert all(e.batch_id == batch_id for e in events)
     assert manager.get_report(batch_id).status is BatchStatus.COMPLETED
     assert [s.batch_id for s in manager.list_reports()] == [batch_id]
-    assert manager.active_batch_id is None
+    assert manager.active_job_id is None
     # A finished batch replays its events from the JSONL file.
-    replay = await _collect(BatchJobManager(settings), batch_id)
+    replay = await _collect(JobManager(settings), batch_id)
     assert [e.seq for e in replay] == [1, 2, 3]
     await manager.aclose()
 
@@ -77,7 +77,7 @@ async def test_only_one_batch_at_a_time_and_cancel_kills_process_group(
     settings, script = fake
     manager = _manager(settings, script, ["hang", "crash"])
     batch_id = await manager.start(BatchSpec())
-    with pytest.raises(BatchConflictError):
+    with pytest.raises(JobConflictError):
         await manager.start(BatchSpec())
 
     pid_file = settings.batches_dir / "grandchild.pid"
@@ -107,7 +107,7 @@ async def test_only_one_batch_at_a_time_and_cancel_kills_process_group(
         BatchItemStatus.UNSCORED,
     ]
     assert report.metrics is not None and report.metrics.n_unscored == 2
-    assert manager.active_batch_id is None
+    assert manager.active_job_id is None
 
     # The slot is free again once the cancelled batch is finalized.
     second = await manager.start(BatchSpec())
@@ -145,7 +145,7 @@ async def test_batch_subprocess_receives_current_llm_selection_env(tmp_path: Pat
             provider="claude", complex_model="sonnet", simple_model="haiku", effort="low"
         )
     }
-    manager = BatchJobManager(
+    manager = JobManager(
         settings,
         command_factory=_command,
         poll_interval_s=0.05,

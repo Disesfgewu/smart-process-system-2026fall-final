@@ -6,7 +6,10 @@ import json
 import logging
 import threading
 import unicodedata
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
@@ -37,6 +40,50 @@ if TYPE_CHECKING:
     from src.services.llm.router import CliLlmRouter
 
 logger = logging.getLogger(__name__)
+
+# The first ask plus one format re-ask on an unparseable reply.
+VISUAL_CHECK_MAX_REQUESTS = 2
+
+
+@dataclass
+class VisualCheckMeter:
+    """Per-call cap and tally of the model requests one ``visual_check`` sends.
+
+    A reasoner that sends requests sets ``metered`` and counts each request in ``sent``
+    (the format re-ask included) and never sends more than ``max_requests``. A reasoner that
+    does not report (``metered`` stays False) is counted as one request per call.
+    """
+
+    max_requests: int = VISUAL_CHECK_MAX_REQUESTS
+    sent: int = 0
+    metered: bool = False
+
+    @property
+    def requests(self) -> int:
+        return self.sent if self.metered else 1
+
+
+_VISUAL_CHECK_METER: ContextVar[VisualCheckMeter | None] = ContextVar(
+    "visual_check_meter", default=None
+)
+
+
+@contextmanager
+def metered_visual_check(
+    max_requests: int = VISUAL_CHECK_MAX_REQUESTS,
+) -> Iterator[VisualCheckMeter]:
+    """Meter the ``visual_check`` awaited inside this block (task-local, so concurrency-safe)."""
+    if not 1 <= max_requests <= VISUAL_CHECK_MAX_REQUESTS:
+        raise ValidationError(
+            f"max_requests must be 1..{VISUAL_CHECK_MAX_REQUESTS}, got {max_requests}"
+        )
+    meter = VisualCheckMeter(max_requests=max_requests)
+    token = _VISUAL_CHECK_METER.set(meter)
+    try:
+        yield meter
+    finally:
+        _VISUAL_CHECK_METER.reset(token)
+
 
 _VERDICT_LABELS: dict[Verdict, str] = {
     Verdict.INCONCLUSIVE: "無法判定",
@@ -400,6 +447,10 @@ class LlmReasoner:
         return await self._complete(prompt, is_complex=False)
 
     async def visual_check(self, request: VisualCheckRequest) -> VisualCheckResult | None:
+        """Ask once, re-ask once on an unparseable reply (within the caller's meter cap)."""
+        meter = _VISUAL_CHECK_METER.get()
+        if meter is not None:
+            meter.metered = True
         try:
             base_prompt = build_visual_check_prompt(request)
         except ValidationError as exc:
@@ -409,9 +460,13 @@ class LlmReasoner:
                 exc,
             )
             return None
-        prompts = (base_prompt, base_prompt + RETRY_FORMAT_SUFFIX)
+        prompts = (base_prompt, base_prompt + RETRY_FORMAT_SUFFIX)[
+            : meter.max_requests if meter is not None else VISUAL_CHECK_MAX_REQUESTS
+        ]
         last_error = "no attempt"
         for attempt, prompt in enumerate(prompts, start=1):
+            if meter is not None:
+                meter.sent += 1
             try:
                 raw = await self._complete(prompt, is_complex=True)
             except Exception as exc:  # BackendError, timeouts, transport errors: no opinion
@@ -435,8 +490,9 @@ class LlmReasoner:
                 raw[:500],
             )
         logger.warning(
-            "VLM visual_check for skill %s gave no valid JSON after retry (%s)",
+            "VLM visual_check for skill %s gave no valid JSON after %d attempt(s) (%s)",
             request.skill_name,
+            len(prompts),
             last_error,
         )
         return None
@@ -611,21 +667,25 @@ def build_checklist_proposal_prompt(request: ChecklistProposalRequest) -> str:
     return "\n".join(lines)
 
 
-class _Slot:
-    """One wrapped reasoner instance with its in-flight call count."""
+class ReasonerClosedError(BackendError):
+    """Raised when a closed SwitchableReasoner is called, pinned, or switched."""
 
-    __slots__ = ("closed", "inflight", "reasoner", "retired", "selection")
+
+class _Slot:
+    """One wrapped reasoner instance with its pin (reference) count."""
+
+    __slots__ = ("closed", "pins", "reasoner", "retired", "selection")
 
     def __init__(self, reasoner: Reasoner, selection: LlmSelection) -> None:
         self.reasoner = reasoner
         self.selection = selection
-        self.inflight = 0
+        self.pins = 0
         self.retired = False
         self.closed = False
 
     def claim_close(self) -> bool:
-        """Under the owner's lock: True exactly once, when retired and idle."""
-        if self.retired and self.inflight == 0 and not self.closed:
+        """Under the owner's lock: True exactly once, when retired and unpinned."""
+        if self.retired and self.pins == 0 and not self.closed:
             self.closed = True
             return True
         return False
@@ -634,9 +694,12 @@ class _Slot:
 class SwitchableReasoner:
     """Proxy implementing Reasoner over a swappable LlmReasoner (thread- and task-safe).
 
-    Each call runs on the instance that was current when it started; ``switch`` builds the
-    new instance first (a bad selection changes nothing), swaps it in for subsequent calls,
-    and closes the old one as soon as its last in-flight call returns.
+    ``pin()`` hands out the current instance and holds a reference on it until the block
+    exits, so a whole run (several reasoner calls) stays on one provider; each proxied
+    method pins for the duration of its own call. ``switch`` builds the new instance first
+    (a bad selection changes nothing), makes it current for later pins, and closes the old
+    one once its last pin is released. ``aclose`` closes the proxy for good: later calls,
+    pins and switches raise ``ReasonerClosedError``.
     """
 
     def __init__(
@@ -646,6 +709,7 @@ class SwitchableReasoner:
     ) -> None:
         self._factory = factory
         self._lock = threading.Lock()
+        self._closed = False
         self._slot = _Slot(factory(selection), selection)
 
     @property
@@ -660,25 +724,33 @@ class SwitchableReasoner:
     def backend(self) -> str:
         return self._slot.reasoner.backend
 
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
     def _acquire(self) -> _Slot:
         with self._lock:
             slot = self._slot
-            slot.inflight += 1
+            if self._closed or slot.retired:
+                raise ReasonerClosedError("The reasoner is closed")
+            slot.pins += 1
             return slot
 
     async def _release(self, slot: _Slot) -> None:
         with self._lock:
-            slot.inflight -= 1
+            slot.pins -= 1
             close_now = slot.claim_close()
         if close_now:
             await slot.reasoner.aclose()
 
-    async def _retire(self, slot: _Slot) -> None:
-        with self._lock:
-            slot.retired = True
-            close_now = slot.claim_close()
-        if close_now:
-            await slot.reasoner.aclose()
+    @asynccontextmanager
+    async def pin(self) -> AsyncIterator[Reasoner]:
+        """Yield the current instance; it stays open (even if switched out) until exit."""
+        slot = self._acquire()
+        try:
+            yield slot.reasoner
+        finally:
+            await self._release(slot)
 
     async def describe_defect(
         self,
@@ -686,42 +758,63 @@ class SwitchableReasoner:
         description: str,
         summary: SensorSummary,
     ) -> str:
-        slot = self._acquire()
-        try:
-            return await slot.reasoner.describe_defect(defect_name, description, summary)
-        finally:
-            await self._release(slot)
+        async with self.pin() as reasoner:
+            return await reasoner.describe_defect(defect_name, description, summary)
 
     async def compose_answer(self, answer: InspectionAnswer) -> str:
-        slot = self._acquire()
-        try:
-            return await slot.reasoner.compose_answer(answer)
-        finally:
-            await self._release(slot)
+        async with self.pin() as reasoner:
+            return await reasoner.compose_answer(answer)
 
     async def visual_check(self, request: VisualCheckRequest) -> VisualCheckResult | None:
-        slot = self._acquire()
-        try:
-            return await slot.reasoner.visual_check(request)
-        finally:
-            await self._release(slot)
+        async with self.pin() as reasoner:
+            return await reasoner.visual_check(request)
 
     async def propose_checklists(self, request: ChecklistProposalRequest) -> list[str]:
-        slot = self._acquire()
-        try:
-            return await slot.reasoner.propose_checklists(request)
-        finally:
-            await self._release(slot)
+        async with self.pin() as reasoner:
+            return await reasoner.propose_checklists(request)
 
     async def switch(self, selection: LlmSelection) -> None:
-        """Make ``selection`` current for new calls; close the old instance once idle."""
+        """Make ``selection`` current for new pins; close the old instance once unpinned.
+
+        Raises ``ReasonerClosedError`` (after closing the instance it built) when the proxy
+        is or becomes closed while the new instance is being built.
+        """
+        if self._closed:
+            raise ReasonerClosedError("The reasoner is closed; cannot switch")
         new_slot = _Slot(self._factory(selection), selection)
         with self._lock:
-            old, self._slot = self._slot, new_slot
-        await self._retire(old)
+            rejected = self._closed
+            if rejected:
+                old = new_slot
+                new_slot.retired = True
+            else:
+                old, self._slot = self._slot, new_slot
+                old.retired = True
+            close_now = old.claim_close()
+        if close_now:
+            await old.reasoner.aclose()
+        if rejected:
+            raise ReasonerClosedError("The reasoner was closed during the switch")
 
     async def aclose(self) -> None:
-        await self._retire(self._slot)
+        """Close the proxy (idempotent); the current instance closes once unpinned."""
+        with self._lock:
+            self._closed = True
+            slot = self._slot
+            slot.retired = True
+            close_now = slot.claim_close()
+        if close_now:
+            await slot.reasoner.aclose()
+
+
+@asynccontextmanager
+async def pin_reasoner(reasoner: Reasoner) -> AsyncIterator[Reasoner]:
+    """One reasoner instance for a whole run: a SwitchableReasoner pins its current one."""
+    if isinstance(reasoner, SwitchableReasoner):
+        async with reasoner.pin() as current:
+            yield current
+    else:
+        yield reasoner
 
 
 def _build_rule_reasoner(_settings: Settings, _registry: ProviderRegistry | None) -> Reasoner:

@@ -17,7 +17,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Protocol
 from uuid import uuid4
 
 import numpy as np
@@ -43,6 +43,7 @@ from src.schemas.common import (
     BatchStrategy,
     SampleLabel,
     SampleSplit,
+    VisualHitSource,
 )
 from src.schemas.dataset import SampleRecord
 from src.schemas.inspection import VisualCheckRequest, VisualCheckResult
@@ -63,6 +64,7 @@ from src.services.inspection._mcp_client import (
     decide_visual_hit,
     needs_visual_recheck,
 )
+from src.services.llm.reasoner import VISUAL_CHECK_MAX_REQUESTS, metered_visual_check
 from src.services.skills import audit
 from src.services.vision.base import VisionBackend
 
@@ -81,7 +83,6 @@ NOT_EVALUATED = "not evaluated (batch ended early)"
 _BATCH_ID_RE = re.compile(BATCH_ID_PATTERN)
 
 EmitEvent = Callable[[BatchEvent], Awaitable[None]]
-HitBy = Literal["locate", "vlm"]
 
 
 # --- ids and files ------------------------------------------------------------------------
@@ -213,7 +214,7 @@ def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
         good_false_alarm_rate=tally.good_false_alarm_rate,
         auroc=auroc,
         mean_latency_s=(sum(timed) / len(timed)) if timed else None,
-        vlm_calls=sum(1 for i in items if i.vlm_called),
+        vlm_calls=sum(i.vlm_requests for i in items),
         unparsed=sum(1 for i in items if i.vlm_called and i.vlm is None),
     )
 
@@ -373,7 +374,7 @@ def resolve_batch(
 class Decision:
     status: BatchItemStatus
     predicted_defect: bool | None
-    hit_by: HitBy | None
+    hit_by: VisualHitSource | None
 
 
 class ScoringStrategy(Protocol):
@@ -523,6 +524,7 @@ class PatchCoreCache:
         if self._backend is None:
             self._backend = self._factory()
         refs = [self._image(r) for r in references]
+        t0 = time.perf_counter()
         try:
             _bbox, score, elapsed = await asyncio.to_thread(
                 observe_patchcore, self._backend, self._image(record), refs[0], refs
@@ -530,7 +532,9 @@ class PatchCoreCache:
         except Exception as exc:
             logger.warning("PatchCore failed on %s: %s", record.sample_id, exc)
             message = str(exc) or type(exc).__name__
-            obs = PatchCoreObservation(score=None, elapsed=0.0, error=message)
+            obs = PatchCoreObservation(
+                score=None, elapsed=time.perf_counter() - t0, error=message
+            )
         else:
             obs = PatchCoreObservation(score=score, elapsed=elapsed)
         self._observations[record.sample_id] = obs
@@ -551,7 +555,11 @@ class PatchCoreCache:
 def planned_vlm_calls(
     resolved: ResolvedBatch, strategy: ScoringStrategy, cache: PatchCoreCache
 ) -> int:
-    """Exact VLM calls a run over ``resolved`` makes once ``cache`` holds every sample."""
+    """Samples a run over ``resolved`` sends to the VLM once ``cache`` holds every sample.
+
+    It is the minimum request count: each such sample sends one request, plus one more when
+    the reply needs the format re-ask.
+    """
     if not strategy.uses_patchcore:
         return len(resolved.samples)
     total = 0
@@ -565,6 +573,44 @@ def planned_vlm_calls(
 
 
 # --- runner ---------------------------------------------------------------------------------
+
+
+class _RequestLedger:
+    """VLM request budget shared by concurrent checks: reserve before, settle after.
+
+    Each check reserves up to ``VISUAL_CHECK_MAX_REQUESTS`` (the ask plus the format re-ask)
+    and returns what it did not send, so the requests actually sent never exceed the budget.
+    A check offered a single request while others may still refund waits for them first;
+    with one request left and nothing in flight it runs without the re-ask.
+    """
+
+    def __init__(self, budget: int | None) -> None:
+        self._budget = budget
+        self._spent = 0
+        self._reserved = 0
+        self._changed = asyncio.Condition()
+
+    async def reserve(self) -> int:
+        """Requests granted to one check (0: the budget is exhausted)."""
+        async with self._changed:
+            while True:
+                if self._budget is None:
+                    return VISUAL_CHECK_MAX_REQUESTS
+                free = self._budget - self._spent - self._reserved
+                if free >= VISUAL_CHECK_MAX_REQUESTS or (free > 0 and self._reserved == 0):
+                    grant = min(free, VISUAL_CHECK_MAX_REQUESTS)
+                    self._reserved += grant
+                    return grant
+                if self._reserved == 0:
+                    return 0
+                await self._changed.wait()
+
+    async def settle(self, granted: int, sent: int) -> None:
+        async with self._changed:
+            if self._budget is not None:
+                self._reserved -= granted
+                self._spent += sent
+            self._changed.notify_all()
 
 
 class BatchRunner:
@@ -636,7 +682,8 @@ class BatchRunner:
         located: _Located | None = None,
         check: VisualCheckResult | None = None,
         vlm_called: bool = False,
-        hit_by: HitBy | None = None,
+        vlm_requests: int = 0,
+        hit_by: VisualHitSource | None = None,
         latency_s: float = 0.0,
         error: str | None = None,
     ) -> None:
@@ -652,6 +699,7 @@ class BatchRunner:
             patchcore_score=located.score if located is not None else None,
             vlm=check,
             vlm_called=vlm_called,
+            vlm_requests=vlm_requests,
             hit_by=hit_by,
             latency_s=round(latency_s, 6),
             error=error,
@@ -672,9 +720,10 @@ class BatchRunner:
         located: _Located | None,
         check: VisualCheckResult | None,
         *,
-        vlm_called: bool,
+        vlm_requests: int | None,
         latency_s: float,
     ) -> None:
+        """Decide and record one sample; ``vlm_requests`` is None when the VLM was not run."""
         matched = located.matched if located is not None else False
         decision = self._strategy.decide(
             matched, check, min_confidence=self._settings.vlm_min_confidence
@@ -687,7 +736,8 @@ class BatchRunner:
             anomaly_score=score,
             located=located,
             check=check,
-            vlm_called=vlm_called,
+            vlm_called=vlm_requests is not None,
+            vlm_requests=vlm_requests or 0,
             hit_by=decision.hit_by,
             latency_s=latency_s,
         )
@@ -701,14 +751,17 @@ class BatchRunner:
             )
             if observed.score is None:
                 await self._finish(
-                    record, BatchItemStatus.ERROR, error=observed.error or "PatchCore failed"
+                    record,
+                    BatchItemStatus.ERROR,
+                    latency_s=observed.elapsed,
+                    error=observed.error or "PatchCore failed",
                 )
             else:
                 matched = observed.score >= self._resolved.threshold
                 obs = _Located(score=observed.score, matched=matched, elapsed=observed.elapsed)
                 located[record.sample_id] = obs
                 if not self._strategy.needs_vlm(obs.matched):
-                    await self._decide(record, obs, None, vlm_called=False, latency_s=obs.elapsed)
+                    await self._decide(record, obs, None, vlm_requests=None, latency_s=obs.elapsed)
             await self._emit(
                 BatchEventType.PROGRESS,
                 {"phase": PHASE_PATCHCORE, "done": done, "total": len(samples)},
@@ -730,38 +783,45 @@ class BatchRunner:
         if not pending:
             return
         budget = self._spec.max_vlm_calls
+        # Every checked sample sends at least one request, so at most ``budget`` can run.
         allowed = pending if budget is None else pending[:budget]
         for record in pending[len(allowed) :]:
-            obs = located.get(record.sample_id)
-            await self._finish(
-                record,
-                BatchItemStatus.UNSCORED,
-                located=obs,
-                anomaly_score=obs.score if obs is not None else None,
-                error=BUDGET_EXHAUSTED,
-            )
+            await self._unscored(record, located.get(record.sample_id))
         if not allowed:
             return
 
         reasoner = self._reasoner_factory()  # created only now: after every PatchCore score
         semaphore = asyncio.Semaphore(self._spec.concurrency)
+        ledger = _RequestLedger(budget)
         done = 0
 
         async def _check(record: SampleRecord) -> None:
             nonlocal done
             obs = located.get(record.sample_id)
             async with semaphore:
+                grant = await ledger.reserve()
+                if grant == 0:
+                    await self._unscored(record, obs)
+                    return
                 t0 = time.perf_counter()
+                sent = grant  # if cancelled mid-call, charge the whole grant
                 try:
-                    check = await reasoner.visual_check(self._visual_request(record))
-                except asyncio.CancelledError:
-                    raise
-                except Exception as exc:  # visual_check should never raise; treat as no opinion
-                    logger.warning("VLM re-check failed on %s: %s", record.sample_id, exc)
-                    check = None
+                    with metered_visual_check(grant) as meter:
+                        try:
+                            check = await reasoner.visual_check(self._visual_request(record))
+                        except asyncio.CancelledError:
+                            raise
+                        except Exception as exc:  # visual_check should never raise
+                            logger.warning(
+                                "VLM re-check failed on %s: %s", record.sample_id, exc
+                            )
+                            check = None
+                    sent = min(meter.requests, grant)
+                finally:
+                    await ledger.settle(grant, sent)
                 elapsed = time.perf_counter() - t0
             latency = elapsed + (obs.elapsed if obs is not None else 0.0)
-            await self._decide(record, obs, check, vlm_called=True, latency_s=latency)
+            await self._decide(record, obs, check, vlm_requests=sent, latency_s=latency)
             done += 1
             await self._emit(
                 BatchEventType.PROGRESS,
@@ -769,6 +829,15 @@ class BatchRunner:
             )
 
         await asyncio.gather(*(_check(r) for r in allowed))
+
+    async def _unscored(self, record: SampleRecord, obs: _Located | None) -> None:
+        await self._finish(
+            record,
+            BatchItemStatus.UNSCORED,
+            located=obs,
+            anomaly_score=obs.score if obs is not None else None,
+            error=BUDGET_EXHAUSTED,
+        )
 
     def _report(self, status: BatchStatus, error: str | None = None) -> BatchReport:
         items = [

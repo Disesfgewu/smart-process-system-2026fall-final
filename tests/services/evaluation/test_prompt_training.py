@@ -42,8 +42,9 @@ from src.services.evaluation.prompt_training import (
     reward_key,
     vet_checklist,
 )
+from src.services.llm import LlmReasoner
 from src.services.skills import make_skill
-from tests.fakes import InMemoryRepository
+from tests.fakes import InMemoryRepository, ReaskRouter
 from tests.helpers import build_fake_mvtec_loco, make_settings
 
 SKILL = "connector-check"
@@ -420,3 +421,38 @@ def test_stratified_sample_is_reproducible_and_covers_strata(
     tiny = stratified_sample(dev, 3, seed=1, key="k")
     assert {r.anomaly_kind for r in tiny} == set(AnomalyKind)
     assert stratified_sample(dev, 99, seed=1, key="k") == sorted(dev, key=lambda r: r.sample_id)
+
+
+@pytest.mark.asyncio
+async def test_reasks_are_charged_and_the_run_cap_holds(
+    env: tuple[Settings, DatasetCatalog, InMemoryRepository],
+) -> None:
+    # Every check needs the format re-ask (2 requests). Cap 16 = dev 8 + 2 x holdout 4, so
+    # the training budget is 8: the initial dev score affords 4 samples (8 requests).
+    # Every verdict is "defect", so good samples are mistakes and a round would be wanted.
+    settings, catalog, repo = env
+    router = ReaskRouter(defect=True)
+    reasoner = LlmReasoner(router)  # type: ignore[arg-type]
+    spec = TrainingSpec(
+        category=CATEGORY,
+        skill=SKILL,
+        strategy=BatchStrategy.VLM,
+        dev_size=8,
+        holdout_size=4,
+        max_vlm_calls=16,
+    )
+    trainer = PromptTrainer(
+        settings,
+        catalog,
+        repo,
+        spec,
+        patchcore_factory=lambda: FakeVision({}, Log()),
+        reasoner_factory=lambda: reasoner,
+    )
+    report = await trainer.run()
+
+    assert report.status is BatchStatus.COMPLETED and report.stop_reason == "budget"
+    assert report.initial is not None and report.initial.metrics is not None
+    assert report.initial.metrics.vlm_calls == 8 and report.initial.metrics.n_unscored == 4
+    assert report.holdout_initial is not None and report.holdout_initial.vlm_calls == 8
+    assert report.vlm_calls == len(router.prompts) == 16 <= spec.max_vlm_calls

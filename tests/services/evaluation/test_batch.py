@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,8 +45,9 @@ from src.services.evaluation.batch import (
     select_samples,
 )
 from src.services.inspection import _mcp_client, harness
+from src.services.llm import LlmReasoner
 from src.services.skills import make_skill
-from tests.fakes import InMemoryRepository
+from tests.fakes import InMemoryRepository, ReaskRouter
 from tests.helpers import build_fake_mvtec_loco, make_settings
 
 SKILL_NAME = "loco-connector-check"
@@ -455,3 +457,79 @@ def test_report_history_skips_non_report_files(env) -> None:
     (settings.batches_dir / "x.spec.json").write_text("{}", encoding="utf-8")
     (settings.batches_dir / "broken.json").write_text("not json", encoding="utf-8")
     assert list_reports(settings.batches_dir) == []
+
+
+# --- VLM budget counts the format re-ask; error latency ----------------------------------------
+
+
+def _llm_runner(env, spec: BatchSpec, router: ReaskRouter) -> BatchRunner:
+    settings, catalog, repo = env
+    reasoner = LlmReasoner(router)  # type: ignore[arg-type]
+    return BatchRunner(
+        settings,
+        catalog,
+        resolve_batch(spec, catalog, repo, settings),
+        patchcore_factory=lambda: FakeVision({}),
+        reasoner_factory=lambda: reasoner,
+        persist=False,
+    )
+
+
+def _vlm_spec(**overrides: object) -> BatchSpec:
+    params: dict[str, object] = {
+        "categories": ["splicing_connectors"],
+        "strategy": BatchStrategy.VLM,
+        "checklist_skill": SKILL_NAME,
+        "limit": 3,
+    }
+    params.update(overrides)
+    return BatchSpec(**params)  # type: ignore[arg-type]
+
+
+def test_reask_counts_as_a_second_vlm_call(env) -> None:
+    router = ReaskRouter()
+    report = asyncio.run(_llm_runner(env, _vlm_spec(), router).run())
+    m = report.metrics
+    assert m is not None and m.vlm_calls == len(router.prompts) == 6
+    assert all(i.vlm_requests == 2 and i.status is BatchItemStatus.SCORED for i in report.items)
+
+
+def test_max_vlm_calls_one_sends_exactly_one_request(env) -> None:
+    router = ReaskRouter()
+    report = asyncio.run(_llm_runner(env, _vlm_spec(max_vlm_calls=1), router).run())
+    assert len(router.prompts) == 1  # one request left: no re-ask
+    m = report.metrics
+    assert m is not None and m.vlm_calls == 1 and m.unparsed == 1
+    statuses = sorted(i.status.value for i in report.items)
+    assert statuses == ["unparsed", "unscored", "unscored"]
+
+
+@pytest.mark.parametrize("concurrency", [1, 3])
+def test_budget_with_reasks_is_never_exceeded(env, concurrency: int) -> None:
+    router = ReaskRouter()
+    spec = _vlm_spec(max_vlm_calls=5, concurrency=concurrency)
+    report = asyncio.run(_llm_runner(env, spec, router).run())
+    m = report.metrics
+    assert m is not None and m.vlm_calls == len(router.prompts) == 5
+    assert sum(i.vlm_requests for i in report.items) == 5
+    # two samples asked twice, the last one asked once (no re-ask) and left unparsed
+    assert sorted(i.vlm_requests for i in report.items) == [1, 2, 2]
+    assert m.unparsed == 1
+
+
+def test_patchcore_error_records_elapsed_latency(env) -> None:
+    settings, catalog, repo = env
+
+    class FailingVision(FakeVision):
+        def locate(self, query, exemplar, threshold, references=()):  # type: ignore[override]
+            time.sleep(0.01)
+            raise RuntimeError("cuda out of memory")
+
+    spec = BatchSpec(categories=["splicing_connectors"], limit=2)
+    report = asyncio.run(
+        _runner(settings, catalog, repo, spec, FailingVision({}), FakeReasoner({})).run()
+    )
+    assert all(i.status is BatchItemStatus.ERROR for i in report.items)
+    assert all(i.latency_s > 0 for i in report.items)
+    m = report.metrics
+    assert m is not None and m.mean_latency_s is not None and m.mean_latency_s > 0

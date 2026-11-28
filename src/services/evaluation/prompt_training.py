@@ -398,13 +398,18 @@ class PromptTrainer:
         *,
         phase: str,
         candidate_id: int,
+        max_vlm_calls: int,
     ) -> tuple[BatchMetrics, list[BatchItemResult]]:
+        """Score one checklist; the run sends at most ``max_vlm_calls`` VLM requests."""
         assert self._reasoner is not None
         reasoner = self._reasoner
+        capped = replace(
+            resolved, spec=resolved.spec.model_copy(update={"max_vlm_calls": max_vlm_calls})
+        )
         runner = BatchRunner(
             self._settings,
             self._catalog,
-            with_checklist(resolved, checklist),
+            with_checklist(capped, checklist),
             patchcore_factory=self._patchcore_factory,
             reasoner_factory=lambda: reasoner,
             batch_id=f"{self.training_id}-{phase}-{candidate_id}",
@@ -427,7 +432,12 @@ class PromptTrainer:
         candidate_id = self._next_id
         self._next_id += 1
         metrics, items = await self._score(
-            self._dev, self._dev_cache, checklist, phase=PHASE_DEV, candidate_id=candidate_id
+            self._dev,
+            self._dev_cache,
+            checklist,
+            phase=PHASE_DEV,
+            candidate_id=candidate_id,
+            max_vlm_calls=self._spec.training_vlm_budget - self._dev_calls,
         )
         self._dev_calls += metrics.vlm_calls
         candidate = CandidateResult(
@@ -461,7 +471,11 @@ class PromptTrainer:
         )
 
     def _can_afford(self) -> bool:
+        """Room for one more candidate's minimum need (its runner is capped at the rest)."""
         return self._dev_calls + self._dev_need <= self._spec.training_vlm_budget
+
+    def _remaining_calls(self) -> int:
+        return self._spec.max_vlm_calls - self._dev_calls - self._holdout_calls
 
     # --- phases ------------------------------------------------------------------------
 
@@ -559,16 +573,20 @@ class PromptTrainer:
                 )
 
             await cache.observe_all(holdout, _progress)
+        same = self._best.candidate_id == self._initial.candidate_id
+        # The initial check may not eat into the best check's minimum need (format re-asks).
+        best_reserve = 0 if same else planned_vlm_calls(holdout, self._strategy, cache)
         initial_metrics, _ = await self._score(
             holdout,
             cache,
             self._initial.checklist,
             phase=PHASE_HOLDOUT,
             candidate_id=self._initial.candidate_id,
+            max_vlm_calls=self._remaining_calls() - best_reserve,
         )
         self._holdout_calls += initial_metrics.vlm_calls
         self._holdout_initial = initial_metrics
-        if self._best.candidate_id == self._initial.candidate_id:
+        if same:
             self._holdout_best = initial_metrics
         else:
             best_metrics, _ = await self._score(
@@ -577,6 +595,7 @@ class PromptTrainer:
                 self._best.checklist,
                 phase=PHASE_HOLDOUT,
                 candidate_id=self._best.candidate_id,
+                max_vlm_calls=self._remaining_calls(),
             )
             self._holdout_calls += best_metrics.vlm_calls
             self._holdout_best = best_metrics

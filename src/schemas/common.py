@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 TEXT_DIM = 1536
 IMAGE_DIM = 768
+
+# Which evidence triggered a visual hit: the locate tool or the VLM re-check.
+VisualHitSource = Literal["locate", "vlm"]
 
 SKILL_NAME_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 SEMVER_PATTERN = r"^(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})$"

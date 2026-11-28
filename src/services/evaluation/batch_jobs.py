@@ -68,9 +68,6 @@ class JobConflictError(ValidationError):
     """Raised when a job is started while another one (of any kind) is still running."""
 
 
-BatchConflictError = JobConflictError
-
-
 @dataclass
 class _Job:
     job_id: str
@@ -359,11 +356,6 @@ class JobManager:
         job = self._active
         return job.kind.name if job is not None and not job.done else None
 
-    @property
-    def active_batch_id(self) -> str | None:
-        """The running job's id, whatever its kind (one slot is shared by every kind)."""
-        return self.active_job_id
-
     def _argv(self, kind: JobKind, job_id: str, spec_file: Path, events_file: Path) -> list[str]:
         factory = self._command_factories.get(kind.name) or self._command_factory
         if factory is None:
@@ -570,19 +562,13 @@ class JobManager:
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
-# The historical name: the one manager handles batches as well as trainings.
-BatchJobManager = JobManager
-
-
 def default_batch_command(batch_id: str, spec_file: Path, events_file: Path) -> list[str]:
     return JOB_KINDS["batch"].default_command(batch_id, spec_file, events_file)
 
 
 __all__ = [
     "JOB_KINDS",
-    "BatchConflictError",
     "BatchJobKind",
-    "BatchJobManager",
     "CommandFactory",
     "JobConflictError",
     "JobKind",

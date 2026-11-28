@@ -12,6 +12,7 @@ import pytest
 from src.core.errors import ValidationError
 from src.schemas.llm import LlmSelection
 from src.services.llm.providers import (
+    COMMAND_POLICIES,
     SELECTION_ENV,
     LlmSelectionStore,
     ProviderRegistry,
@@ -131,6 +132,28 @@ def test_claude_command_policy_rejects_widened_templates(tmp_path: Path, edit: A
     data = _shipped()
     edit(_claude(data)["command"])
     with pytest.raises(ValidationError):
+        _registry(data, tmp_path)
+
+
+@pytest.mark.parametrize("flag", sorted(COMMAND_POLICIES["claude"].forbidden))
+@pytest.mark.parametrize("form", ["separate", "equals"])
+def test_claude_forbidden_flags_are_rejected_in_both_forms(
+    tmp_path: Path, flag: str, form: str
+) -> None:
+    data = _shipped()
+    command = _claude(data)["command"]
+    command.extend([flag, "extra.json"] if form == "separate" else [f"{flag}=extra.json"])
+    with pytest.raises(ValidationError, match="may not contain"):
+        _registry(data, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "token", ["--mcp-config=x", "--settings=x", "--permission-mode=bypassPermissions"]
+)
+def test_claude_equals_form_of_widening_flags_is_rejected(tmp_path: Path, token: str) -> None:
+    data = _shipped()
+    _claude(data)["command"].append(token)
+    with pytest.raises(ValidationError, match="may not contain"):
         _registry(data, tmp_path)
 
 

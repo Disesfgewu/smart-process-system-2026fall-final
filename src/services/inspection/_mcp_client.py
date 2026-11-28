@@ -24,7 +24,7 @@ from src.core.errors import (
     SafetyError,
     ValidationError,
 )
-from src.schemas.common import RunEventType, Verdict
+from src.schemas.common import RunEventType, Verdict, VisualHitSource
 from src.schemas.inspection import LocateResult, RunEvent, SensorSummary, VisualCheckResult
 from src.schemas.skill import SkillAuditReport, SkillSpec
 from src.services.sensors import holds
@@ -54,7 +54,6 @@ _VERDICT_SEVERITY: dict[Verdict, int] = {
 
 
 VlmRecheckMode = Literal["off", "on_miss", "always"]
-VisualHitSource = Literal["locate", "vlm"]
 
 
 @dataclass(frozen=True, slots=True)

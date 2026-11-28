@@ -37,7 +37,15 @@ from src.db.models import (
     Skill,
 )
 from src.db.repos import Repositories
-from src.schemas.common import ApprovalKind, BBox, RiskLevel, RunEventType, SessionStatus, Verdict
+from src.schemas.common import (
+    ApprovalKind,
+    BBox,
+    RiskLevel,
+    RunEventType,
+    SessionStatus,
+    Verdict,
+    VisualHitSource,
+)
 from src.schemas.inspection import (
     ApprovalRequest,
     LocateResult,
@@ -61,7 +69,7 @@ from src.services.inspection._mcp_client import (
     decide_visual_hit,
     needs_visual_recheck,
 )
-from src.services.llm.reasoner import Reasoner
+from src.services.llm.reasoner import Reasoner, pin_reasoner
 from src.services.safety import requires_approval, risk_of
 from src.services.skills import (
     draft_skill,
@@ -109,7 +117,7 @@ class _PublishApproval:
     previous_md: str | None = None
 
 
-def _visual_hit_source(detection: LocateResult | None) -> str | None:
+def _visual_hit_source(detection: LocateResult | None) -> VisualHitSource | None:
     """Which evidence triggered the node's visual hit: 'locate', 'vlm' or None."""
     if detection is None:
         return None
@@ -121,7 +129,11 @@ def _visual_hit_source(detection: LocateResult | None) -> str | None:
 
 
 class Harness:
-    """Sole MCP client coordinating Skill DAG inspection and distillation flows."""
+    """Sole MCP client coordinating Skill DAG inspection and distillation flows.
+
+    Each inspect / distill / revise run pins one reasoner instance (``pin_reasoner``) when it
+    starts and uses it throughout; a provider switch only affects runs started later.
+    """
 
     def __init__(
         self,
@@ -153,8 +165,8 @@ class Harness:
             return self._settings.mcp_publish_timeout_s
         return self._settings.mcp_tool_timeout_s
 
-    def _client_name(self) -> str:
-        return f"{self._client_name_prefix}:{self._reasoner.backend}"
+    def _client_name(self, reasoner: Reasoner) -> str:
+        return f"{self._client_name_prefix}:{reasoner.backend}"
 
     async def aclose(self) -> None:
         """Close underlying reasoner resources."""
@@ -164,8 +176,9 @@ class Harness:
     async def _open_session(
         self,
         elicitation_callback: ElicitationFn | None,
+        reasoner: Reasoner,
     ) -> AsyncIterator[ClientSession]:
-        client_info = types.Implementation(name=self._client_name(), version=__version__)
+        client_info = types.Implementation(name=self._client_name(reasoner), version=__version__)
         stack = AsyncExitStack()
         try:
             mcp_session = await stack.enter_async_context(
@@ -310,6 +323,7 @@ class Harness:
 
     async def _recheck_visual(
         self,
+        reasoner: Reasoner,
         session: InspectionSession,
         spec: SkillSpec,
         detection: LocateResult,
@@ -323,7 +337,7 @@ class Harness:
             return detection
         try:
             request = self._build_visual_check_request(session, spec)
-            check = await self._reasoner.visual_check(request)
+            check = await reasoner.visual_check(request)
         except Exception as exc:
             logger.warning("VLM re-check skipped for skill %s: %s", spec.name, exc)
             return detection
@@ -422,161 +436,163 @@ class Harness:
         )
 
         try:
-            session = self._repo.get_session(session_id)
-            ordered_skills = self._select_skill_dag(session.process_type, question)
+            async with pin_reasoner(self._reasoner) as reasoner:
+                session = self._repo.get_session(session_id)
+                ordered_skills = self._select_skill_dag(session.process_type, question)
 
-            nodes_payload = [
-                {
-                    "name": skill.spec.name,
-                    "version": skill.spec.version,
-                    "risk_level": skill.spec.risk_level.value,
-                    "has_exemplar": skill.spec.exemplar_id is not None,
-                }
-                for skill in ordered_skills
-            ]
-            edges_payload = [
-                [skill.spec.name, dep]
-                for skill in ordered_skills
-                for dep in skill.spec.requires
-            ]
-            await _emit(
-                RunEventType.SKILLS_SELECTED,
-                {"nodes": nodes_payload, "edges": edges_payload},
-            )
+                nodes_payload = [
+                    {
+                        "name": skill.spec.name,
+                        "version": skill.spec.version,
+                        "risk_level": skill.spec.risk_level.value,
+                        "has_exemplar": skill.spec.exemplar_id is not None,
+                    }
+                    for skill in ordered_skills
+                ]
+                edges_payload = [
+                    [skill.spec.name, dep]
+                    for skill in ordered_skills
+                    for dep in skill.spec.requires
+                ]
+                await _emit(
+                    RunEventType.SKILLS_SELECTED,
+                    {"nodes": nodes_payload, "edges": edges_payload},
+                )
 
-            best_verdict: Verdict | None = None
-            best_detection: LocateResult | None = None
-            latest_sensor: SensorSummary | None = None
-            citations_by_id: dict[UUID, RagHit] = {}
+                best_verdict: Verdict | None = None
+                best_detection: LocateResult | None = None
+                latest_sensor: SensorSummary | None = None
+                citations_by_id: dict[UUID, RagHit] = {}
 
-            async with self._open_session(None) as mcp_session:
-                for skill in ordered_skills:
-                    spec = skill.spec
-                    if requires_approval(spec.risk_level):
-                        raise SafetyError(
-                            f"Skill {spec.name!r} declares risk_level {spec.risk_level.value} "
-                            "which requires approval and cannot auto-execute"
+                async with self._open_session(None, reasoner) as mcp_session:
+                    for skill in ordered_skills:
+                        spec = skill.spec
+                        if requires_approval(spec.risk_level):
+                            raise SafetyError(
+                                f"Skill {spec.name!r} declares risk_level {spec.risk_level.value} "
+                                "which requires approval and cannot auto-execute"
+                            )
+                        await _emit(
+                            RunEventType.NODE_STARTED,
+                            {"skill": spec.name, "version": spec.version},
                         )
-                    await _emit(
-                        RunEventType.NODE_STARTED,
-                        {"skill": spec.name, "version": spec.version},
-                    )
 
-                    node_detection: LocateResult | None = None
-                    if spec.exemplar_id is not None:
-                        threshold = (
-                            spec.threshold
-                            if spec.threshold is not None
-                            else _DEFAULT_VISUAL_THRESHOLD
+                        node_detection: LocateResult | None = None
+                        if spec.exemplar_id is not None:
+                            threshold = (
+                                spec.threshold
+                                if spec.threshold is not None
+                                else _DEFAULT_VISUAL_THRESHOLD
+                            )
+                            raw_locate = await self._call_tool(
+                                mcp_session,
+                                "oneshot_visual_locate",
+                                {
+                                    "query_uri": session.image_uri,
+                                    "exemplar_id": str(spec.exemplar_id),
+                                    "threshold": threshold,
+                                },
+                                emit_event=_emit,
+                            )
+                            node_detection = LocateResult.model_validate(raw_locate).model_copy(
+                                update={
+                                    "threshold": threshold,
+                                    "backend": self._locate_backend_name(session.process_type),
+                                }
+                            )
+                            node_detection = await self._recheck_visual(
+                                reasoner,
+                                session, spec, node_detection
+                            )
+
+                        node_sensor: SensorSummary | None = None
+                        has_rag_query = spec.rag_query is not None and spec.rag_query.strip() != ""
+                        if has_rag_query or spec.sensor_conditions:
+                            query_text = (
+                                spec.rag_query if has_rag_query and spec.rag_query else question
+                            )
+                            raw_sr = await self._call_tool(
+                                mcp_session,
+                                "query_sensor_and_rag",
+                                {
+                                    "session_id": str(session.session_id),
+                                    "query_text": query_text,
+                                    "top_k": _DEFAULT_TOP_K,
+                                },
+                                emit_event=_emit,
+                            )
+                            sr_result = SensorRagResult.model_validate(raw_sr)
+                            node_sensor = sr_result.sensor
+                            latest_sensor = node_sensor
+                            for hit in sr_result.hits:
+                                prev = citations_by_id.get(hit.chunk.chunk_id)
+                                if prev is None or hit.similarity > prev.similarity:
+                                    citations_by_id[hit.chunk.chunk_id] = hit
+
+                        visual_hit, has_exemplar, n_conditions, conditions_hold = (
+                            _extract_node_evidence(spec, node_detection, node_sensor)
                         )
-                        raw_locate = await self._call_tool(
-                            mcp_session,
-                            "oneshot_visual_locate",
+                        node_verdict = decide_verdict(
+                            visual_hit=visual_hit,
+                            has_exemplar=has_exemplar,
+                            n_conditions=n_conditions,
+                            conditions_hold=conditions_hold,
+                        )
+                        if node_verdict is not None and (
+                            best_verdict is None
+                            or _VERDICT_SEVERITY[node_verdict] > _VERDICT_SEVERITY[best_verdict]
+                        ):
+                            best_verdict = node_verdict
+                            best_detection = node_detection
+
+                        await _emit(
+                            RunEventType.NODE_FINISHED,
                             {
-                                "query_uri": session.image_uri,
-                                "exemplar_id": str(spec.exemplar_id),
-                                "threshold": threshold,
+                                "skill": spec.name,
+                                "verdict": node_verdict.value if node_verdict is not None else None,
+                                "has_exemplar": has_exemplar,
+                                "visual_hit": visual_hit,
+                                "visual_hit_by": _visual_hit_source(node_detection),
+                                "locate": (
+                                    node_detection.model_dump(mode="json", exclude={"visual_check"})
+                                    if node_detection is not None
+                                    else None
+                                ),
+                                "visual_check": (
+                                    node_detection.visual_check.model_dump(mode="json")
+                                    if node_detection is not None
+                                    and node_detection.visual_check is not None
+                                    else None
+                                ),
+                                "n_conditions": n_conditions,
+                                "conditions_hold": conditions_hold,
                             },
-                            emit_event=_emit,
-                        )
-                        node_detection = LocateResult.model_validate(raw_locate).model_copy(
-                            update={
-                                "threshold": threshold,
-                                "backend": self._locate_backend_name(session.process_type),
-                            }
-                        )
-                        node_detection = await self._recheck_visual(
-                            session, spec, node_detection
                         )
 
-                    node_sensor: SensorSummary | None = None
-                    has_rag_query = spec.rag_query is not None and spec.rag_query.strip() != ""
-                    if has_rag_query or spec.sensor_conditions:
-                        query_text = (
-                            spec.rag_query if has_rag_query and spec.rag_query else question
-                        )
-                        raw_sr = await self._call_tool(
-                            mcp_session,
-                            "query_sensor_and_rag",
-                            {
-                                "session_id": str(session.session_id),
-                                "query_text": query_text,
-                                "top_k": _DEFAULT_TOP_K,
-                            },
-                            emit_event=_emit,
-                        )
-                        sr_result = SensorRagResult.model_validate(raw_sr)
-                        node_sensor = sr_result.sensor
-                        latest_sensor = node_sensor
-                        for hit in sr_result.hits:
-                            prev = citations_by_id.get(hit.chunk.chunk_id)
-                            if prev is None or hit.similarity > prev.similarity:
-                                citations_by_id[hit.chunk.chunk_id] = hit
+                overall_verdict = best_verdict if best_verdict is not None else Verdict.INCONCLUSIVE
+                overall_detection = best_detection if best_verdict is not None else None
+                citations = sorted(
+                    citations_by_id.values(), key=lambda hit: hit.similarity, reverse=True
+                )
 
-                    visual_hit, has_exemplar, n_conditions, conditions_hold = (
-                        _extract_node_evidence(spec, node_detection, node_sensor)
-                    )
-                    node_verdict = decide_verdict(
-                        visual_hit=visual_hit,
-                        has_exemplar=has_exemplar,
-                        n_conditions=n_conditions,
-                        conditions_hold=conditions_hold,
-                    )
-                    if node_verdict is not None and (
-                        best_verdict is None
-                        or _VERDICT_SEVERITY[node_verdict] > _VERDICT_SEVERITY[best_verdict]
-                    ):
-                        best_verdict = node_verdict
-                        best_detection = node_detection
+                draft_answer = InspectionAnswer(
+                    session_id=session.session_id,
+                    verdict=overall_verdict,
+                    skill_names=[skill.spec.name for skill in ordered_skills],
+                    detection=overall_detection,
+                    sensor=latest_sensor,
+                    citations=citations,
+                    text="",
+                )
+                answer_text = await reasoner.compose_answer(draft_answer)
+                answer = draft_answer.model_copy(update={"text": answer_text})
 
-                    await _emit(
-                        RunEventType.NODE_FINISHED,
-                        {
-                            "skill": spec.name,
-                            "verdict": node_verdict.value if node_verdict is not None else None,
-                            "has_exemplar": has_exemplar,
-                            "visual_hit": visual_hit,
-                            "visual_hit_by": _visual_hit_source(node_detection),
-                            "locate": (
-                                node_detection.model_dump(mode="json", exclude={"visual_check"})
-                                if node_detection is not None
-                                else None
-                            ),
-                            "visual_check": (
-                                node_detection.visual_check.model_dump(mode="json")
-                                if node_detection is not None
-                                and node_detection.visual_check is not None
-                                else None
-                            ),
-                            "n_conditions": n_conditions,
-                            "conditions_hold": conditions_hold,
-                        },
-                    )
-
-            overall_verdict = best_verdict if best_verdict is not None else Verdict.INCONCLUSIVE
-            overall_detection = best_detection if best_verdict is not None else None
-            citations = sorted(
-                citations_by_id.values(), key=lambda hit: hit.similarity, reverse=True
-            )
-
-            draft_answer = InspectionAnswer(
-                session_id=session.session_id,
-                verdict=overall_verdict,
-                skill_names=[skill.spec.name for skill in ordered_skills],
-                detection=overall_detection,
-                sensor=latest_sensor,
-                citations=citations,
-                text="",
-            )
-            answer_text = await self._reasoner.compose_answer(draft_answer)
-            answer = draft_answer.model_copy(update={"text": answer_text})
-
-            await _emit(RunEventType.ANSWER, answer.model_dump(mode="json"))
-            await _emit(
-                RunEventType.RUN_FINISHED,
-                {"mode": "inspect", "verdict": answer.verdict.value},
-            )
-            return answer
+                await _emit(RunEventType.ANSWER, answer.model_dump(mode="json"))
+                await _emit(
+                    RunEventType.RUN_FINISHED,
+                    {"mode": "inspect", "verdict": answer.verdict.value},
+                )
+                return answer
         except (Exception, asyncio.CancelledError) as exc:
             await _emit(
                 RunEventType.ERROR,
@@ -602,101 +618,102 @@ class Harness:
         )
 
         try:
-            session = self._repo.get_session(session_id)
-            skill_slug = slugify(defect_name)
-            req_list = list(requires)
-            approval = _PublishApproval(f"Publish skill {skill_slug}")
-            elicitation_cb = self._publish_elicitation(_emit, approve, approval)
+            async with pin_reasoner(self._reasoner) as reasoner:
+                session = self._repo.get_session(session_id)
+                skill_slug = slugify(defect_name)
+                req_list = list(requires)
+                approval = _PublishApproval(f"Publish skill {skill_slug}")
+                elicitation_cb = self._publish_elicitation(_emit, approve, approval)
 
-            async with self._open_session(elicitation_cb) as mcp_session:
-                exemplar_id = uuid4()
-                crop_uri = storage_uri(f"exemplars/{exemplar_id}.png")
-                src_path = storage_path(session.image_uri, self._settings)
-                crop_path = storage_path(crop_uri, self._settings)
-                crop(src_path, bbox, crop_path)
+                async with self._open_session(elicitation_cb, reasoner) as mcp_session:
+                    exemplar_id = uuid4()
+                    crop_uri = storage_uri(f"exemplars/{exemplar_id}.png")
+                    src_path = storage_path(session.image_uri, self._settings)
+                    crop_path = storage_path(crop_uri, self._settings)
+                    crop(src_path, bbox, crop_path)
 
-                try:
-                    clip_emb = self._embedder.embed_image(crop_path)
-                    exemplar = self._repo.create_exemplar(
-                        Exemplar(
-                            exemplar_id=exemplar_id,
-                            defect_name=defect_name,
-                            crop_uri=crop_uri,
-                            created_at=datetime.now(UTC),
-                        ),
-                        clip_emb,
-                    )
-                except Exception:
-                    crop_path.unlink(missing_ok=True)
-                    raise
+                    try:
+                        clip_emb = self._embedder.embed_image(crop_path)
+                        exemplar = self._repo.create_exemplar(
+                            Exemplar(
+                                exemplar_id=exemplar_id,
+                                defect_name=defect_name,
+                                crop_uri=crop_uri,
+                                created_at=datetime.now(UTC),
+                            ),
+                            clip_emb,
+                        )
+                    except Exception:
+                        crop_path.unlink(missing_ok=True)
+                        raise
 
-                self._repo.add_audit_log(
-                    AuditLog(
-                        audit_id=uuid4(),
-                        session_id=session.session_id,
-                        skill_id=None,
-                        router_backend=self._client_name(),
-                        risk_level=RiskLevel.L2,
-                        approved=True,
-                        tool_trace={
-                            "tool": "register_exemplar",
-                            "arguments": {
-                                "session_id": str(session.session_id),
-                                "defect_name": defect_name,
-                                "bbox": bbox.model_dump(mode="json"),
+                    self._repo.add_audit_log(
+                        AuditLog(
+                            audit_id=uuid4(),
+                            session_id=session.session_id,
+                            skill_id=None,
+                            router_backend=self._client_name(reasoner),
+                            risk_level=RiskLevel.L2,
+                            approved=True,
+                            tool_trace={
+                                "tool": "register_exemplar",
+                                "arguments": {
+                                    "session_id": str(session.session_id),
+                                    "defect_name": defect_name,
+                                    "bbox": bbox.model_dump(mode="json"),
+                                },
+                                "result": exemplar.model_dump(mode="json"),
                             },
-                            "result": exemplar.model_dump(mode="json"),
-                        },
-                        created_at=datetime.now(UTC),
+                            created_at=datetime.now(UTC),
+                        )
                     )
-                )
 
-                raw_sr = await self._call_tool(
-                    mcp_session,
-                    "query_sensor_and_rag",
-                    {
-                        "session_id": str(session.session_id),
-                        "query_text": description,
-                        "top_k": _DEFAULT_TOP_K,
-                    },
-                    emit_event=_emit,
-                )
-                sr_result = SensorRagResult.model_validate(raw_sr)
+                    raw_sr = await self._call_tool(
+                        mcp_session,
+                        "query_sensor_and_rag",
+                        {
+                            "session_id": str(session.session_id),
+                            "query_text": description,
+                            "top_k": _DEFAULT_TOP_K,
+                        },
+                        emit_event=_emit,
+                    )
+                    sr_result = SensorRagResult.model_validate(raw_sr)
 
-                existing_skill = self._existing_skill(skill_slug)
-                spec = draft_skill(
-                    defect_name=defect_name,
-                    description=description,
-                    exemplar_id=exemplar.exemplar_id,
-                    summary=sr_result.sensor,
-                    requires=req_list,
-                    process_type=session.process_type,
-                    version=next_version(
-                        existing_skill.spec.version if existing_skill is not None else None
-                    ),
-                )
-                body = await self._reasoner.describe_defect(
-                    defect_name, description, sr_result.sensor
-                )
-                approval.summary = f"Publish skill {skill_slug} v{spec.version}"
-                publish_result = await self._publish_skill(
-                    mcp_session,
-                    spec=spec,
-                    body=body,
-                    defect_name=defect_name,
-                    previous=existing_skill,
-                    session_id=session.session_id,
-                    approval=approval,
-                    emit_event=_emit,
-                )
-                if publish_result.published and publish_result.skill is not None:
-                    self._repo.set_session_status(session.session_id, SessionStatus.DEFECT)
+                    existing_skill = self._existing_skill(skill_slug)
+                    spec = draft_skill(
+                        defect_name=defect_name,
+                        description=description,
+                        exemplar_id=exemplar.exemplar_id,
+                        summary=sr_result.sensor,
+                        requires=req_list,
+                        process_type=session.process_type,
+                        version=next_version(
+                            existing_skill.spec.version if existing_skill is not None else None
+                        ),
+                    )
+                    body = await reasoner.describe_defect(
+                        defect_name, description, sr_result.sensor
+                    )
+                    approval.summary = f"Publish skill {skill_slug} v{spec.version}"
+                    publish_result = await self._publish_skill(
+                        mcp_session,
+                        spec=spec,
+                        body=body,
+                        defect_name=defect_name,
+                        previous=existing_skill,
+                        session_id=session.session_id,
+                        approval=approval,
+                        emit_event=_emit,
+                    )
+                    if publish_result.published and publish_result.skill is not None:
+                        self._repo.set_session_status(session.session_id, SessionStatus.DEFECT)
 
-            await _emit(
-                RunEventType.RUN_FINISHED,
-                {"mode": "distill", "published": publish_result.published},
-            )
-            return publish_result
+                await _emit(
+                    RunEventType.RUN_FINISHED,
+                    {"mode": "distill", "published": publish_result.published},
+                )
+                return publish_result
         except (Exception, asyncio.CancelledError) as exc:
             await _emit(
                 RunEventType.ERROR,
@@ -723,39 +740,40 @@ class Harness:
             {"mode": "revise", "skill": skill_name},
         )
         try:
-            clean = description.strip()
-            if not clean:
-                raise ValidationError("Revised skill description must not be empty")
-            current = self._repo.get_skill(skill_name)
-            if current.spec.exemplar_id is None:
-                raise ValidationError(f"Skill {skill_name!r} has no visual exemplar to keep")
-            version = next_version(current.spec.version)
-            try:
-                spec = SkillSpec.model_validate(
-                    current.spec.model_dump() | {"description": clean, "version": version}
+            async with pin_reasoner(self._reasoner) as reasoner:
+                clean = description.strip()
+                if not clean:
+                    raise ValidationError("Revised skill description must not be empty")
+                current = self._repo.get_skill(skill_name)
+                if current.spec.exemplar_id is None:
+                    raise ValidationError(f"Skill {skill_name!r} has no visual exemplar to keep")
+                version = next_version(current.spec.version)
+                try:
+                    spec = SkillSpec.model_validate(
+                        current.spec.model_dump() | {"description": clean, "version": version}
+                    )
+                except PydanticValidationError as exc:
+                    raise ValidationError(f"Invalid revised SkillSpec: {exc}") from exc
+                title = f"Publish skill {spec.name} v{version}"
+                approval = _PublishApproval(f"{title} · {note}" if note else title)
+                elicitation_cb = self._publish_elicitation(_emit, approve, approval)
+                async with self._open_session(elicitation_cb, reasoner) as mcp_session:
+                    _current_spec, current_body = parse_skill_md(current.body_md)
+                    publish_result = await self._publish_skill(
+                        mcp_session,
+                        spec=spec,
+                        body=current_body,
+                        defect_name=spec.name,
+                        previous=current,
+                        session_id=None,
+                        approval=approval,
+                        emit_event=_emit,
+                    )
+                await _emit(
+                    RunEventType.RUN_FINISHED,
+                    {"mode": "revise", "published": publish_result.published},
                 )
-            except PydanticValidationError as exc:
-                raise ValidationError(f"Invalid revised SkillSpec: {exc}") from exc
-            title = f"Publish skill {spec.name} v{version}"
-            approval = _PublishApproval(f"{title} · {note}" if note else title)
-            elicitation_cb = self._publish_elicitation(_emit, approve, approval)
-            async with self._open_session(elicitation_cb) as mcp_session:
-                _current_spec, current_body = parse_skill_md(current.body_md)
-                publish_result = await self._publish_skill(
-                    mcp_session,
-                    spec=spec,
-                    body=current_body,
-                    defect_name=spec.name,
-                    previous=current,
-                    session_id=None,
-                    approval=approval,
-                    emit_event=_emit,
-                )
-            await _emit(
-                RunEventType.RUN_FINISHED,
-                {"mode": "revise", "published": publish_result.published},
-            )
-            return publish_result
+                return publish_result
         except (Exception, asyncio.CancelledError) as exc:
             await _emit(
                 RunEventType.ERROR,
@@ -872,7 +890,7 @@ class Harness:
                 emit_event=_emit, approve=approve, build_request=_build_ticket_request
             )
 
-            async with self._open_session(elicitation_cb) as mcp_session:
+            async with self._open_session(elicitation_cb, self._reasoner) as mcp_session:
                 raw_ticket = await self._call_tool(
                     mcp_session,
                     "open_maintenance_ticket",
