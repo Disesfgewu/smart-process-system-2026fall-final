@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "evoskill"
+version = "0.1.0"
+description = "EvoSkill-MCP prototype core package"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "mcp>=1.27,<2",
+    "psycopg[binary]>=3",
+    "pgvector",
+    "pydantic>=2",
+    "pydantic-settings",
+    "fastapi",
+    "uvicorn",
+    "opencv-python-headless",
+    "numpy",
+    "pillow",
+    "pypdf",
+    "pyyaml",
+    "httpx",
+    "disesfgewu-agent @ git+https://github.com/Disesfgewu/agent-client-template.git@a8dbc07",
+    "pyarrow>=26.0.1",
+]
+
+[project.optional-dependencies]
+patchcore = [
+    "torch",
+    "torchvision",
+]
+
+[project.scripts]
+evoskill = "evoskill.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["evoskill"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".claude", ".agent-artifacts", ".agent-eye", ".pm", "schemasAndProposol"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

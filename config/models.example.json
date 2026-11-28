@@ -1,0 +1,45 @@
+[
+  {
+    "provider": "agy",
+    "protocol": "cli",
+    "modelName": "gemini-4-neon-high",
+    "endpointUrl": "",
+    "command": ["agy", "--model", "{modelName}", "-p", "{prompt}"],
+    "maxInputToken": 200000,
+    "maxOutputToken": 16384,
+    "timeout": 120,
+    "tier": 3
+  },
+  {
+    "provider": "claude",
+    "protocol": "cli",
+    "modelName": "claude-cli",
+    "endpointUrl": "",
+    "command": ["claude", "-p"],
+    "maxInputToken": 180000,
+    "maxOutputToken": 16384,
+    "timeout": 120,
+    "tier": 3
+  },
+  {
+    "provider": "codex",
+    "protocol": "cli",
+    "modelName": "codex-cli",
+    "endpointUrl": "",
+    "command": ["codex", "exec"],
+    "maxInputToken": 128000,
+    "maxOutputToken": 16384,
+    "timeout": 120,
+    "tier": 2
+  },
+  {
+    "provider": "openai",
+    "protocol": "openai",
+    "modelName": "gpt-4o-mini",
+    "endpointUrl": "https://api.openai.com/v1/chat/completions",
+    "apiKey": "",
+    "maxInputToken": 128000,
+    "maxOutputToken": 4096,
+    "tier": 1
+  }
+]

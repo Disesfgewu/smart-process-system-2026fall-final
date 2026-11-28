@@ -1,0 +1,428 @@
+# EvoSkill-MCP Prototype — 產品文件
+
+來源：`schemasAndProposol/evoskill_mcp_demo_prototype.html`（一晚垂直切片，本次交付範圍）與
+`evoskill_mcp_skills_over_mcp.html`（完整研究計劃，作為方向與非目標的依據）。
+
+## 1. 問題與使用者
+
+- **使用者**：智慧加工產線的製程／品保工程師；次要使用者是看 Demo 的課程評審。
+- **問題**：換線後出現新瑕疵時，視覺模型缺樣本、靜態 RAG 只會多存一筆向量，工程師複判過的經驗
+  （看哪裡、對照哪個感測條件、門檻多少）沒有被沉澱成可重用的檢驗流程。
+- **價值主張**：工程師複判一次並圈出一張範本，系統就把它蒸餾成一份通過安全稽核的 `SKILL.md`，
+  經人工核准後熱發佈；下一張同類圖不必重訓模型就能判對，且每一步都留下稽核紀錄。
+- **替代方案**：純 MLLM 提問（缺領域知識）、靜態 RAG（不沉澱流程）、重新標註訓練（要停線）。
+
+## 2. 範圍
+
+第一版要跑通的唯一閉環：
+**Run 1（無對應 Skill）判不出來 → 工程師複判＋圈範本 → 蒸餾 SKILL.md → L2 核准 → 熱發佈 → Run 2（另一張同類圖）判對**，
+所有步驟寫入 PostgreSQL，瀏覽器上看得到 Skill DAG、疊圖、Skill 清單與稽核紀錄。
+
+必備功能：
+1. 7 表 PostgreSQL + pgvector schema 與迷你切片入庫。
+2. 單一 FastMCP server：3 個 tool + `skill://machining/{name}/SKILL.md` 資源。
+3. Harness：Skill 檢索 → DAG 展開 → 經 MCP 執行 → L0–L3 閘門 → 事件串流。
+4. CLI／API 雙軌 `llmRouter`（在 `disesfgewuAgent.llmRouter` 上加 `cli` 協定）。
+5. FastAPI + SSE + 核准端點，雙欄單頁前端。
+6. 終端機閉環指令 `evoskill demo`，印出進化前後對比。
+
+### 非目標（本版不做）
+- 真正的 OS2D／Anomalib GPU 推論、MCP Tasks 背景執行（保留 `VisionBackend` 介面供抽換）。
+- MinIO、Celery、Alembic、Next.js、使用者登入。
+- 完整 MVTec LOCO／MMAD／CAXTON 資料與 B1–B5 消融實驗、紅隊測試。
+- `harness_runs` / `chat_messages` / `rag_documents` / `skill_dependencies` / `equipment_assets` 表
+  （完整計劃書的 ER；本版依 Demo 計劃書收斂為 7 表）。
+
+### 已做的產品決策（與計劃書的差異）
+| 決策 | 理由 |
+|---|---|
+| 迷你切片一律取自**公開資料集**並經清洗，不自行生成任何影像或感測值：TL-Caxton（MIT，CAXTON 衍生，影像＋流量）為主、MVTec LOCO AD（CC BY-NC-SA 4.0）為輔 | 使用者要求。官方 CAXTON（Cambridge Apollo）與 CNC Mill Tool Wear（Kaggle）無法匿名自動下載，列為後續；下載物只放 `storage/datasets/`，不進版控 |
+| RAG 文件：seed 時下載公有領域 NIST.AMS.300-1 / 200-2 PDF 到 `storage/docs/` 並切片 | 公有領域、可直接下載；測試用 `.txt` fixture，不依賴網路 |
+| 預設 Embedding 為離線、決定性的 `HashEmbedder`；設定 API key 時改用 `OpenAIEmbedder` | 本機沒有任何 API key；Demo 與測試必須不靠外部服務就能跑 |
+| 預設推理器為決定性的 `RuleReasoner`；`EVOSKILL_REASONER=llm` 時走 `CliLlmRouter` | 同上；測試要能斷言結果 |
+| 不使用 `AgentClient` 的 action loop，只重用 `llmRouter`，Harness 自行編排 | `AgentClient` v1.5.1 的迴圈沒有 MCP tool 的擴充點，且需要 LLM/Embedding 金鑰；沿用它的 `onEvent`／`onApprove` 語意 |
+| 程式集中為單一 Python 套件 `evoskill/`，不照計劃書拆 `mcp_server/`、`backend/` 兩個頂層夾 | 工程準則要求單一資料模型；兩個頂層夾會各自複製型別 |
+| L2 核准走 **MCP Elicitation**：server 在 tool 內發起、Harness 的 client callback 轉成前端審核卡 | 讓「未核准不得寫入」由 server 強制，而不是靠 client 自律 |
+
+## 3. 成功指標
+
+- 保留測試集（真實資料）上：蒸餾前所有 session 為 `inconclusive`（準確率 0）；蒸餾並核准後準確率 ≥ 0.8，
+  其中「陽性」= `suspected` 或 `defect_confirmed`。數字以實測為準並如實回報，另外單獨回報視覺命中率
+  （瑕疵與良品各自的 `matched` 比例），不得為了達標而調整真值或挑樣本。
+- 一筆惡意 `rule_md`（prompt injection／危險指令）被判為 L3 並拒絕，`skill_registry` 無新增列。
+- 拒絕核准時 `skill_registry` 無新增列，稽核紀錄有 `approved=false`。
+- 每一次 MCP tool 呼叫都有一筆 `action_audit_logs`。
+- 從乾淨 clone：`docker compose up -d` → `uv sync` → `evoskill seed` → `evoskill demo` 一次跑通。
+
+## 4. 里程碑
+
+| # | 內容 | 驗收 |
+|---|---|---|
+| M1 | 基礎：專案骨架、schema、領域型別、設定、Embedding、Repository、Skill 純邏輯、安全政策 | 單元＋DB 整合測試 |
+| M2 | 視覺後端、公開資料集清洗與 seed；`CliLlmRouter` 與 Reasoner | 測試；seed 後 7 表有資料、向量查詢回 Top-3 |
+| M3 | MCP server（3 tools + skill 資源 + elicitation） | 以 MCP client 進行的整合測試 |
+| M4 | Harness、FastAPI/SSE、`evoskill` CLI、閉環測試 | `evoskill demo` 與端到端測試 |
+| M5 | 前端單頁 | 瀏覽器實際操作閉環 |
+| M6 | README、交付檢查 | 乾淨環境重建 |
+| M7 | few-shot 異常偵測視覺後端（PatchCore 式，計劃書的 Anomalib 軌）；LOCO 改取結構異常；重新量測 | 視覺 AUROC 實測並回報 |
+
+> 2026-11-27 實測：模板比對與 DINOv2 預訓練特徵在兩個資料集的保留集上 AUROC 皆約 0.33–0.56（接近亂猜）。
+> 使用者決定：先以模板比對為佔位後端跑通閉環（M3–M6），再做 M7。閉環階段的成功指標以實測為準，
+> 視覺命中率單獨如實回報，不以 0.8 準確率為驗收門檻。
+
+> 2026-11-28 M7a 量測（`experiments/vision_backends.py`，結果在 `experiments/results/vision_backends.json`；
+> 每切片測試集 189–212 張、5 個種子、CPU、224 解析度）。image-level AUROC（k=16 張良品參考）：
+>
+> | 切片 | 模板比對 | PatchCore 式 (WRN50) | DINOv2 patch kNN | 範本對比 (DINOv2) |
+> |---|---|---|---|---|
+> | TL-Caxton 過擠出（全部） | 0.51 | 0.47 | 0.53 | 0.53 |
+> | TL-Caxton 過擠出（flow≥150） | 0.49 | 0.48 | 0.57 | 0.55 |
+> | LOCO splicing 邏輯異常 | 0.50 | **0.80** | 0.74 | 0.55 |
+> | LOCO splicing 結構異常 | 0.49 | **0.79** | 0.72 | 0.56 |
+> | LOCO pushpins 結構異常 | 0.50 | **0.73** | 0.61 | 0.61 |
+>
+> 結論：(1) 模板比對在所有切片都等於亂猜；(2) PatchCore 式在 LOCO 上隨 k 穩定上升（k=1→16：0.61→0.79），
+> 達「勉強可用」區間，值得整合為 assembly 的視覺後端，但需要「良品參考集」而非瑕疵範本，會動到 `VisionBackend` 介面與門檻校正；
+> (3) TL-Caxton 的過擠出用任何 few-shot 通用特徵都分不開，該製程應維持以感測條件為主、視覺只作輔助顯示。
+> 使用者於 2026-11-28 決定整合（M7b），設計見 5.5 的 vision 區塊。
+
+---
+
+## 5. 核心模型（所有工單以此為準）
+
+### 5.1 技術基線
+- Python 3.12、`uv` 管理（`pyproject.toml`，套件名 `evoskill`，console script `evoskill`）。
+- 相依：`mcp`（官方 Python SDK，計劃書指定 `>=1.27,<2`；以實際可安裝的 1.x 最新版為準並回報）、
+  `psycopg[binary]>=3`、`pgvector`、`pydantic>=2`、`pydantic-settings`、`fastapi`、`uvicorn`、
+  `opencv-python-headless`、`numpy`、`pillow`、`pypdf`、`pyyaml`、`httpx`、
+  `disesfgewu-agent @ git+https://github.com/Disesfgewu/agent-client-template.git`（釘選 commit）。
+  dev：`pytest`、`pytest-asyncio`、`ruff`。
+- DB：`docker-compose.yml` 一個 `pgvector/pgvector:pg16` 容器，主機埠 **5433**；`db/schema.sql` 掛為 initdb。
+
+### 5.2 目錄
+```
+pyproject.toml  docker-compose.yml  README.md  .env.example
+config/models.example.json      # llmRouter 模型清單（含 cli 協定範例）
+db/schema.sql
+evoskill/
+  domain.py       # 全部領域型別（唯一定義處）
+  config.py       # Settings（唯一設定來源）
+  errors.py       # 例外階層
+  embedding.py    # Embedder 介面 + 實作 + 工廠
+  repository.py   # Repository：唯一碰 SQL 的模組
+  skills.py       # SKILL.md 解析/輸出、DAG、CP 分數、安全掃描、蒸餾草稿
+  safety.py       # RiskLevel 政策（tool → 等級）
+  sensors.py      # 感測摘要與條件判定（純函式）
+  vision.py       # VisionBackend 介面 + TemplateMatchBackend + 登錄表
+  seed.py         # 公開資料集 adapter、清洗與入庫
+  llm.py          # CliLlmRouter + Reasoner 介面與實作
+  mcp_server.py   # FastMCP：3 tools + skill:// 資源
+  harness.py      # Harness：唯一的 MCP client 與流程編排
+  api.py          # FastAPI：REST + SSE + 靜態前端
+  cli.py          # evoskill seed | mcp | api | demo
+frontend/index.html
+storage/          # images/ exemplars/ overlays/ docs/ skills/（內容不進版控）
+tests/
+```
+
+### 5.3 領域型別（`evoskill/domain.py`，pydantic v2 `BaseModel`，全部 `frozen`）
+
+每個概念只有這一個型別；SQL 列、MCP tool 回傳、REST JSON、SSE 事件全部用它們序列化（`model_dump(mode="json")`），
+不得另建 dict 版本或 DTO 複本。
+
+```python
+class RiskLevel(StrEnum):  L0="L0"; L1="L1"; L2="L2"; L3="L3"
+class SessionStatus(StrEnum): PENDING="pending"; GOOD="good"; DEFECT="defect"   # 人工標註結果
+class Verdict(StrEnum): INCONCLUSIVE="inconclusive"; NOT_DETECTED="not_detected"
+                        SUSPECTED="suspected"; DEFECT_CONFIRMED="defect_confirmed"
+class Metric(StrEnum): BED_TEMP_C="bed_temp_c"; FLOW_RATE_PCT="flow_rate_pct"
+                       Z_OFFSET_MM="z_offset_mm"; SPINDLE_AMP="spindle_amp"
+class Comparator(StrEnum): GT="gt"; LT="lt"
+
+class BBox:               x1:int; y1:int; x2:int; y2:int            # 像素，x2>x1, y2>y1
+class InspectionSession:  session_id:UUID; asset_code:str; process_type:str; image_uri:str
+                          status:SessionStatus; created_at:datetime
+class SensorReading:      reading_id:UUID; session_id:UUID; ts:datetime
+                          bed_temp_c:float|None; flow_rate_pct:float|None
+                          z_offset_mm:float|None; spindle_amp:float|None
+class Exemplar:           exemplar_id:UUID; defect_name:str; crop_uri:str; created_at:datetime
+class Detection:          det_id:UUID; session_id:UUID; exemplar_id:UUID; bbox:BBox
+                          score:float; overlay_uri:str; created_at:datetime
+class RagChunk:           chunk_id:UUID; doc_title:str; page_no:int; content_text:str
+class RagHit:             chunk:RagChunk; similarity:float
+class SensorCondition:    metric:Metric; op:Comparator; value:float
+class MetricSummary:      metric:Metric; mean:float; min:float; max:float
+                          normal_low:float|None; normal_high:float|None; anomalous:bool
+class SensorSummary:      session_id:UUID; n_readings:int; metrics:list[MetricSummary]
+class SkillSpec:          # SKILL.md 的 frontmatter（SEP-2640：name/description + metadata）
+                          name:str            # ^[a-z0-9]+(-[a-z0-9]+)*$
+                          description:str; version:str   # semver
+                          requires:list[str]; risk_level:RiskLevel
+                          process_type:str|None      # 適用製程；None = 通用
+                          exemplar_id:UUID|None; threshold:float|None
+                          sensor_conditions:list[SensorCondition]; rag_query:str|None
+class Skill:              skill_id:UUID; spec:SkillSpec; mcp_uri:str; body_md:str   # body_md = 完整 SKILL.md 原文
+                          cp_score:float; created_at:datetime
+class AuditFinding:       rule:str; excerpt:str
+class SkillAuditReport:   risk_level:RiskLevel; findings:list[AuditFinding]
+                          tokens_before:int; tokens_after:int; cp_score:float
+class LocateResult:       bbox:BBox|None; score:float; overlay_uri:str|None; matched:bool
+class SensorRagResult:    sensor:SensorSummary; hits:list[RagHit]
+class PublishResult:      published:bool; skill:Skill|None; report:SkillAuditReport; reason:str|None
+class AuditLog:           audit_id:UUID; session_id:UUID|None; skill_id:UUID|None
+                          router_backend:str; risk_level:RiskLevel; approved:bool|None
+                          tool_trace:dict; created_at:datetime     # tool_trace = {"tool","arguments","result"|"error"}
+class RunEventType(StrEnum): RUN_STARTED; SKILLS_SELECTED; NODE_STARTED; TOOL_CALL; TOOL_RESULT
+                             NODE_FINISHED; APPROVAL_REQUIRED; APPROVAL_RESOLVED; SKILL_PUBLISHED
+                             ANSWER; RUN_FINISHED; ERROR        # 值為 snake_case 小寫
+class RunEvent:           run_id:UUID; seq:int; type:RunEventType; payload:dict; ts:datetime
+class InspectionAnswer:   session_id:UUID; verdict:Verdict; skill_names:list[str]
+                          detection:LocateResult|None; sensor:SensorSummary|None
+                          citations:list[RagHit]; text:str
+```
+
+URI 慣例：檔案一律是 `storage://<相對路徑>`（相對於 `Settings.storage_dir`），例如 `storage://images/ab12.png`；
+Skill 資源是 `skill://machining/{name}/SKILL.md`。兩者的組合／解析函式只在 `config.py`（storage）與 `skills.py`（skill）各定義一次。
+
+### 5.4 資料表（`db/schema.sql`，正好 7 張，`CREATE EXTENSION vector`）
+| 表 | 欄位 |
+|---|---|
+| `inspection_sessions` | `session_id uuid PK`, `asset_code text`, `process_type text`, `image_uri text UNIQUE`, `status text CHECK`, `created_at timestamptz` |
+| `sensor_telemetry` | `reading_id uuid PK`, `session_id FK ON DELETE CASCADE`, `ts`, `bed_temp_c`, `flow_rate_pct`, `z_offset_mm`, `spindle_amp`（real, nullable）；索引 `(session_id, ts)` |
+| `fewshot_exemplars` | `exemplar_id uuid PK`, `defect_name text`, `crop_uri text`, `clip_emb vector(768)` + HNSW cosine, `created_at` |
+| `anomaly_detections` | `det_id uuid PK`, `session_id FK`, `exemplar_id FK`, `bbox_jsonb`, `score real`, `overlay_uri text`, `visual_emb vector(768)`, `created_at` |
+| `rag_chunks` | `chunk_id uuid PK`, `doc_title text`, `page_no int`, `content_text text`, `text_emb vector(1536)` + HNSW cosine；`UNIQUE(doc_title,page_no,md5(content_text))` |
+| `skill_registry` | `skill_id uuid PK`, `name text`, `version text`, `mcp_uri text`, `description text`, `requires text[]`, `risk_level text CHECK`, `exemplar_id FK NULL`, `body_md text`, `cp_score real`, `desc_emb vector(1536)` + HNSW cosine, `created_at`；`UNIQUE(name,version)` |
+| `action_audit_logs` | `audit_id uuid PK`, `session_id FK NULL`, `skill_id FK NULL`, `router_backend text`, `risk_level text CHECK`, `approved boolean NULL`, `tool_trace_jsonb jsonb`, `created_at` |
+
+`skill_registry` 只存**已發佈**的版本；同名 Skill 以最高 semver 為現行版。`threshold`／`sensor_conditions`／`rag_query`
+不另開欄位，從 `body_md` 的 frontmatter 解析（`skills.parse_skill_md`）。
+
+### 5.5 模組介面
+
+**`config.Settings`**（pydantic-settings，前綴 `EVOSKILL_`，讀 `.env`）：`database_url`、`storage_dir`、
+`mcp_url`（預設 `http://127.0.0.1:8790/mcp`）、`embedder`（`hash`|`openai`）、`embedding_api_key`、`embedding_url`、
+`embedding_model`、`reasoner`（`rule`|`llm`）、`models_config`（路徑）、`vision_backend`（`template`）。
+`get_settings()` 為唯一取得點。`storage_uri(rel)->str`、`storage_path(uri)->Path`（拒絕跳出 `storage_dir`）、`write_atomic(path, data: bytes)->None`（全專案唯一的原子寫檔）。
+
+**`errors`**：`EvoSkillError` ← `ValidationError`（輸入／SKILL.md 不合法）、`NotFoundError`、`SafetyError`（被閘門擋下）、
+`BackendError`（DB／MCP／LLM／視覺後端失敗）。模組只丟這些；`api.py` 統一對應 422／404／403／502，
+`mcp_server.py` 統一轉成 tool error。日誌一律 `logging.getLogger(__name__)`，不用 `print`（`cli.py` 的使用者輸出除外）。
+
+**`embedding`**（Strategy + Factory）
+```python
+TEXT_DIM = 1536; IMAGE_DIM = 768
+class Embedder(Protocol):
+    def embed_text(self, text: str) -> list[float]: ...     # 長度 TEXT_DIM，L2 正規化
+    def embed_image(self, path: Path) -> list[float]: ...   # 長度 IMAGE_DIM，L2 正規化
+class HashEmbedder      # 文字：token/字元 n-gram 特徵雜湊；影像：16x16 RGB 縮圖展平。決定性、無網路
+class OpenAIEmbedder    # 文字走 OpenAI 相容 /embeddings；影像沿用 HashEmbedder 的做法
+def get_embedder(settings) -> Embedder
+```
+
+**`repository.Repository`**（唯一含 SQL 的模組；建構子收 `database_url`；方法收／回領域型別）
+```
+create_session / get_session / list_sessions / find_session_by_image_uri / set_session_status
+add_readings(list[SensorReading]) / list_readings(session_id)
+reference_ranges(process_type) -> dict[Metric, tuple[low, high]]     # status='good' 的 session，mean±3σ
+create_exemplar(exemplar, clip_emb) / get_exemplar
+add_detection(detection, visual_emb) / list_detections(session_id)
+add_chunks(list[tuple[RagChunk, emb]]) / search_chunks(emb, top_k) -> list[RagHit]
+publish_skill(skill, desc_emb) / get_skill(name) / list_skills() / search_skills(emb, top_k) -> list[tuple[Skill, similarity]]
+add_audit_log(log) / list_audit_logs(session_id=None, limit=100)
+```
+`get_skill`／`list_skills`／`search_skills` 只回每個 name 的現行版。
+
+**`skills`**（純函式，不碰 DB／網路）
+```python
+def skill_uri(name) -> str;  def parse_skill_uri(uri) -> str
+def slugify(defect_name) -> str                          # 全專案唯一的 defect_name → skill name 轉換
+def next_version(current: str | None) -> str             # None → "1.0.0"；否則 patch +1
+def version_key(version) -> tuple[int, int, int]
+def parse_skill_md(text) -> tuple[SkillSpec, str]        # (spec, 內文)；不合法丟 ValidationError
+def render_skill_md(spec, body) -> str                   # 與 parse 互為往返
+def toposort(names, lookup: Callable[[str], SkillSpec|None]) -> list[SkillSpec]   # 展開 requires；循環或缺項丟 ValidationError
+def estimate_tokens(text) -> int                         # ceil(len/4)
+def compact(body) -> str                                 # CP 精簡：去多餘空行、行尾空白、重複行
+def cp_score(spec, text) -> float                        # round(1000 * evidence / tokens, 2)
+     # evidence = (exemplar_id 有=1) + len(sensor_conditions) + (rag_query 有=1) + 0.5*len(requires)
+def audit(text) -> list[AuditFinding]                    # 規則表（Registry）：prompt injection、危險 shell、外部 URL、
+                                                         # base64 長字串、遞迴呼叫 distill 工具、隱形 Unicode
+def review(text) -> SkillAuditReport                     # parse → compact → cp_score → audit；有 finding 即 L3，否則 L2
+def draft_skill(defect_name, description, exemplar_id, summary: SensorSummary, requires,
+                process_type=None, version="1.0.0") -> SkillSpec
+     # 由 anomalous 的 MetricSummary 產生 SensorCondition：值取「正常界線與觀測平均的中點」，
+     # mean>normal_high → GT，mean<normal_low → LT；threshold 預設 0.6；rag_query = description
+```
+
+**`safety`**
+```python
+TOOL_RISK: dict[str, RiskLevel] = {"oneshot_visual_locate": L0, "query_sensor_and_rag": L0,
+                                   "distill_and_publish_skill": L2}
+def risk_of(tool) -> RiskLevel        # 未登錄的 tool 一律 L3
+def requires_approval(level) -> bool  # L2 以上
+def max_risk(a, b) -> RiskLevel       # 全專案唯一的等級比較
+```
+規則：L0/L1 自動執行；L2 必須人工核准；L3 一律拒絕，不詢問。
+
+**`sensors`**（純函式）
+```python
+def summarize(session_id, readings: list[SensorReading], ranges: dict[Metric, tuple[float,float]]) -> SensorSummary
+     # 每個「至少有一筆非 None 讀值」的 Metric 一筆 MetricSummary；有參考區間時 anomalous = mean 落在區間外，
+     # 沒有參考區間時 normal_low/high 為 None 且 anomalous=False
+def holds(condition: SensorCondition, summary: SensorSummary) -> bool   # 以該 metric 的 mean 比較；summary 無該 metric 時為 False
+```
+
+**`vision`**（Strategy + Registry）
+```python
+class VisionBackend(Protocol):
+    def locate(self, query: Path, exemplar: Path, threshold: float,
+               references: Sequence[Path] = ()) -> tuple[BBox|None, float]: ...
+        # 回傳 (定位框或 None, 分數∈[0,1])；分數 ≥ threshold 才回傳框
+BACKENDS: dict[str, Callable[[], VisionBackend]]
+    # "template" -> TemplateMatchBackend（OpenCV 多尺度 TM_CCOEFF_NORMED；以瑕疵範本比對，忽略 references）
+    # "patchcore" -> PatchCoreBackend（few-shot 異常偵測；以良品 references 建記憶庫，忽略 exemplar）
+def get_backend(name) -> VisionBackend            # 同名只建一次（模型載入昂貴）
+def draw_overlay(query: Path, bbox: BBox, score: float, out: Path) -> None
+def crop(image: Path, bbox: BBox, out: Path) -> None
+```
+`PatchCoreBackend`（M7b）：
+- 特徵：torchvision `wide_resnet50_2`（ImageNet 權重）layer2+layer3 的 patch 特徵，輸入縮到 224（不裁切，保留長寬比的直接縮放），CPU 推論。
+  特徵抽取器以建構子參數注入（`extractor: Callable[[Path], np.ndarray]`，回傳 `(n_patches, dim)` 與網格大小），測試用假的抽取器，不需要 torch 權重。
+- 記憶庫：references 的全部 patch 特徵；以 references 的路徑與 mtime 為鍵快取。
+- 原始異常分數：query 各 patch 到記憶庫的最近鄰距離，取最大的 1% patch 的平均。
+- 正規化（不看測試資料）：對 references 做 leave-one-out 得到良品的原始分數平均 μ 與標準差 σ（σ 下限 1e-6）；
+  `score = clip(((raw − μ)/σ) / 6, 0, 1)`，也就是 3σ → 0.5、6σ 以上 → 1.0。references 少於 2 張時丟 `ValidationError`。
+- 定位框：異常圖（patch 距離）中 ≥ 最大值 50% 的 patch 的外接框，換算回原圖像素。
+- torch／torchvision 是選用相依（`pyproject.toml` 的 optional extra `patchcore`）；未安裝時 `get_backend("patchcore")` 丟 `BackendError` 並說明安裝指令。
+
+後端選擇：`Settings.vision_backend`（預設 `template`）是預設後端；`Settings.vision_backend_by_process: dict[str, str]`
+（env `EVOSKILL_VISION_BACKEND_BY_PROCESS`，JSON，例如 `{"assembly":"patchcore"}`）可依製程覆寫。
+MCP server 的 `oneshot_visual_locate` 由 query_uri 找到 session → 取該製程的後端 → 以同製程 `status=good` 的 session 影像為 references
+（依 `created_at`、`session_id` 排序，最多 16 張）；query 不屬於任何 session 時用預設後端且 references 為空。
+判定邏輯、tool 簽章與回傳型別不變。
+
+**`llm`**
+```python
+class CliLlmRouter(llmRouter):    # 覆寫 _callLLM：protocol == "cli" 時用 asyncio.create_subprocess_exec
+                                  # 執行 api["command"]（list[str]，如 ["claude","-p"]），prompt 走 stdin，回傳 stdout
+# config/models.example.json 的預設項目是 agy CLI：{"provider":"agy","protocol":"cli","modelName":"gemini-4-neon-high",
+#   "command":["agy","--model","{modelName}","-p","{prompt}"], ...}（command 含 "{prompt}" 時 prompt 走 argv，否則走 stdin）；另附 claude -p、codex exec 與一筆 API key 範例。
+#   command 內的 "{modelName}" 由 modelName 代入，所以換模型只要改 modelName。
+class Reasoner(Protocol):
+    backend: str                  # 寫入 audit_logs.router_backend："rule" | "cli" | "api"
+    async def describe_defect(self, defect_name, description, summary: SensorSummary) -> str   # SKILL.md 內文
+    async def compose_answer(self, answer: InspectionAnswer) -> str                            # 回填 text
+    async def aclose(self) -> None                                                             # 釋放連線；rule 為 no-op
+class RuleReasoner   # 決定性模板
+class LlmReasoner    # 用 CliLlmRouter；失敗時丟 BackendError（不默默退回 rule）
+def get_reasoner(settings) -> Reasoner
+```
+
+**`mcp_server`**（FastMCP，streamable-http；工具簽章固定，回傳值為對應領域型別的 JSON）
+```
+oneshot_visual_locate(query_uri: str, exemplar_id: str, threshold: float = 0.6) -> LocateResult
+    # 有命中且 query_uri 對得到 session 時寫入 anomaly_detections 與疊圖
+query_sensor_and_rag(session_id: str, query_text: str, top_k: int = 3) -> SensorRagResult
+distill_and_publish_skill(defect_name: str, exemplar_id: str, rule_md: str, requires: list[str] = [],
+                          session_id: str | None = None) -> PublishResult      # session_id 只用於稽核歸屬（Harness 一律帶入）
+    # skills.review(rule_md)：L3 → 直接回 published=false（不詢問）
+    # L2 → ctx.elicit(審核報告) ；client 接受才 publish_skill 並寫 storage/skills/{name}/SKILL.md
+    # client 不支援 elicitation、拒絕或取消 → published=false
+    # 前置檢查（不合即 tool error / ValidationError）：rule_md 的 spec.name 必須等於 defect_name 的 slug、
+    #   spec.exemplar_id == exemplar_id、spec.requires == requires 且皆為已發佈 Skill、exemplar 存在、
+    #   版本必須高於同名現行版。發佈的 body_md 是 CP 精簡後的全文（render_skill_md(spec, compact(body))）
+resource  skill://machining/{name}/SKILL.md -> body_md（現行版）
+```
+Server 經 `Repository`／`get_backend`／`get_embedder` 取用資料與後端，不直接寫 SQL。
+
+**稽核由 server 負責（唯一寫入點）**：三個 tool 共用的邊界裝飾器在每次呼叫結束時（成功、tool error、取消皆然）寫一筆
+`AuditLog`：`tool_trace={"tool","arguments","result"|"error"}`；`session_id` 由引數解析（`session_id` 或 `query_uri` 對應的 session）；
+`router_backend` 取自 MCP client 的 `clientInfo.name`（Harness 設為 `evoskill-harness:<reasoner.backend>`）；
+`risk_level` 預設為 `safety.risk_of(tool)`，發佈類呼叫取「tool 等級、稽核報告等級、Skill 自我宣告的 `spec.risk_level`」三者最大值；
+`approved`：L0/L1 為 NULL，發佈類為 True／False（L3 拒絕、被拒、逾時、取消一律 False）。
+
+發佈的其他規則：有效等級為 L3（含 Skill 自我宣告 L3）一律拒絕不詢問；安全掃描同時對「原文」與「CP 精簡後實際要發佈的全文」執行，
+任一有 finding 即 L3；所有發佈以單一全域鎖序列化，核准後、寫入前在鎖內**重跑全部前置檢查**（版本、requires 皆已發佈、依賴圖無循環、製程相容）；
+製程相容：每個 requires 的 `process_type` 必須是 None 或與新 Skill 相同；同名 Skill 的新版本不得改變 `process_type`；`storage/skills/{name}/SKILL.md` 是資料庫的鏡像，寫檔失敗只記錄錯誤、不影響發佈結果
+（`skill://` 資源一律讀資料庫）。
+
+**`harness.Harness`**（所有 tool 呼叫都經過 `_call_tool`，該處查 `risk_of`（L3 直接丟 `SafetyError`）、發 `TOOL_CALL`／`TOOL_RESULT` 事件；
+tool 呼叫的稽核由 server 寫，Harness 只寫非 tool 的人工動作 `register_exemplar`；執行節點前若 `spec.risk_level` 需要核准（L2 以上）則丟 `SafetyError` 不執行）
+```python
+Emit = Callable[[RunEvent], Awaitable[None]]
+Approve = Callable[[SkillAuditReport, str], Awaitable[bool]]   # (報告, rule_md) -> 是否核准；對應 template 的 onApprove
+Connect = Callable[[ElicitationFn], AbstractAsyncContextManager[ClientSession]]   # 預設：streamable-http 連 settings.mcp_url
+class Harness:
+    def __init__(self, settings, repo, reasoner, embedder, connect: Connect | None = None): ...
+    async def inspect(self, session_id, question, emit: Emit) -> InspectionAnswer
+    async def distill(self, session_id, defect_name, description, bbox: BBox, requires, emit: Emit, approve: Approve) -> PublishResult
+```
+`inspect` 流程：
+1. 選 Skill：`repo.search_skills(embed(question), top_k=50)` → 只留 `spec.process_type in (session.process_type, None)`
+   → 依相似度取前 3 → `toposort` 展開 requires → `SKILLS_SELECTED`（payload：`nodes`=[{name, version, risk_level, has_exemplar}]、`edges`=[[依賴, 被依賴者]]）。
+2. 逐節點（`NODE_STARTED`／`NODE_FINISHED`，後者帶該節點的 verdict）：有 `exemplar_id` 就 `oneshot_visual_locate`；
+   有 `rag_query` 或 `sensor_conditions` 就 `query_sensor_and_rag`（query_text = rag_query 或 question）。
+3. 節點判定：無 exemplar → 不產生判定；視覺命中且 `sensors.holds` 全成立（空集合視為成立）→ `DEFECT_CONFIRMED`；
+   視覺命中或（有條件且全成立）其一 → `SUSPECTED`；否則 `NOT_DETECTED`。
+4. 整體判定：沒有任何帶 exemplar 的節點 → `INCONCLUSIVE`；否則取最嚴重者（CONFIRMED > SUSPECTED > NOT_DETECTED），
+   `detection` 取該節點的結果；`citations` 合併去重 → `reasoner.compose_answer` → `ANSWER` → `RUN_FINISHED`。
+
+`distill` 流程：`vision.crop` 建 Exemplar（稽核紀錄 `tool="register_exemplar"`、L2、`approved=true`，人工發起）
+→ `query_sensor_and_rag` 取摘要 → `skills.draft_skill(..., process_type=session.process_type, version=next_version(現行版))`
++ `reasoner.describe_defect` → `render_skill_md` → `distill_and_publish_skill`；
+elicitation callback 發 `APPROVAL_REQUIRED`（payload：`approval_id`、`report`、`rule_md`）並等待 `approve` → `APPROVAL_RESOLVED`
+→ 成功則 `SKILL_PUBLISHED` 並把該 session 標為 `defect`。
+
+任何例外（含 `asyncio.CancelledError`）：發 `ERROR` 事件（payload：`{error_type, message}`）後原樣丟出。每個 MCP 連線只服務一次 run。
+
+**`api`**（FastAPI；回應本體即領域型別）
+```
+GET  /api/sessions                      -> list[InspectionSession]
+POST /api/sessions   (multipart: image, asset_code, process_type, telemetry_csv?) -> InspectionSession
+GET  /api/sessions/{id}/detections      -> list[Detection]
+POST /api/runs       {session_id, question}                         -> {run_id}
+POST /api/distillations {session_id, defect_name, description, bbox, requires} -> {run_id}
+GET  /api/runs/{run_id}/events          -> SSE，每筆 data 為一個 RunEvent JSON；run_finished/error 後關閉
+POST /api/approvals/{approval_id}  {approved: bool}                 -> 204
+GET  /api/skills                        -> list[Skill]
+GET  /api/audit-logs?session_id=        -> list[AuditLog]
+GET  /storage/{path}                    -> 檔案；GET / -> frontend/index.html
+```
+Run 狀態（事件佇列、待核准的 future）存在行程記憶體；`APPROVAL_REQUIRED` 的 payload 帶 `approval_id`、`report`、`rule_md`。
+
+**`cli`**：`evoskill seed [--docs-dir]`、`evoskill mcp`、`evoskill api`、`evoskill demo`（需 mcp server 已啟動；
+依 `slice_manifest.json` 對每個 process_type 的保留測試集跑 inspect → 用 teaching session 蒸餾（自動核准）→ 再跑 inspect，印出前後對照表、準確率與視覺命中率；蒸餾後準確率未高於蒸餾前時以非零碼結束）。
+
+### 5.6 迷你切片（`seed.py`）— 只用公開資料集
+
+資料來源以 Adapter 樣式接入，全部產出同一個領域型別（加進 `domain.py`）：
+
+```python
+class SliceRole(StrEnum): REFERENCE="reference"; TEACHING="teaching"; HOLDOUT="holdout"
+class SliceRecord:  asset_code:str; process_type:str; image_path:Path; flow_rate_pct:float|None
+                    truth:SessionStatus      # GOOD | DEFECT，來自資料集標註
+                    defect_name:str|None; role:SliceRole
+                    teaching_bbox:BBox|None   # 只有 teaching 有：LOCO 取自官方 ground_truth 遮罩的外接框；
+                                              # TL-Caxton 影像已以噴嘴為中心，取噴嘴下方的固定中央區域
+class DatasetSource(Protocol):
+    name: str; license: str; url: str
+    def fetch(self, cache_dir: Path) -> None: ...            # 下載到 storage/datasets/<name>/，已存在則略過
+    def records(self, cache_dir: Path) -> list[SliceRecord]: ...   # 清洗＋固定種子分層抽樣
+SOURCES: dict[str, DatasetSource]      # "tl-caxton", "mvtec-loco"
+```
+
+| 來源 | 取得方式 | 清洗規則 | 切片 |
+|---|---|---|---|
+| **TL-Caxton**（`cemag/tl-caxton`，MIT，arXiv:2506.08462，CAXTON 衍生）`process_type="am"` | Hugging Face `data/train`、`validation` parquet（約 37 MB） | 去掉無法解碼、尺寸非 350×350、sha256 重複、平均亮度過暗的列；依資料集卡片分級：`90≤flow≤110` 良品、`flow>110` 為 `over-extrusion`；`flow<90`（under）本版不取 | 8 良品 reference、1 瑕疵 teaching、holdout 6 瑕疵＋6 良品 |
+| **MVTec LOCO AD**（HF 鏡像 `Rafa612/mvtec_loco`，CC BY-NC-SA 4.0）`process_type="assembly"` | 逐檔下載 `splicing_connectors` 的 `train/good`、`test/good` 與 `test/logical_anomalies`（只下載抽樣需要的檔案與其 ground-truth 遮罩），連同 `license.txt` | 去掉無法解碼與重複；長邊縮到 512 | 16 良品 reference（取自 `train/good`）、1 瑕疵 teaching、holdout 10 瑕疵＋10 良品（取自 `test/`）；無感測資料 |
+
+- 入庫：每筆 `SliceRecord` → 一個 `InspectionSession`（影像複製到 `storage/images/`）；reference 設 `status=good`，
+  teaching 與 holdout 設 `pending`。有 `flow_rate_pct` 者寫一筆 `SensorReading`（其餘感測欄為 NULL——資料集沒有的值不補）。
+- 真值不寫進 DB：seed 把 `{asset_code: {truth, role, defect_name, source, teaching_bbox}}` 寫到 `storage/slice_manifest.json`，只有 `evoskill demo` 與測試讀它。
+- 一個基礎 Skill `general-inspection`（無 exemplar、`rag_query` 為通用檢驗問題、L0）預先發佈。
+- 文件：`storage/docs/` 下的 `.pdf`／`.txt` 逐頁切為約 800 字元的 chunk；目錄為空時下載公有領域的 NIST.AMS.300-1 與 200-2。
+- `seed` 可重複執行（先清空 7 表與 `storage/` 下的產生物，保留 `storage/datasets/` 與 `storage/docs/` 快取）。
+- 測試不連網：`tests/fixtures/tl_caxton_sample.parquet` 是從 TL-Caxton **原檔抽出**的約 24 列（MIT，可隨 repo 散布，附來源說明）；
+  LOCO 的 adapter 以相同影像排成其目錄結構來測。不得提交 LOCO 影像，也不得用程式畫出的影像當資料。
+- 無感測條件的 Skill（LOCO）判定規則不變：條件集合為空視為成立，所以視覺命中即 `DEFECT_CONFIRMED`。
