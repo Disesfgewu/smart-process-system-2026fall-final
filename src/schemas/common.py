@@ -123,6 +123,15 @@ class BatchEventType(StrEnum):
     FINISHED = "finished"
 
 
+class TrainingEventType(StrEnum):
+    STARTED = "started"
+    PROGRESS = "progress"
+    CANDIDATE = "candidate"
+    ROUND = "round"
+    HOLDOUT = "holdout"
+    FINISHED = "finished"
+
+
 class BBox(_FrozenModel):
     x1: int = Field(ge=0)
     y1: int = Field(ge=0)

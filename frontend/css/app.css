@@ -1184,3 +1184,82 @@ tbody tr:last-child td {
   color: var(--mute);
   line-height: 1.6;
 }
+
+/* ---- Prompt training (TrainingView) ---- */
+.training-chart svg {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+}
+
+.training-chart .axis {
+  stroke: var(--hair);
+  stroke-width: 1;
+}
+
+.training-chart .grid {
+  stroke: var(--band);
+  stroke-width: 1;
+}
+
+.training-chart .tick {
+  fill: var(--mute);
+  font-size: 10px;
+  font-family: var(--font-mono);
+}
+
+.training-chart .best-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.training-chart .point {
+  fill: var(--accent-2);
+  stroke: var(--paper);
+  stroke-width: 1;
+  cursor: pointer;
+}
+
+.training-chart .point.is-best {
+  fill: var(--accent);
+}
+
+.training-chart .point.is-selected {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.training-chart .rejected {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 1.5;
+}
+
+.training-row-best td {
+  background: var(--accent-bg);
+}
+
+.training-row-rejected td {
+  color: var(--mute);
+}
+
+.training-row-selected td {
+  outline: 1px solid var(--accent);
+}
+
+.training-detail {
+  max-height: 320px;
+}
+
+.training-holdout-card {
+  grid-column: 1 / -1;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  padding: 8px 10px;
+}
+
+.training-holdout-card table {
+  max-width: 520px;
+}

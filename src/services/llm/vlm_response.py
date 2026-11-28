@@ -1,8 +1,8 @@
-"""Sole parser and reply-format contract for untrusted VLM JSON replies.
+"""Sole parsers and reply-format contracts for untrusted LLM/VLM JSON replies.
 
-Replies carry exactly ``{defect, confidence, reason}``.
-
-Shared by the harness-side ``LlmReasoner.visual_check`` and the VLM benchmark.
+Visual checks reply with exactly ``{defect, confidence, reason}`` (shared by the harness-side
+``LlmReasoner.visual_check`` and the VLM benchmark); checklist proposals for prompt training
+reply with a JSON array of strings (``parse_checklist_proposals``).
 """
 
 from __future__ import annotations
@@ -56,14 +56,14 @@ def _validate_decision_payload(
     return result, None
 
 
-def _extract_json_objects(text: str) -> list[Any]:
-    """Safely scan text for JSON objects using stdlib JSONDecoder.raw_decode."""
+def _extract_json_objects(text: str, opener: str = "{") -> list[Any]:
+    """Safely scan text for JSON values starting at ``opener`` with JSONDecoder.raw_decode."""
     decoder = json.JSONDecoder()
     found: list[Any] = []
     pos = 0
     length = len(text)
     while pos < length:
-        brace_idx = text.find("{", pos)
+        brace_idx = text.find(opener, pos)
         if brace_idx == -1:
             break
         try:
@@ -126,8 +126,63 @@ def parse_vlm_response(
     return None, last_error
 
 
+CHECKLIST_RETRY_FORMAT_SUFFIX = (
+    "\n\n【格式修正重試】上一次回覆無法解析為 JSON 字串陣列。"
+    "請務必只輸出單一 JSON 陣列，例如 [\"清單一\", \"清單二\"]，"
+    "陣列元素只能是字串，不要任何 markdown 圍欄、前綴或後綴說明。"
+)
+
+
+def _validate_string_list(obj: Any) -> tuple[list[str] | None, str | None]:
+    if not isinstance(obj, list):
+        return None, f"expected JSON array, got {type(obj).__name__}"
+    if not obj:
+        return None, "empty JSON array"
+    if not all(isinstance(item, str) for item in obj):
+        return None, "array elements must all be strings"
+    cleaned = [item.strip() for item in obj if item.strip()]
+    if not cleaned:
+        return None, "array holds only blank strings"
+    return cleaned, None
+
+
+def parse_checklist_proposals(raw_text: str) -> tuple[list[str] | None, str | None]:
+    """Parse an untrusted proposer reply into a non-empty list of stripped strings.
+
+    Accepts the bare array, a fenced block, or the last array embedded in prose; anything
+    else (objects, numbers, mixed arrays) is an error. Content is NOT vetted here: callers
+    run the Skill audit and length checks on every string.
+    """
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        return None, "empty response"
+    stripped = raw_text.strip()
+    last_error = "no JSON array found"
+
+    candidates: list[Any] = []
+    try:
+        candidates.append(json.loads(stripped))
+    except json.JSONDecodeError:
+        pass
+    for match in _CODE_FENCE_RE.finditer(stripped):
+        block = match.group(1).strip()
+        try:
+            candidates.append(json.loads(block))
+        except json.JSONDecodeError:
+            candidates.extend(_extract_json_objects(block, "["))
+    candidates.extend(reversed(_extract_json_objects(stripped, "[")))
+
+    for candidate in candidates:
+        proposals, err = _validate_string_list(candidate)
+        if proposals is not None:
+            return proposals, None
+        last_error = err or last_error
+    return None, last_error
+
+
 __all__ = [
+    "CHECKLIST_RETRY_FORMAT_SUFFIX",
     "JSON_FORMAT_INSTRUCTION",
     "RETRY_FORMAT_SUFFIX",
+    "parse_checklist_proposals",
     "parse_vlm_response",
 ]

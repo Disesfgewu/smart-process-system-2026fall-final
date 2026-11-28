@@ -162,7 +162,7 @@ API：`GET /api/datasets`（摘要）、`GET /api/datasets/{name}/samples`（`li
 - 執行順序固定為「全部樣本先跑完 PatchCore，再載入 LLM 跑 VLM」，避免 macOS 上 faiss 與 torch 同時載入而當掉。VLM 可並行（`concurrency` ≤ 8），超過 `max_vlm_calls` 的樣本標為「未評分」，不計入混淆矩陣（不是算錯）；VLM 無法解析的回答在 `vlm` 策略中保留並算錯（良品算誤報、瑕疵算漏檢），在 `patchcore+vlm` 中視為「沒有意見」、沿用定位結果。
 - 指標：TP／FP／TN／FN、準確率、平衡準確率（瑕疵召回與良品特異度的平均）、各異常類型召回、良品誤報率、AUROC、平均耗時、VLM 呼叫數與無法解析數。報告寫到 `results/batches/<batch_id>.json`（`EVOSKILL_BATCHES_DIR` 可調整），逐筆事件寫到同目錄的 `<batch_id>.events.jsonl`；這些都是執行產物，已列入 `.gitignore`。
 
-**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限與並行數，按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡、混淆矩陣與錯例（縮圖、真值、預測、PatchCore 分數、VLM 理由）。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次。
+**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限與並行數，按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡、混淆矩陣與錯例（縮圖、真值、預測、PatchCore 分數、VLM 理由）。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次或 Prompt 訓練。
 
 API 行程不做任何評分（也不載入 torch），而是以子行程執行 `python -m src.main batch --spec-file … --events-file … --batch-id …`（不經 shell、獨立 process group），讀事件檔轉成 SSE；取消會終止整個 process group。端點：`POST /api/batches`（回 `batch_id`；規格錯誤 422、已有批次在跑 409）、`GET /api/batches`（歷史）、`GET /api/batches/{id}`（報告）、`GET /api/batches/{id}/events`（SSE）、`POST /api/batches/{id}/cancel`。
 
@@ -181,6 +181,44 @@ uv run evoskill batch --spec-file my_batch.json --events-file my_batch.events.js
 ```
 
 結束時印出摘要表與報告路徑；結束碼：完成 0、失敗 1、取消（SIGTERM／Ctrl-C，報告標為 `cancelled`）130。`uv run evoskill batch --help` 列出全部參數。VLM 策略一律使用 LLM 推理器（`config/models.*.json`，見下方「改用 LLM 推理」），會消耗模型額度。
+
+### Prompt 訓練
+
+用批次測試的成績當獎勵，自動改寫技能的檢核清單（技能描述，也就是 VLM 複判時讀的那段準則）。
+
+**誠實說明**：這是以成績為獎勵的提示詞搜尋（OPRO／ProTeGi 一類），**不是梯度式強化學習，也不更新任何模型權重**。模型本身完全不變，改變的只有交給 VLM 的那段文字；最佳清單也**不會自動生效**，只能經 L2 人工核准後發佈為技能新版本。
+
+做法（`src/services/evaluation/prompt_training.py` 的 `PromptTrainer`）：
+
+1. 從該類別的 **dev** 切分依（標籤、異常類型）分層抽 `dev_size` 張（預設 16），只抽一次，所有候選共用同一批樣本。
+2. 以技能目前的檢核清單在 dev 上評分（與批次測試同一個 `BatchRunner`、同一套評分策略與指標）；PatchCore 分數每張只算一次並快取，之後每個候選只重跑 VLM。
+3. 每回合取目前最佳清單在 dev 上的錯例（真值、異常類型、預測、VLM 理由）與指標，請複雜任務模型（tier 3）提出 `candidates_per_round` 份改寫（`Reasoner.propose_checklists`，只回 JSON 字串陣列，解析失敗重問一次）。錯例與 VLM 理由都放在隨機邊界的資料區塊內並標為不可信資料。
+4. 每份候選先過技能稽核規則（提示詞注入、網址、shell 指令等）與 1200 字元上限，不合格者標為「被拒」、**不評分**；其餘在同一批 dev 上評分。獎勵＝平衡準確率，同分取良品誤報率較低者，保留最佳。
+5. 停止條件：回合數用完、VLM 預算不足、連續 `patience` 回合無改善，或 dev 已無錯例。
+6. 訓練結束後才解析 **holdout** 切分（分層抽 `holdout_size` 張，預設 40），初始清單與最佳清單各評一次並列出前後對照；訓練過程完全不讀取 holdout，holdout 成績也從不用來挑選候選。
+
+報告寫到 `results/trainings/<training_id>.json`（`EVOSKILL_TRAININGS_DIR` 可調整），每個候選評完就更新一次；逐筆事件寫到同目錄的 `<training_id>.events.jsonl`。這些都是執行產物，已列入 `.gitignore`。
+
+**預算估算**：`max_vlm_calls`（預設 240）是整次訓練的 VLM 呼叫上限，**含 holdout**。其中 `2 × holdout_size` 保留給 holdout，訓練階段最多用 `max_vlm_calls − 2 × holdout_size` 次；每個候選最多 `dev_size` 次（`patchcore+vlm` 只對 PatchCore 未命中的樣本呼叫，次數在 PatchCore 算完後就確定），預算不夠評下一個候選時就停止。另外每回合有 1 次（解析失敗時 2 次）提出改寫的 LLM 呼叫，不計入 VLM 上限。上限必須 ≥ `dev_size + 2 × holdout_size`，否則規格驗證失敗。以預設值估算：初評 16＋最多 9 個候選 ×16＝160 次 dev，加 holdout 最多 80 次，共 240 次；以 Claude Code CLI（sonnet、effort low）實測每次 VLM 呼叫約 6 秒，約 25 分鐘。
+
+**前端**：「Prompt 訓練」分頁設定類別、起始技能、策略、dev 張數、回合數、每回合候選數、無改善容忍回合、VLM 呼叫上限、holdout 張數，即時顯示預估呼叫數；開始後顯示進度與獎勵曲線（每個候選一個點、藍線是目前最佳，紅叉是被拒的候選）、候選表（回合、獎勵、各類召回、誤報、被拒原因），點選候選顯示清單全文與相對初始清單的逐行差異。完成後顯示 holdout 前後對照卡；最佳清單不是初始清單時可按「送審核」，會切到「檢驗」分頁並在既有位置跳出 L2 審核卡（與重新蒸餾同名技能相同，顯示新舊 SKILL.md 差異，摘要列出 dev 與 holdout 成績），核准後才發佈新版本（沿用原技能的範本、製程、相依與門檻）。
+
+API：`POST /api/prompt-trainings`（回 `training_id`；規格錯誤 422、已有工作在跑 409）、`GET /api/prompt-trainings`、`GET /api/prompt-trainings/{id}`、`GET /api/prompt-trainings/{id}/events`（SSE）、`POST /api/prompt-trainings/{id}/cancel`、`POST /api/prompt-trainings/{id}/promote`（回 `run_id`，以 `/api/runs/{run_id}/events` 追蹤；訓練未完成或最佳即初始時 409）。訓練與批次測試由同一個工作管理器以子行程執行（`python -m src.main train-prompt …`，不經 shell），**同一時間只會有一個批次或訓練在跑**，子行程沿用前端目前選擇的 LLM 供應商。
+
+**CLI（可無人值守）**：
+
+```bash
+# 小規模試跑：dev 8 張、1 回合、每回合 2 個候選、holdout 8 張、VLM 最多 60 次
+EVOSKILL_LLM_PROVIDER=claude EVOSKILL_LLM_COMPLEX_MODEL=sonnet EVOSKILL_LLM_SIMPLE_MODEL=haiku \
+EVOSKILL_LLM_EFFORT=low uv run evoskill train-prompt --dataset mvtec-loco \
+  --category splicing_connectors --skill error-detection --dev-size 8 --rounds 1 \
+  --candidates-per-round 2 --holdout-size 8 --max-vlm-calls 60
+
+# 規格也可以放在 JSON 檔（欄位同 TrainingSpec），命令列參數會覆寫檔案內容
+uv run evoskill train-prompt --spec-file my_training.json --events-file my_training.events.jsonl
+```
+
+執行中印出每個候選的獎勵與每回合的最佳獎勵，結束時印出各回合最佳、holdout 前後對照與報告路徑；結束碼同 `batch`。核准發佈仍須在前端人工操作。`uv run evoskill train-prompt --help` 列出全部參數。
 
 ## 設定
 

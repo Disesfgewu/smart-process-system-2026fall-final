@@ -14,16 +14,17 @@ from src.api.routes.datasets import CatalogDep
 from src.core.errors import ValidationError
 from src.schemas.batch import BatchReport, BatchSpec, BatchSummary
 from src.services.evaluation.batch import checked_batch_id, resolve_batch
-from src.services.evaluation.batch_jobs import BatchConflictError, BatchJobManager
+from src.services.evaluation.batch_jobs import JobConflictError, JobManager
 
 router = APIRouter()
 
 
-def get_batch_manager(request: Request) -> BatchJobManager:
+def get_batch_manager(request: Request) -> JobManager:
     return request.app.state.batch_manager
 
 
-BatchManagerDep = Annotated[BatchJobManager, Depends(get_batch_manager)]
+# The one JobManager (batch + training jobs share its single slot).
+BatchManagerDep = Annotated[JobManager, Depends(get_batch_manager)]
 
 
 def _batch_id(batch_id: str) -> str:
@@ -42,14 +43,15 @@ async def create_batch(
     manager: BatchManagerDep,
 ) -> dict[str, str]:
     """Validate the spec (samples, skill, audited checklist) here, then spawn the batch."""
-    if manager.active_batch_id is not None:
+    if manager.active_job_id is not None:
         raise HTTPException(
-            status_code=409, detail=f"Batch {manager.active_batch_id} is still running"
+            status_code=409,
+            detail=f"{manager.active_kind} job {manager.active_job_id} is still running",
         )
     await asyncio.to_thread(resolve_batch, spec, catalog, repo, settings)
     try:
         batch_id = await manager.start(spec)
-    except BatchConflictError as exc:
+    except JobConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"batch_id": batch_id}
 

@@ -25,6 +25,7 @@ from src.core.logging import setup_logging
 
 if TYPE_CHECKING:
     from src.schemas.batch import BatchReport, BatchSpec
+    from src.schemas.training import TrainingReport, TrainingSpec
 
 logger = logging.getLogger(__name__)
 
@@ -295,28 +296,13 @@ class BatchCommand(Command):
 
     @staticmethod
     def _spec(args: argparse.Namespace) -> BatchSpec:
-        import json
-
         import pydantic
 
         from src.core.errors import ValidationError
         from src.schemas.batch import BatchSpec
 
-        data: dict[str, object] = {}
-        if args.spec_file is not None:
-            try:
-                loaded = json.loads(args.spec_file.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                raise ValidationError(f"Cannot read --spec-file {args.spec_file}: {exc}") from exc
-            if not isinstance(loaded, dict):
-                raise ValidationError("--spec-file must hold a JSON object")
-            data.update(loaded)
-        for flag in _BATCH_SPEC_FLAGS:
-            value = getattr(args, flag)
-            if value is not None:
-                data[flag] = value
         try:
-            return BatchSpec.model_validate(data)
+            return BatchSpec.model_validate(_spec_data(args, _BATCH_SPEC_FLAGS))
         except pydantic.ValidationError as exc:
             raise ValidationError(f"Invalid batch spec: {exc}") from exc
 
@@ -364,6 +350,180 @@ class BatchCommand(Command):
 
         report = asyncio.run(_main())
         print(format_batch_summary(report, runner.report_path))
+        exit_codes = {BatchStatus.COMPLETED: 0, BatchStatus.CANCELLED: 130}
+        return exit_codes.get(report.status, 1)
+
+
+def _spec_data(args: argparse.Namespace, flags: Sequence[str]) -> dict[str, object]:
+    """--spec-file JSON overridden field by field by the explicit flags."""
+    import json
+
+    from src.core.errors import ValidationError
+
+    data: dict[str, object] = {}
+    if args.spec_file is not None:
+        try:
+            loaded = json.loads(args.spec_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValidationError(f"Cannot read --spec-file {args.spec_file}: {exc}") from exc
+        if not isinstance(loaded, dict):
+            raise ValidationError("--spec-file must hold a JSON object")
+        data.update(loaded)
+    for flag in flags:
+        value = getattr(args, flag)
+        if value is not None:
+            data[flag] = value
+    return data
+
+
+_TRAINING_SPEC_FLAGS: tuple[str, ...] = (
+    "dataset",
+    "category",
+    "skill",
+    "strategy",
+    "dev_size",
+    "rounds",
+    "candidates_per_round",
+    "patience",
+    "max_vlm_calls",
+    "holdout_size",
+    "sample_seed",
+    "concurrency",
+)
+
+
+@register
+class TrainPromptCommand(Command):
+    name = "train-prompt"
+    help = (
+        "Prompt training: rewrite a skill's checklist with the dev batch score as the reward, "
+        "then compare initial vs best once on holdout (no weight updates; publish needs L2)."
+    )
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        from src.schemas.batch import VLM_STRATEGIES
+
+        parser.add_argument("--dataset", help="Catalog dataset name (default: mvtec-loco).")
+        parser.add_argument("--category", help="Dataset category to train on (required).")
+        parser.add_argument(
+            "--skill", help="Published visual skill: initial checklist and exemplar (required)."
+        )
+        parser.add_argument(
+            "--strategy", choices=sorted(s.value for s in VLM_STRATEGIES),
+            help="Scoring strategy (default: patchcore+vlm).",
+        )
+        parser.add_argument(
+            "--dev-size", type=int,
+            help="Dev samples, stratified once and shared by every candidate (default: 16).",
+        )
+        parser.add_argument("--rounds", type=int, help="Proposal rounds (default: 3).")
+        parser.add_argument(
+            "--candidates-per-round", type=int, help="Rewrites asked per round (default: 3)."
+        )
+        parser.add_argument(
+            "--patience", type=int, help="Stop after N rounds without improvement (default: 2)."
+        )
+        parser.add_argument(
+            "--max-vlm-calls", type=int,
+            help="Total VLM call cap incl. the 2 x holdout-size reserve (default: 240).",
+        )
+        parser.add_argument(
+            "--holdout-size", type=int,
+            help="Holdout samples, scored only after training (default: 40).",
+        )
+        parser.add_argument(
+            "--sample-seed", type=int, help="Seed for the stratified draws (default: 42)."
+        )
+        parser.add_argument("--concurrency", type=int, help="Parallel VLM calls (default: 1).")
+        parser.add_argument(
+            "--spec-file", type=Path, help="TrainingSpec JSON; explicit flags override it."
+        )
+        parser.add_argument("--events-file", type=Path, help="Append progress events as JSONL.")
+        parser.add_argument("--training-id", help="Training id (default: generated).")
+
+    @staticmethod
+    def _spec(args: argparse.Namespace) -> TrainingSpec:
+        import pydantic
+
+        from src.core.errors import ValidationError
+        from src.schemas.training import TrainingSpec
+
+        try:
+            return TrainingSpec.model_validate(_spec_data(args, _TRAINING_SPEC_FLAGS))
+        except pydantic.ValidationError as exc:
+            raise ValidationError(f"Invalid training spec: {exc}") from exc
+
+    def run(self, args: argparse.Namespace, container: Container) -> int:
+        import signal
+
+        from src.schemas.common import BatchStatus, SampleSplit, TrainingEventType
+        from src.schemas.training import CandidateResult, TrainingEvent
+        from src.services.datasets import DatasetCatalog
+        from src.services.evaluation.batch import JsonlEventWriter
+        from src.services.evaluation.prompt_training import (
+            PromptTrainer,
+            format_candidate_line,
+            format_training_summary,
+            resolve_training_split,
+        )
+
+        settings = container.settings
+        spec = self._spec(args)
+        catalog = DatasetCatalog(settings)
+        dev = resolve_training_split(spec, SampleSplit.DEV, catalog, container.repo, settings)
+        writer = JsonlEventWriter(args.events_file) if args.events_file else None
+
+        async def _emit(event: TrainingEvent) -> None:
+            if writer is not None:
+                await writer(event)
+            if event.type is TrainingEventType.CANDIDATE:
+                candidate = CandidateResult.model_validate(event.payload["candidate"])
+                print(format_candidate_line(candidate), flush=True)
+            elif event.type is TrainingEventType.ROUND:
+                best = event.payload.get("best_reward")
+                print(
+                    f"Round {event.payload['round']}: best reward "
+                    f"{best if best is None else f'{best:.4f}'}"
+                    f" (improved={event.payload['improved']}, "
+                    f"dev VLM calls {event.payload['vlm_calls']})",
+                    flush=True,
+                )
+
+        # The VLM and the proposer always use the LLM reasoner (the online prompts/parsers).
+        vlm = Container(settings.model_copy(update={"reasoner": "llm"}))
+        trainer = PromptTrainer(
+            settings,
+            catalog,
+            container.repo,
+            spec,
+            patchcore_factory=lambda: container.vision_registry.get("patchcore"),
+            reasoner_factory=lambda: vlm.reasoner,
+            dev=dev,
+            training_id=args.training_id,
+            emit=_emit,
+        )
+
+        async def _main() -> TrainingReport:
+            loop = asyncio.get_running_loop()
+            task = asyncio.current_task()
+            assert task is not None
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                loop.add_signal_handler(sig, task.cancel)
+            try:
+                return await trainer.run()
+            finally:
+                for sig in (signal.SIGTERM, signal.SIGINT):
+                    loop.remove_signal_handler(sig)
+                await vlm.aclose()
+                await container.aclose()
+
+        print(
+            f"Prompt training {trainer.training_id}: dev {len(dev.samples)} samples, "
+            f"skill {spec.skill}, strategy {spec.strategy.value}",
+            flush=True,
+        )
+        report = asyncio.run(_main())
+        print(format_training_summary(report, trainer.report_path))
         exit_codes = {BatchStatus.COMPLETED: 0, BatchStatus.CANCELLED: 130}
         return exit_codes.get(report.status, 1)
 

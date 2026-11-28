@@ -16,13 +16,18 @@ import { SkillGraphView } from "./views/SkillGraphView.js";
 import { SkillRegistryView } from "./views/SkillRegistryView.js";
 import { TabsView } from "./views/TabsView.js";
 import { TicketPanelView } from "./views/TicketPanelView.js";
+import { TrainingView } from "./views/TrainingView.js";
 
-// Top-level tab registry; later tabs (batch tests, prompt training) are appended here.
+// Top-level tab registry: adding a tab means adding an entry here and its panel element.
 export const TABS = Object.freeze([
   { id: "inspect", label: "檢驗", panelId: "tab-panel-inspect" },
   { id: "datasets", label: "資料集", panelId: "tab-panel-datasets" },
   { id: "batches", label: "批次測試", panelId: "tab-panel-batches" },
+  { id: "trainings", label: "Prompt 訓練", panelId: "tab-panel-trainings" },
 ]);
+
+// Tabs whose forms need the dataset summaries.
+const DATASET_TABS = new Set(["datasets", "batches", "trainings"]);
 
 const DATASET_PAGE_SIZE = 48;
 
@@ -33,6 +38,7 @@ export class App {
 
     this._datasetsLoaded = false;
     this._batchesLoaded = false;
+    this._trainingsLoaded = false;
 
     this.views = {
       tabs: new TabsView(this.store, {
@@ -57,6 +63,13 @@ export class App {
         onCancel: (batchId) => this.api.cancelBatch(batchId),
         onSelectBatch: (batchId) => this.showBatch(batchId),
         onRefreshHistory: () => this.loadBatchHistory(),
+      }),
+      trainings: new TrainingView(this.store, {
+        onStart: (spec) => this.startTraining(spec),
+        onCancel: (trainingId) => this.api.cancelTraining(trainingId),
+        onPromote: (report) => this.promoteTraining(report),
+        onSelectTraining: (trainingId) => this.showTraining(trainingId),
+        onRefreshHistory: () => this.loadTrainingHistory(),
       }),
       header: new HeaderView(this.store, {
         onRefreshAll: () => this.refreshAll(),
@@ -100,7 +113,8 @@ export class App {
           this.loadSkills(),
           this.loadAuditLogs(),
           this.refreshSessionsKeepEvidence(),
-          this.loadSessionDetections(runSessionId),
+          // Skill revisions from prompt training have no session.
+          runSessionId ? this.loadSessionDetections(runSessionId) : null,
         ]),
       onRunError: () => this.loadAuditLogs(),
     });
@@ -210,7 +224,7 @@ export class App {
   }
 
   onTabActivated(tabId) {
-    if ((tabId === "datasets" || tabId === "batches") && !this._datasetsLoaded) {
+    if (DATASET_TABS.has(tabId) && !this._datasetsLoaded) {
       this._datasetsLoaded = true;
       this.loadDatasets();
     }
@@ -218,6 +232,81 @@ export class App {
       this._batchesLoaded = true;
       this.loadBatchHistory({ followRunning: true });
     }
+    if (tabId === "trainings" && !this._trainingsLoaded) {
+      this._trainingsLoaded = true;
+      this.loadTrainingHistory({ followRunning: true });
+    }
+  }
+
+  async loadTrainingHistory({ followRunning = false } = {}) {
+    try {
+      const rows = await this.api.listTrainings();
+      this.store.setTrainingHistory(rows);
+      const running = rows.find((row) => row.status === "running");
+      if (followRunning && running && !this.store.trainingLive.trainingId) {
+        this.followTraining(running.training_id);
+      }
+    } catch (err) {
+      this._trainingsLoaded = false;
+      this.views.trainings.setFeedback("載入訓練紀錄失敗：" + err.message, "err");
+    }
+  }
+
+  async showTraining(trainingId) {
+    try {
+      this.store.setTrainingReport(await this.api.getTraining(trainingId));
+    } catch (err) {
+      this.views.trainings.setFeedback("載入訓練報告失敗：" + err.message, "err");
+    }
+  }
+
+  followTraining(trainingId) {
+    this.store.resetTrainingLive(trainingId);
+    this.store.setTrainingReport(null);
+    this.api.subscribeTrainingEvents(trainingId, {
+      onEvent: (ev) => {
+        this.store.applyTrainingEvent(ev);
+        if (ev.type === "finished") {
+          this.showTraining(trainingId);
+          this.loadTrainingHistory();
+        }
+      },
+      onError: () => {
+        this.views.trainings.setFeedback(
+          "沒有即時串流（例如由 CLI 啟動的訓練）；已載入最新進度，可按重新整理更新"
+        );
+        this.showTraining(trainingId);
+        this.loadTrainingHistory();
+      },
+    });
+  }
+
+  async startTraining(spec) {
+    const res = await this.api.startTraining(spec);
+    this.followTraining(res.training_id);
+    this.loadTrainingHistory();
+    return res.training_id;
+  }
+
+  /** Publish the best checklist as a new skill version: the L2 card appears on the inspect tab. */
+  async promoteTraining(report) {
+    const res = await this.api.promoteTraining(report.training_id);
+    this.views.reviewCard.hide();
+    this.views.tabs.activate("inspect");
+    this.views.chat.appendMessage(
+      "Prompt 訓練送審核 · " + res.skill,
+      "訓練 " +
+        report.training_id +
+        " 的最佳檢核清單將以新版本發佈，需經 L2 人工核准：\n" +
+        (report.best ? report.best.checklist : ""),
+      "msg-user"
+    );
+    this.runStream.connect(res.run_id, "revise", {
+      sessionId: null,
+      assetCode: res.skill,
+      skillName: res.skill,
+    });
+    return res.run_id;
   }
 
   async loadBatchHistory({ followRunning = false } = {}) {
@@ -230,6 +319,7 @@ export class App {
       }
     } catch (err) {
       this._batchesLoaded = false;
+    this._trainingsLoaded = false;
       this.views.batches.setFeedback("載入批次紀錄失敗：" + err.message, "err");
     }
   }

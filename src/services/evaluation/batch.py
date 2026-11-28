@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import uuid4
 
 import numpy as np
+from pydantic import BaseModel
 
 from src.core.config import Settings, storage_path, write_atomic
 from src.core.errors import NotFoundError, ValidationError
@@ -86,15 +87,24 @@ HitBy = Literal["locate", "vlm"]
 # --- ids and files ------------------------------------------------------------------------
 
 
-def new_batch_id(now: datetime | None = None) -> str:
+def new_job_id(now: datetime | None = None) -> str:
+    """Timestamped id shared by batch and prompt-training jobs."""
     stamp = (now or datetime.now(UTC)).strftime("%Y%m%dT%H%M%S")
     return f"{stamp}-{uuid4().hex[:8]}"
 
 
+new_batch_id = new_job_id
+
+
+def checked_job_id(job_id: str, kind: str = "batch") -> str:
+    """Validate a job id (batch and training ids share one pattern and generator)."""
+    if not _BATCH_ID_RE.fullmatch(job_id):
+        raise ValidationError(f"Invalid {kind} id: {job_id!r}")
+    return job_id
+
+
 def checked_batch_id(batch_id: str) -> str:
-    if not _BATCH_ID_RE.fullmatch(batch_id):
-        raise ValidationError(f"Invalid batch id: {batch_id!r}")
-    return batch_id
+    return checked_job_id(batch_id, "batch")
 
 
 def batch_report_path(settings: Settings, batch_id: str) -> Path:
@@ -148,13 +158,13 @@ def summarize(report: BatchReport) -> BatchSummary:
 
 
 class JsonlEventWriter:
-    """Append each BatchEvent as one JSON line (flushed per event so readers can tail it)."""
+    """Append each job event (batch or training) as one JSON line, flushed per event."""
 
     def __init__(self, path: Path) -> None:
         self._path = path
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    async def __call__(self, event: BatchEvent) -> None:
+    async def __call__(self, event: BaseModel) -> None:
         with self._path.open("a", encoding="utf-8") as fh:
             fh.write(event.model_dump_json() + "\n")
             fh.flush()
@@ -463,7 +473,7 @@ SCORING_STRATEGIES: dict[BatchStrategy, Callable[[Settings], ScoringStrategy]] =
 }
 
 
-# --- runner ---------------------------------------------------------------------------------
+# --- PatchCore observations (computed once per sample) --------------------------------------
 
 
 @dataclass
@@ -471,6 +481,90 @@ class _Located:
     score: float
     matched: bool
     elapsed: float
+
+
+@dataclass(frozen=True)
+class PatchCoreObservation:
+    """One sample's PatchCore score (or failure); independent of checklist and threshold."""
+
+    score: float | None
+    elapsed: float
+    error: str | None = None
+
+
+class PatchCoreCache:
+    """Scores each sample at most once, so every checklist evaluated on it reuses the score.
+
+    The backend is created lazily on the first miss (torch is imported only then).
+    """
+
+    def __init__(
+        self,
+        catalog: DatasetCatalog,
+        backend_factory: Callable[[], VisionBackend],
+    ) -> None:
+        self._catalog = catalog
+        self._factory = backend_factory
+        self._backend: VisionBackend | None = None
+        self._observations: dict[str, PatchCoreObservation] = {}
+
+    def _image(self, record: SampleRecord) -> Path:
+        return self._catalog.image_path(record.dataset, record.sample_id, ImageVariant.THUMB)
+
+    def get(self, sample_id: str) -> PatchCoreObservation | None:
+        return self._observations.get(sample_id)
+
+    async def observe(
+        self, record: SampleRecord, references: Sequence[SampleRecord]
+    ) -> PatchCoreObservation:
+        cached = self._observations.get(record.sample_id)
+        if cached is not None:
+            return cached
+        if self._backend is None:
+            self._backend = self._factory()
+        refs = [self._image(r) for r in references]
+        try:
+            _bbox, score, elapsed = await asyncio.to_thread(
+                observe_patchcore, self._backend, self._image(record), refs[0], refs
+            )
+        except Exception as exc:
+            logger.warning("PatchCore failed on %s: %s", record.sample_id, exc)
+            message = str(exc) or type(exc).__name__
+            obs = PatchCoreObservation(score=None, elapsed=0.0, error=message)
+        else:
+            obs = PatchCoreObservation(score=score, elapsed=elapsed)
+        self._observations[record.sample_id] = obs
+        return obs
+
+    async def observe_all(
+        self,
+        resolved: ResolvedBatch,
+        on_progress: Callable[[int, int], Awaitable[None]] | None = None,
+    ) -> None:
+        total = len(resolved.samples)
+        for done, record in enumerate(resolved.samples, start=1):
+            await self.observe(record, resolved.references[record.category])
+            if on_progress is not None:
+                await on_progress(done, total)
+
+
+def planned_vlm_calls(
+    resolved: ResolvedBatch, strategy: ScoringStrategy, cache: PatchCoreCache
+) -> int:
+    """Exact VLM calls a run over ``resolved`` makes once ``cache`` holds every sample."""
+    if not strategy.uses_patchcore:
+        return len(resolved.samples)
+    total = 0
+    for record in resolved.samples:
+        obs = cache.get(record.sample_id)
+        if obs is None:
+            raise ValidationError(f"PatchCore score missing for {record.sample_id}")
+        if obs.score is not None and strategy.needs_vlm(obs.score >= resolved.threshold):
+            total += 1
+    return total
+
+
+# --- runner ---------------------------------------------------------------------------------
 
 
 class BatchRunner:
@@ -487,13 +581,20 @@ class BatchRunner:
         batch_id: str | None = None,
         emit: EmitEvent | None = None,
         report_path: Path | None = None,
+        patchcore_cache: PatchCoreCache | None = None,
+        persist: bool = True,
     ) -> None:
         self._settings = settings
         self._catalog = catalog
         self._resolved = resolved
         self._spec = resolved.spec
         self._strategy = SCORING_STRATEGIES[self._spec.strategy](settings)
-        self._patchcore_factory = patchcore_factory
+        self._patchcore = (
+            patchcore_cache
+            if patchcore_cache is not None
+            else PatchCoreCache(catalog, patchcore_factory)
+        )
+        self._persist = persist
         self._reasoner_factory = reasoner_factory
         self.batch_id = checked_batch_id(batch_id) if batch_id else new_batch_id()
         self._emit_sink = emit
@@ -594,23 +695,20 @@ class BatchRunner:
     async def _patchcore_phase(self) -> dict[str, _Located]:
         located: dict[str, _Located] = {}
         samples = self._resolved.samples
-        backend = self._patchcore_factory()
         for done, record in enumerate(samples, start=1):
-            refs = [self._image(r) for r in self._resolved.references[record.category]]
-            try:
-                _bbox, score, elapsed = await asyncio.to_thread(
-                    observe_patchcore, backend, self._image(record), refs[0], refs
+            observed = await self._patchcore.observe(
+                record, self._resolved.references[record.category]
+            )
+            if observed.score is None:
+                await self._finish(
+                    record, BatchItemStatus.ERROR, error=observed.error or "PatchCore failed"
                 )
-            except Exception as exc:
-                logger.warning("PatchCore failed on %s: %s", record.sample_id, exc)
-                message = str(exc) or type(exc).__name__
-                await self._finish(record, BatchItemStatus.ERROR, error=message)
             else:
-                matched = score >= self._resolved.threshold
-                obs = _Located(score=score, matched=matched, elapsed=elapsed)
+                matched = observed.score >= self._resolved.threshold
+                obs = _Located(score=observed.score, matched=matched, elapsed=observed.elapsed)
                 located[record.sample_id] = obs
                 if not self._strategy.needs_vlm(obs.matched):
-                    await self._decide(record, obs, None, vlm_called=False, latency_s=elapsed)
+                    await self._decide(record, obs, None, vlm_called=False, latency_s=obs.elapsed)
             await self._emit(
                 BatchEventType.PROGRESS,
                 {"phase": PHASE_PATCHCORE, "done": done, "total": len(samples)},
@@ -708,9 +806,14 @@ class BatchRunner:
         )
 
     async def run(self) -> BatchReport:
-        """Run every phase and write the report; cancellation yields a CANCELLED report."""
+        """Run every phase and write the report; cancellation yields a CANCELLED report.
+
+        With ``persist=False`` (prompt-training candidates) nothing is written to disk and a
+        cancellation propagates to the caller after the CANCELLED report is built.
+        """
         self._started_at = datetime.now(UTC)
-        write_report(self._report_path, self._report(BatchStatus.RUNNING))
+        if self._persist:
+            write_report(self._report_path, self._report(BatchStatus.RUNNING))
         await self._emit(
             BatchEventType.STARTED,
             {
@@ -731,12 +834,17 @@ class BatchRunner:
             located = await self._patchcore_phase() if self._strategy.uses_patchcore else {}
             await self._vlm_phase(located)
         except asyncio.CancelledError:
+            if not self._persist:
+                raise
             status = BatchStatus.CANCELLED
         except Exception as exc:
+            if not self._persist:
+                raise
             logger.exception("Batch %s failed", self.batch_id)
             status, error = BatchStatus.FAILED, f"{type(exc).__name__}: {exc}"
         report = self._report(status, error)
-        write_report(self._report_path, report)
+        if self._persist:
+            write_report(self._report_path, report)
         await self._emit(
             BatchEventType.FINISHED,
             {
@@ -789,6 +897,8 @@ __all__ = [
     "ChecklistSource",
     "Decision",
     "JsonlEventWriter",
+    "PatchCoreCache",
+    "PatchCoreObservation",
     "PatchCoreScoring",
     "PatchCoreVlmScoring",
     "ResolvedBatch",
@@ -797,10 +907,13 @@ __all__ = [
     "batch_events_path",
     "batch_report_path",
     "checked_batch_id",
+    "checked_job_id",
     "compute_batch_metrics",
     "format_batch_summary",
     "list_reports",
     "new_batch_id",
+    "new_job_id",
+    "planned_vlm_calls",
     "read_report",
     "resolve_batch",
     "select_samples",

@@ -64,7 +64,9 @@ def test_cli_batch_spec_from_flags_and_spec_file(tmp_path: Path) -> None:
 
 def test_cli_help_lists_all_subcommands() -> None:
     expected_subcmds = ("seed", "mcp", "api", "demo", "ablation", "redteam")
-    expected_choices = "{seed,mcp,api,demo,ablation,redteam,batch,bench-vision,bench-vlm}"
+    expected_choices = (
+        "{seed,mcp,api,demo,ablation,redteam,batch,train-prompt,bench-vision,bench-vlm}"
+    )
     parser = build_parser()
     help_text = parser.format_help()
     for subcmd in expected_subcmds:

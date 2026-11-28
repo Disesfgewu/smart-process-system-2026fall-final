@@ -419,6 +419,98 @@
   </div>
 </main>
 
+<main id="tab-panel-trainings" class="dataset-workspace batch-workspace" data-tab-panel="trainings" role="tabpanel" hidden>
+  <div class="panel accent-primary">
+    <div class="panel-head">
+      <h2>Prompt 訓練</h2>
+      <span class="panel-meta">以 dev 批次成績（平衡準確率）為獎勵改寫檢核清單；holdout 只在結束後評一次；不更新任何模型權重</span>
+    </div>
+    <form id="training-form" class="batch-form">
+      <div class="field">
+        <label for="training-dataset">資料集</label>
+        <select id="training-dataset" name="dataset"></select>
+      </div>
+      <div class="field">
+        <label for="training-category">類別</label>
+        <select id="training-category" name="category"></select>
+      </div>
+      <div class="field">
+        <label for="training-skill">起始技能（清單與範本來源）</label>
+        <select id="training-skill" name="skill"></select>
+      </div>
+      <div class="field">
+        <label for="training-strategy">策略</label>
+        <select id="training-strategy" name="strategy"></select>
+      </div>
+      <div class="field">
+        <label for="training-dev-size">dev 張數</label>
+        <input id="training-dev-size" type="number" min="2" max="1000" step="1" value="16">
+      </div>
+      <div class="field">
+        <label for="training-rounds">回合數</label>
+        <input id="training-rounds" type="number" min="1" max="20" step="1" value="3">
+      </div>
+      <div class="field">
+        <label for="training-candidates">每回合候選數</label>
+        <input id="training-candidates" type="number" min="1" max="8" step="1" value="3">
+      </div>
+      <div class="field">
+        <label for="training-patience">無改善容忍回合</label>
+        <input id="training-patience" type="number" min="1" max="20" step="1" value="2">
+      </div>
+      <div class="field">
+        <label for="training-max-vlm">VLM 呼叫上限（含 holdout 保留額度）</label>
+        <input id="training-max-vlm" type="number" min="1" step="1" value="240">
+      </div>
+      <div class="field">
+        <label for="training-holdout-size">holdout 張數</label>
+        <input id="training-holdout-size" type="number" min="1" max="1000" step="1" value="40">
+      </div>
+      <div class="field">
+        <label for="training-seed">抽樣種子</label>
+        <input id="training-seed" type="number" step="1" value="42">
+      </div>
+      <div class="field">
+        <span class="field-label">預估 VLM 呼叫</span>
+        <span id="training-budget-note" class="panel-meta mono">-</span>
+      </div>
+      <div class="form-actions field full">
+        <button id="training-start-btn" type="submit" class="btn btn-primary btn-sm">開始訓練</button>
+        <button id="training-cancel-btn" type="button" class="btn btn-sm" disabled>取消</button>
+        <span id="training-feedback" class="feedback"></span>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>進度與獎勵曲線</h2>
+      <span id="training-progress-label" class="panel-meta">尚未執行訓練</span>
+    </div>
+    <progress id="training-progress" class="batch-progress" max="1" value="0"></progress>
+    <div id="training-chart" class="training-chart" aria-label="每個候選的 dev 獎勵與目前最佳"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="training-report-title">候選清單</h2>
+      <button id="training-promote-btn" type="button" class="btn btn-primary btn-sm" disabled>送審核（發佈新版技能）</button>
+    </div>
+    <div id="training-holdout" class="dataset-summary"></div>
+    <div id="training-candidates-table" class="batch-table"></div>
+    <h3 class="batch-subhead" id="training-detail-title">清單全文與相對初始清單的差異</h3>
+    <div id="training-detail" class="diff-block training-detail"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>歷史訓練</h2>
+      <button id="training-history-refresh" type="button" class="btn btn-sm">重新整理</button>
+    </div>
+    <div id="training-history" class="batch-table"></div>
+  </div>
+</main>
+
 <div id="dataset-lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="dataset-lightbox-title" hidden>
   <div class="lightbox-card">
     <div class="panel-head">

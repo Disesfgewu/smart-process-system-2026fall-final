@@ -7,6 +7,7 @@ import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from uuid import UUID, uuid4
 
 import mcp.types as types
 from mcp import ClientSession
+from pydantic import ValidationError as PydanticValidationError
 
 from src import __version__
 from src.core.config import Settings, storage_path, storage_uri
@@ -61,7 +63,14 @@ from src.services.inspection._mcp_client import (
 )
 from src.services.llm.reasoner import Reasoner
 from src.services.safety import requires_approval, risk_of
-from src.services.skills import draft_skill, next_version, render_skill_md, slugify, toposort
+from src.services.skills import (
+    draft_skill,
+    next_version,
+    parse_skill_md,
+    render_skill_md,
+    slugify,
+    toposort,
+)
 from src.services.vision.base import crop
 
 logger = logging.getLogger(__name__)
@@ -89,6 +98,15 @@ def decide_verdict(
     if visual_hit or (has_conditions and effective_hold):
         return Verdict.SUSPECTED
     return Verdict.NOT_DETECTED
+
+
+@dataclass
+class _PublishApproval:
+    """What the L2 review card shows for a publish: summary, draft and previous SKILL.md."""
+
+    summary: str
+    rule_md: str = ""
+    previous_md: str | None = None
 
 
 def _visual_hit_source(detection: LocateResult | None) -> str | None:
@@ -587,33 +605,8 @@ class Harness:
             session = self._repo.get_session(session_id)
             skill_slug = slugify(defect_name)
             req_list = list(requires)
-            approval_state: dict[str, str | None] = {
-                "rule_md": "",
-                "previous_md": None,
-                "summary": "",
-            }
-
-            def _build_publish_request(
-                approval_id: UUID,
-                params: types.ElicitRequestParams,
-            ) -> ApprovalRequest:
-                report, skill_md = _parse_elicitation_message(
-                    params.message, approval_state["rule_md"] or ""
-                )
-                return ApprovalRequest(
-                    approval_id=approval_id,
-                    kind=ApprovalKind.PUBLISH_SKILL,
-                    tool="distill_and_publish_skill",
-                    risk_level=report.risk_level,
-                    summary=approval_state["summary"] or f"Publish skill {skill_slug}",
-                    report=report,
-                    rule_md=skill_md,
-                    previous_md=approval_state["previous_md"],
-                )
-
-            elicitation_cb = self._make_elicitation_callback(
-                emit_event=_emit, approve=approve, build_request=_build_publish_request
-            )
+            approval = _PublishApproval(f"Publish skill {skill_slug}")
+            elicitation_cb = self._publish_elicitation(_emit, approve, approval)
 
             async with self._open_session(elicitation_cb) as mcp_session:
                 exemplar_id = uuid4()
@@ -670,16 +663,7 @@ class Harness:
                 )
                 sr_result = SensorRagResult.model_validate(raw_sr)
 
-                try:
-                    existing_skill: Skill | None = self._repo.get_skill(skill_slug)
-                except NotFoundError:
-                    existing_skill = None
-                current_version = (
-                    existing_skill.spec.version if existing_skill is not None else None
-                )
-                previous_md = existing_skill.body_md if existing_skill is not None else None
-                version = next_version(current_version)
-
+                existing_skill = self._existing_skill(skill_slug)
                 spec = draft_skill(
                     defect_name=defect_name,
                     description=description,
@@ -687,36 +671,26 @@ class Harness:
                     summary=sr_result.sensor,
                     requires=req_list,
                     process_type=session.process_type,
-                    version=version,
+                    version=next_version(
+                        existing_skill.spec.version if existing_skill is not None else None
+                    ),
                 )
                 body = await self._reasoner.describe_defect(
                     defect_name, description, sr_result.sensor
                 )
-                rule_md = render_skill_md(spec, body)
-                approval_state["rule_md"] = rule_md
-                approval_state["previous_md"] = previous_md
-                approval_state["summary"] = f"Publish skill {skill_slug} v{version}"
-
-                raw_pub = await self._call_tool(
+                approval.summary = f"Publish skill {skill_slug} v{spec.version}"
+                publish_result = await self._publish_skill(
                     mcp_session,
-                    "distill_and_publish_skill",
-                    {
-                        "defect_name": defect_name,
-                        "exemplar_id": str(exemplar.exemplar_id),
-                        "rule_md": rule_md,
-                        "requires": req_list,
-                        "session_id": str(session.session_id),
-                    },
+                    spec=spec,
+                    body=body,
+                    defect_name=defect_name,
+                    previous=existing_skill,
+                    session_id=session.session_id,
+                    approval=approval,
                     emit_event=_emit,
                 )
-                publish_result = PublishResult.model_validate(raw_pub)
-
                 if publish_result.published and publish_result.skill is not None:
                     self._repo.set_session_status(session.session_id, SessionStatus.DEFECT)
-                    await _emit(
-                        RunEventType.SKILL_PUBLISHED,
-                        publish_result.skill.model_dump(mode="json"),
-                    )
 
             await _emit(
                 RunEventType.RUN_FINISHED,
@@ -729,6 +703,138 @@ class Harness:
                 {"error_type": type(exc).__name__, "message": str(exc) or type(exc).__name__},
             )
             raise
+
+    async def revise_skill(
+        self,
+        skill_name: str,
+        description: str,
+        emit: Emit,
+        approve: Approve,
+        note: str | None = None,
+    ) -> PublishResult:
+        """Publish the next version of an existing visual skill with a new description.
+
+        Keeps the skill's exemplar, process, requires, threshold, sensor conditions and body;
+        goes through the same distill_and_publish_skill audit and L2 approval as distill.
+        """
+        _emit = _make_emitter(uuid4(), emit)
+        await _emit(
+            RunEventType.RUN_STARTED,
+            {"mode": "revise", "skill": skill_name},
+        )
+        try:
+            clean = description.strip()
+            if not clean:
+                raise ValidationError("Revised skill description must not be empty")
+            current = self._repo.get_skill(skill_name)
+            if current.spec.exemplar_id is None:
+                raise ValidationError(f"Skill {skill_name!r} has no visual exemplar to keep")
+            version = next_version(current.spec.version)
+            try:
+                spec = SkillSpec.model_validate(
+                    current.spec.model_dump() | {"description": clean, "version": version}
+                )
+            except PydanticValidationError as exc:
+                raise ValidationError(f"Invalid revised SkillSpec: {exc}") from exc
+            title = f"Publish skill {spec.name} v{version}"
+            approval = _PublishApproval(f"{title} · {note}" if note else title)
+            elicitation_cb = self._publish_elicitation(_emit, approve, approval)
+            async with self._open_session(elicitation_cb) as mcp_session:
+                _current_spec, current_body = parse_skill_md(current.body_md)
+                publish_result = await self._publish_skill(
+                    mcp_session,
+                    spec=spec,
+                    body=current_body,
+                    defect_name=spec.name,
+                    previous=current,
+                    session_id=None,
+                    approval=approval,
+                    emit_event=_emit,
+                )
+            await _emit(
+                RunEventType.RUN_FINISHED,
+                {"mode": "revise", "published": publish_result.published},
+            )
+            return publish_result
+        except (Exception, asyncio.CancelledError) as exc:
+            await _emit(
+                RunEventType.ERROR,
+                {"error_type": type(exc).__name__, "message": str(exc) or type(exc).__name__},
+            )
+            raise
+
+    # --- publish steps shared by distill and revise_skill --------------------------------
+
+    def _existing_skill(self, name: str) -> Skill | None:
+        try:
+            return self._repo.get_skill(name)
+        except NotFoundError:
+            return None
+
+    def _publish_elicitation(
+        self,
+        emit_event: Callable[[RunEventType, dict[str, Any]], Awaitable[None]],
+        approve: Approve,
+        approval: _PublishApproval,
+    ) -> ElicitationFn:
+        """L2 elicitation callback whose ApprovalRequest carries the draft and previous md."""
+
+        def _build_publish_request(
+            approval_id: UUID,
+            params: types.ElicitRequestParams,
+        ) -> ApprovalRequest:
+            report, skill_md = _parse_elicitation_message(params.message, approval.rule_md)
+            return ApprovalRequest(
+                approval_id=approval_id,
+                kind=ApprovalKind.PUBLISH_SKILL,
+                tool="distill_and_publish_skill",
+                risk_level=report.risk_level,
+                summary=approval.summary,
+                report=report,
+                rule_md=skill_md,
+                previous_md=approval.previous_md,
+            )
+
+        return self._make_elicitation_callback(
+            emit_event=emit_event, approve=approve, build_request=_build_publish_request
+        )
+
+    async def _publish_skill(
+        self,
+        mcp_session: ClientSession,
+        *,
+        spec: SkillSpec,
+        body: str,
+        defect_name: str,
+        previous: Skill | None,
+        session_id: UUID | None,
+        approval: _PublishApproval,
+        emit_event: Callable[[RunEventType, dict[str, Any]], Awaitable[None]],
+    ) -> PublishResult:
+        """Render the SKILL.md, call distill_and_publish_skill (audit + L2), emit the result."""
+        if spec.exemplar_id is None:
+            raise ValidationError(f"Skill {spec.name!r} has no exemplar to publish with")
+        rule_md = render_skill_md(spec, body)
+        approval.rule_md = rule_md
+        approval.previous_md = previous.body_md if previous is not None else None
+        arguments: dict[str, Any] = {
+            "defect_name": defect_name,
+            "exemplar_id": str(spec.exemplar_id),
+            "rule_md": rule_md,
+            "requires": list(spec.requires),
+        }
+        if session_id is not None:
+            arguments["session_id"] = str(session_id)
+        raw_pub = await self._call_tool(
+            mcp_session, "distill_and_publish_skill", arguments, emit_event=emit_event
+        )
+        publish_result = PublishResult.model_validate(raw_pub)
+        if publish_result.published and publish_result.skill is not None:
+            await emit_event(
+                RunEventType.SKILL_PUBLISHED,
+                publish_result.skill.model_dump(mode="json"),
+            )
+        return publish_result
 
     async def open_ticket(
         self,

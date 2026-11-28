@@ -214,6 +214,45 @@ def select_patchcore_references(
     return tuple(pool[:n_refs])
 
 
+def stratified_sample(
+    records: Sequence[SampleRecord],
+    n: int,
+    *,
+    seed: int,
+    key: str,
+) -> list[SampleRecord]:
+    """Draw n records stratified by (label, anomaly_kind), reproducibly; sorted by sample_id.
+
+    Quotas are proportional (largest remainder, ties by stratum name); when n covers every
+    stratum each one keeps at least one sample.
+    """
+    ordered = sorted(records, key=lambda r: r.sample_id)
+    if n >= len(ordered):
+        return ordered
+    strata: dict[tuple[str, str], list[SampleRecord]] = {}
+    for rec in ordered:
+        strata.setdefault((rec.label.value, rec.anomaly_kind.value), []).append(rec)
+    keys = sorted(strata)
+    rng = random.Random(deterministic_seed(seed, f"stratified:{key}"))
+    for name in keys:
+        rng.shuffle(strata[name])
+
+    total = len(ordered)
+    exact = {name: n * len(strata[name]) / total for name in keys}
+    quota = {name: math.floor(exact[name]) for name in keys}
+    by_remainder = sorted(keys, key=lambda name: (-(exact[name] - quota[name]), name))
+    for name in by_remainder[: n - sum(quota.values())]:
+        quota[name] += 1
+    if n >= len(keys):
+        for name in keys:
+            if quota[name] == 0:
+                donor = max(keys, key=lambda other: (quota[other], other))
+                quota[donor] -= 1
+                quota[name] = 1
+    picked = [rec for name in keys for rec in strata[name][: quota[name]]]
+    return sorted(picked, key=lambda r: r.sample_id)
+
+
 class Benchmark[TLoaded, TRaw](ABC):
     """Template method base fixing benchmark flow: load -> score -> aggregate -> report -> write.
 

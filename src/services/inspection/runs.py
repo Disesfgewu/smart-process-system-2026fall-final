@@ -192,6 +192,20 @@ class RunManager:
 
         return self._spawn(_run)
 
+    def start_revise(self, skill_name: str, description: str, note: str | None = None) -> UUID:
+        """Publish a new version of an existing skill with ``description`` (L2-approved)."""
+
+        async def _run(record: _RunRecord) -> None:
+            await self._harness.revise_skill(
+                skill_name=skill_name,
+                description=description,
+                note=note,
+                emit=lambda ev: self._publish(record, ev),
+                approve=lambda req: self._wait_for_approval(record, req),
+            )
+
+        return self._spawn(_run)
+
     def start_ticket(self, session_id: UUID, summary: str) -> UUID:
         async def _run(record: _RunRecord) -> None:
             await self._harness.open_ticket(

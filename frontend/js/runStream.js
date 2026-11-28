@@ -4,6 +4,7 @@ const RUN_MODES = Object.freeze({
   inspect: { status: "檢驗執行中", title: "檢驗任務" },
   distill: { status: "蒸餾執行中", title: "蒸餾任務" },
   ticket: { status: "維修工單申請中", title: "維修工單" },
+  revise: { status: "技能修訂審核中", title: "技能修訂（Prompt 訓練）" },
 });
 
 export class RunStreamController {
@@ -57,6 +58,19 @@ export class RunStreamController {
             "維修工單已開立 · " + context.assetCode,
             "工單編號：" + ticketId + "\n摘要：" + (context.summary || ""),
             "msg-assistant"
+          );
+        }
+      },
+      revise: (payload) => {
+        const published = Boolean(payload.published);
+        this.store.setGlobalStatus(
+          published ? "新版技能已發佈" : "技能修訂結束（未發佈）",
+          published ? "done" : "error"
+        );
+        if (!published) {
+          this.views.chat.appendSystemMessage(
+            "未發佈 " + (context.skillName || "") + " 新版（審核拒絕、逾時或安全掃描未通過）。",
+            true
           );
         }
       },

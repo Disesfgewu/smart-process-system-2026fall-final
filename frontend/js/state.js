@@ -17,6 +17,18 @@ export class Store {
     return { batchId: null, status: null, phase: null, done: 0, total: 0, items: [] };
   }
 
+  static emptyTrainingLive() {
+    return {
+      trainingId: null,
+      status: null,
+      phase: null,
+      done: 0,
+      total: 0,
+      initialChecklist: null,
+      candidates: [],
+    };
+  }
+
   static emptyDatasetFilters() {
     return { category: "", split: "", label: "", anomaly_kind: "" };
   }
@@ -47,6 +59,11 @@ export class Store {
     this.batchHistory = [];
     this.batchReport = null;
     this.batchLive = Store.emptyBatchLive();
+    // Prompt training: history rows, the report on display, live progress, chosen candidate.
+    this.trainingHistory = [];
+    this.trainingReport = null;
+    this.trainingLive = Store.emptyTrainingLive();
+    this.trainingSelectedCandidateId = null;
     // Per-session results (verdict, evidence, DAG); only the selected session's entry is rendered.
     this.sessionResults = new Map();
     this._listeners = new Set();
@@ -176,6 +193,45 @@ export class Store {
     this._notify("batchLive");
   }
 
+  setTrainingHistory(rows) {
+    this.trainingHistory = Array.isArray(rows) ? rows : [];
+    this._notify("trainingHistory");
+  }
+
+  setTrainingReport(report) {
+    this.trainingReport = report || null;
+    this.trainingSelectedCandidateId = null;
+    this._notify("trainingReport");
+  }
+
+  selectTrainingCandidate(candidateId) {
+    this.trainingSelectedCandidateId = candidateId;
+    this._notify("trainingReport");
+  }
+
+  resetTrainingLive(trainingId, status = "running") {
+    this.trainingLive = { ...Store.emptyTrainingLive(), trainingId, status };
+    this._notify("trainingLive");
+  }
+
+  applyTrainingEvent(ev) {
+    const live = this.trainingLive;
+    if (!ev || ev.training_id !== live.trainingId) return;
+    const payload = ev.payload || {};
+    if (ev.type === "started") {
+      live.initialChecklist = payload.initial_checklist || null;
+    } else if (ev.type === "progress") {
+      live.phase = payload.phase || null;
+      live.done = payload.done || 0;
+      live.total = payload.total || 0;
+    } else if (ev.type === "candidate" && payload.candidate) {
+      live.candidates = [...live.candidates, payload.candidate];
+    } else if (ev.type === "finished") {
+      live.status = payload.status || "completed";
+    }
+    this._notify("trainingLive");
+  }
+
   setBusy(busy) {
     this.isRunning = Boolean(busy);
     this._notify("busy");
@@ -234,6 +290,7 @@ export class Store {
   }
 
   updateSessionDag(sessionId, updater) {
+    if (!sessionId) return; // runs without a session (skill revisions) have no DAG view
     const rec = this.resultFor(sessionId);
     updater(rec);
     if (this.isViewing(sessionId)) {
@@ -242,6 +299,7 @@ export class Store {
   }
 
   updateSessionEvidence(sessionId, updater) {
+    if (!sessionId) return;
     const rec = this.resultFor(sessionId);
     updater(rec);
     if (this.isViewing(sessionId)) {

@@ -2,7 +2,8 @@ export class ApiClient {
   constructor(baseUrl = "") {
     this.baseUrl = baseUrl;
     this._activeEventSource = null;
-    this._batchEventSource = null;
+    // One EventSource per job kind ("batch", "training"), closed on "finished".
+    this._jobEventSources = new Map();
   }
 
   async requestJson(path, options) {
@@ -161,19 +162,18 @@ export class ApiClient {
     );
   }
 
-  closeBatchStream() {
-    if (this._batchEventSource) {
-      this._batchEventSource.close();
-      this._batchEventSource = null;
+  closeJobStream(kind) {
+    const es = this._jobEventSources.get(kind);
+    if (es) {
+      es.close();
+      this._jobEventSources.delete(kind);
     }
   }
 
-  subscribeBatchEvents(batchId, { onEvent, onError } = {}) {
-    this.closeBatchStream();
-    const es = new EventSource(
-      this.baseUrl + "/api/batches/" + encodeURIComponent(batchId) + "/events"
-    );
-    this._batchEventSource = es;
+  _subscribeJobEvents(kind, path, { onEvent, onError } = {}) {
+    this.closeJobStream(kind);
+    const es = new EventSource(this.baseUrl + path);
+    this._jobEventSources.set(kind, es);
     es.onmessage = (msgEvent) => {
       let ev;
       try {
@@ -182,15 +182,61 @@ export class ApiClient {
         return;
       }
       if (onEvent) onEvent(ev);
-      if (ev.type === "finished") this.closeBatchStream();
+      if (ev.type === "finished") this.closeJobStream(kind);
     };
     es.onerror = () => {
-      if (this._batchEventSource === es) {
-        this.closeBatchStream();
+      if (this._jobEventSources.get(kind) === es) {
+        this.closeJobStream(kind);
         if (onError) onError();
       }
     };
     return es;
+  }
+
+  closeBatchStream() {
+    this.closeJobStream("batch");
+  }
+
+  subscribeBatchEvents(batchId, handlers = {}) {
+    return this._subscribeJobEvents(
+      "batch",
+      "/api/batches/" + encodeURIComponent(batchId) + "/events",
+      handlers
+    );
+  }
+
+  startTraining(spec) {
+    return this._postJson("/api/prompt-trainings", spec);
+  }
+
+  listTrainings() {
+    return this.requestJson("/api/prompt-trainings");
+  }
+
+  getTraining(trainingId) {
+    return this.requestJson("/api/prompt-trainings/" + encodeURIComponent(trainingId));
+  }
+
+  cancelTraining(trainingId) {
+    return this.requestJson(
+      "/api/prompt-trainings/" + encodeURIComponent(trainingId) + "/cancel",
+      { method: "POST" }
+    );
+  }
+
+  promoteTraining(trainingId) {
+    return this.requestJson(
+      "/api/prompt-trainings/" + encodeURIComponent(trainingId) + "/promote",
+      { method: "POST" }
+    );
+  }
+
+  subscribeTrainingEvents(trainingId, handlers = {}) {
+    return this._subscribeJobEvents(
+      "training",
+      "/api/prompt-trainings/" + encodeURIComponent(trainingId) + "/events",
+      handlers
+    );
   }
 
   closeActiveStream() {
