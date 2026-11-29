@@ -15,6 +15,7 @@ from src.core.config import Settings
 from src.core.errors import ValidationError
 from src.schemas.batch import BatchEvent, BatchItemResult, BatchMetrics, BatchReport
 from src.schemas.common import BatchEventType, TrainingEventType
+from src.schemas.training import CandidateResult
 from src.services.datasets import DatasetCatalog
 from src.services.evaluation.batch import (
     PHASE_VLM,
@@ -34,6 +35,8 @@ if TYPE_CHECKING:
     from src.db.repos import Repositories
     from src.services.llm.reasoner import Reasoner
 
+PHASE_DEV = "dev"
+PHASE_HOLDOUT = "holdout"
 PHASE_PATCHCORE = "patchcore"
 PHASE_CALIBRATION = "calibration"
 
@@ -140,6 +143,25 @@ class CandidateScorer:
         )
         assert report.metrics is not None
         return report.metrics, list(report.items)
+
+    async def score_holdout(
+        self,
+        holdout: ResolvedBatch,
+        cache: LocalScoreCache,
+        candidate: CandidateResult,
+        max_vlm_calls: int,
+    ) -> BatchMetrics:
+        """Score one candidate once on holdout; its VLM calls count toward the holdout budget."""
+        metrics, _ = await self.score(
+            holdout,
+            cache,
+            candidate.checklist,
+            phase=PHASE_HOLDOUT,
+            candidate_id=candidate.candidate_id,
+            max_vlm_calls=max_vlm_calls,
+        )
+        self._budget.holdout_calls += metrics.vlm_calls
+        return metrics
 
     async def calibrate(
         self, calibration_set: ResolvedBatch, checklist: str, *, candidate_id: int

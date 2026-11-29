@@ -28,7 +28,6 @@ from src.schemas.training import (
 from src.services.datasets import DatasetCatalog
 from src.services.evaluation.batch import (
     SCORING_STRATEGIES,
-    LocalScoreCache,
     ResolvedBatch,
     planned_vlm_calls,
 )
@@ -39,6 +38,7 @@ from src.services.evaluation.prompt_training.candidates import (
     collect_mistakes,
     false_alarm_excess,
     no_best_reason,
+    round_payload,
     vet_checklist,
 )
 from src.services.evaluation.prompt_training.reports import (
@@ -49,6 +49,8 @@ from src.services.evaluation.prompt_training.reports import (
     write_training_report,
 )
 from src.services.evaluation.prompt_training.scoring import (
+    PHASE_DEV,
+    PHASE_HOLDOUT,
     CandidateScorer,
     local_score_cache,
     observe_local_scores,
@@ -66,9 +68,6 @@ if TYPE_CHECKING:
     from src.services.llm.reasoner import Reasoner
 
 logger = logging.getLogger(__name__)
-
-PHASE_DEV = "dev"
-PHASE_HOLDOUT = "holdout"
 
 STOP_ROUNDS = "rounds"
 STOP_BUDGET = "budget"
@@ -300,20 +299,6 @@ class PromptTrainer:
             emit=self._emit,
         )
 
-    def _round_payload(self, round_no: int, proposals: list[str], improved: bool) -> dict[str, Any]:
-        """The ROUND event: the best within the cap (None while there is none) and the parent."""
-        best, parent = self._best, self._parent
-        assert parent is not None
-        return {
-            "round": round_no,
-            "proposals": len(proposals),
-            "improved": improved,
-            "best_candidate_id": best.candidate_id if best is not None else None,
-            "best_reward": best.reward if best is not None else None,
-            "parent_candidate_id": parent.candidate_id,
-            "vlm_calls": self._budget.dev_calls,
-        }
-
     async def _round(self, round_no: int, seen: list[str]) -> str | None:
         """One proposal round; the stop reason when training ends with it, else None."""
         parent = self._parent
@@ -348,7 +333,9 @@ class PromptTrainer:
                 self._parent, self._parent_items = evaluated
                 improved = True
         self._stale = 0 if improved else self._stale + 1
-        payload = self._round_payload(round_no, proposals, improved)
+        payload = round_payload(
+            round_no, len(proposals), improved, self._best, self._parent, self._budget.dev_calls
+        )
         await self._emit(TrainingEventType.ROUND, payload)
         if budget_hit:
             return STOP_BUDGET
@@ -394,13 +381,13 @@ class PromptTrainer:
         separate = best is not None and best.candidate_id != self._initial.candidate_id
         # The initial check may not eat into the best check's minimum need (format re-asks).
         best_reserve = planned_vlm_calls(holdout, self._strategy, cache) if separate else 0
-        self._holdout_initial = await self._score_holdout(
+        self._holdout_initial = await self._candidate_scorer.score_holdout(
             holdout, cache, self._initial, self._budget.remaining() - best_reserve
         )
         if best is None:
             self._holdout_best = None
         elif separate:
-            self._holdout_best = await self._score_holdout(
+            self._holdout_best = await self._candidate_scorer.score_holdout(
                 holdout, cache, best, self._budget.remaining()
             )
         else:
@@ -418,24 +405,6 @@ class PromptTrainer:
                 ),
             },
         )
-
-    async def _score_holdout(
-        self,
-        holdout: ResolvedBatch,
-        cache: LocalScoreCache,
-        candidate: CandidateResult,
-        max_vlm_calls: int,
-    ) -> BatchMetrics:
-        metrics, _ = await self._candidate_scorer.score(
-            holdout,
-            cache,
-            candidate.checklist,
-            phase=PHASE_HOLDOUT,
-            candidate_id=candidate.candidate_id,
-            max_vlm_calls=max_vlm_calls,
-        )
-        self._budget.holdout_calls += metrics.vlm_calls
-        return metrics
 
     async def run(self) -> TrainingReport:
         """Train on dev, check holdout, and write the report; cancel yields CANCELLED."""

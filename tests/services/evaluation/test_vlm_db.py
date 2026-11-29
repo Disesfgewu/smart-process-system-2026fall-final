@@ -49,13 +49,13 @@ from src.services.datasets import CALIBRATION_SIZE, DatasetCatalog, assign_train
 from src.services.datasets.embeddings import index_images
 from src.services.embedding import HashEmbedder
 from src.services.evaluation.batch import BatchRunner, resolve_batch, select_samples
-from src.services.evaluation.batch_jobs import JobManager
 from src.services.evaluation.calibration import (
     CalibrationRunner,
     calibration_scores,
     good_max,
     resolve_calibration,
 )
+from src.services.evaluation.jobs import JobManager
 from src.services.evaluation.references import FixedReference, NearestReference
 from src.services.inspection import Harness
 from src.services.llm import RuleReasoner

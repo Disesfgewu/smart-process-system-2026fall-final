@@ -56,15 +56,18 @@ from src.services.evaluation.prompt_training.reports import (
     training_report_path,
     write_training_report,
 )
-from src.services.evaluation.prompt_training.scoring import PHASE_CALIBRATION, PHASE_PATCHCORE
+from src.services.evaluation.prompt_training.scoring import (
+    PHASE_CALIBRATION,
+    PHASE_DEV,
+    PHASE_HOLDOUT,
+    PHASE_PATCHCORE,
+)
 from src.services.evaluation.prompt_training.spec import (
     resolve_training_calibration,
     resolve_training_split,
     with_checklist,
 )
 from src.services.evaluation.prompt_training.trainer import (
-    PHASE_DEV,
-    PHASE_HOLDOUT,
     STOP_BUDGET,
     STOP_CANCELLED,
     STOP_ERROR,

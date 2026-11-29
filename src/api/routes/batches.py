@@ -16,7 +16,7 @@ from src.core.errors import ValidationError
 from src.schemas.batch import VLM_STRATEGIES, BatchReport, BatchSpec, BatchSummary
 from src.schemas.common import DecisionPolicy
 from src.services.evaluation.batch import checked_batch_id, resolve_batch
-from src.services.evaluation.batch_jobs import JobConflictError, JobManager
+from src.services.evaluation.jobs import JobConflictError, JobManager
 
 router = APIRouter()
 

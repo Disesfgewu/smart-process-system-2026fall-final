@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Iterable
+from typing import Any
 
 from src.schemas.batch import BatchItemResult, BatchMetrics
 from src.schemas.common import BatchItemStatus, SampleLabel
@@ -58,6 +59,27 @@ def no_best_reason(cap: float | None) -> str:
     if cap is None:
         return NO_ELIGIBLE_BEST
     return f"{NO_ELIGIBLE_BEST}（dev 良品誤報率上限 {cap:.3f}）"
+
+
+def round_payload(
+    round_no: int,
+    proposals: int,
+    improved: bool,
+    best: CandidateResult | None,
+    parent: CandidateResult | None,
+    vlm_calls: int,
+) -> dict[str, Any]:
+    """The ROUND event: the best within the cap (None while there is none) and the parent."""
+    assert parent is not None
+    return {
+        "round": round_no,
+        "proposals": proposals,
+        "improved": improved,
+        "best_candidate_id": best.candidate_id if best is not None else None,
+        "best_reward": best.reward if best is not None else None,
+        "parent_candidate_id": parent.candidate_id,
+        "vlm_calls": vlm_calls,
+    }
 
 
 def _clean_text(text: str) -> str:

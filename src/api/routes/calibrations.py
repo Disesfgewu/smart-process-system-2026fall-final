@@ -16,8 +16,8 @@ from src.core.errors import ValidationError
 from src.db.models import ScoreCalibration
 from src.schemas.calibration import CalibrationReport, CalibrationSpec
 from src.services.evaluation.batch import checked_job_id
-from src.services.evaluation.batch_jobs import JobConflictError
 from src.services.evaluation.calibration import resolve_calibration
+from src.services.evaluation.jobs import JobConflictError
 
 router = APIRouter()
 

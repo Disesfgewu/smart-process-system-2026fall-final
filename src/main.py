@@ -24,8 +24,9 @@ from src.cli.evaluation import (
     DemoCommand,
     RedteamCommand,
 )
-from src.cli.jobs import BatchCommand, CalibrateCommand, TrainPromptCommand
+from src.cli.jobs import BatchCommand, CalibrateCommand
 from src.cli.servers import ApiCommand, McpCommand, SeedCommand
+from src.cli.training import TrainPromptCommand
 from src.container import Container
 from src.core.config import get_settings
 from src.core.errors import EvoSkillError

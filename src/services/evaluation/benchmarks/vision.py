@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,11 @@ from src.services.evaluation.benchmarks.vision_datasets import (
     load_all_slices,
     load_tl_caxton_slices,
 )
+from src.services.evaluation.benchmarks.vision_dinov2 import (
+    ContrastiveDefectGoodMethod,
+    DinoV2PatchKNNMethod,
+    _SharedDinoV2Extractor,
+)
 from src.services.evaluation.benchmarks.vision_methods import (
     ALL_METHODS,
     IMAGENET_MEAN,
@@ -31,12 +36,9 @@ from src.services.evaluation.benchmarks.vision_methods import (
     NEURAL_INPUT_SIZE,
     TOP_PATCH_FRACTION,
     BenchmarkRow,
-    ContrastiveDefectGoodMethod,
-    DinoV2PatchKNNMethod,
     PatchCoreWRN50Method,
     TemplateMatchMethod,
     VisionMethod,
-    build_methods,
 )
 from src.services.seeding._io import DEFAULT_HTTP_TIMEOUT
 from src.services.vision.dinov2 import DINOV2_MODEL_ID
@@ -54,6 +56,24 @@ ALL_SLICES: tuple[str, ...] = (
     "mvtec_loco_splicing_structural",
     "mvtec_loco_pushpins_structural",
 )
+
+
+def build_methods(method_names: Sequence[str], device: str) -> list[VisionMethod]:
+    """Factory instantiating requested methods with shared DINOv2 extractor where applicable."""
+    shared_dino = _SharedDinoV2Extractor(device=device)
+    registry: dict[str, Callable[[], VisionMethod]] = {
+        "template_match": lambda: TemplateMatchMethod(device=device),
+        "patchcore_wrn50": lambda: PatchCoreWRN50Method(device=device),
+        "dinov2_patch_knn": lambda: DinoV2PatchKNNMethod(shared_dino),
+        "contrastive_dinov2": lambda: ContrastiveDefectGoodMethod(shared_dino),
+    }
+    methods: list[VisionMethod] = []
+    for name in method_names:
+        factory = registry.get(name)
+        if factory is None:
+            raise ValueError(f"Unknown method: {name!r}. Valid choices: {', '.join(ALL_METHODS)}")
+        methods.append(factory())
+    return methods
 
 
 def _format_table(rows: Sequence[BenchmarkRow]) -> str:

@@ -13,7 +13,7 @@ import pytest
 from src.core.config import Settings
 from src.schemas.batch import BatchEvent, BatchSpec
 from src.schemas.common import BatchEventType, BatchItemStatus, BatchStatus
-from src.services.evaluation.batch_jobs import JobConflictError, JobManager
+from src.services.evaluation.jobs import JobConflictError, JobManager
 from tests.helpers import FAKE_BATCH, make_settings
 
 

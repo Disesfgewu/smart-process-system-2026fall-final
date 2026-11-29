@@ -32,6 +32,8 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PureVlmStrategy,
     SampleEvalRecord,
     render_dry_run,
+)
+from src.services.evaluation.benchmarks.vlm_sampling import (
     sample_category_split,
     validate_split_disjointness,
 )

@@ -19,7 +19,7 @@ from src.schemas.dataset import SampleRecord
 from src.services.datasets import DatasetCatalog, ImageVariant
 from src.services.evaluation.batch.resolve import ResolvedBatch
 from src.services.evaluation.batch.scoring import ScoringStrategy
-from src.services.evaluation.benchmarks.vlm_clients import observe_patchcore
+from src.services.evaluation.benchmarks.vlm_patchcore import observe_patchcore
 from src.services.vision.base import VisionBackend
 from src.services.vision.winclip import WinClipScorer
 

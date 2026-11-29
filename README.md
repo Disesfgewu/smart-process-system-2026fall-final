@@ -17,7 +17,7 @@ Harness (src/services/inspection/harness/) ──► Reasoner (src/services/llm/
    │  MCP streamable-HTTP (http://127.0.0.1:8790/mcp)
    │  含 L2 Elicitation 人工核准回呼
    ▼
-FastMCP Server (src/api/mcp/server.py，稽核裝飾器在 src/api/mcp/audit.py)
+FastMCP Server (src/api/mcp/server/：app.py 組裝、每個工具一檔；稽核裝飾器在 src/api/mcp/audit.py)
    ├── tools: oneshot_visual_locate / query_sensor_and_rag / distill_and_publish_skill / open_maintenance_ticket
    ├── resource: skill://machining/{name}/SKILL.md
    ├── VisionBackend (src/services/vision/：模板比對／PatchCore 式，registry 依名稱選擇)
@@ -33,7 +33,7 @@ Repositories (src/db/repos.py) ──► PostgreSQL 16 + pgvector (localhost:543
 ```text
 src/
   main.py            # 唯一進入點：子命令登錄表（seed, mcp, api, demo, ablation, redteam, fetch-dataset, index-images, batch, calibrate, train-prompt, compare, bench-vision, bench-vlm）與 main()
-  cli/               # 進入點層的 Command 類別，每組一檔：base.py（Command 介面、--spec-file 合併、可取消執行、結束碼）、servers.py（seed/mcp/api）、datasets.py（fetch-dataset/index-images）、jobs.py（batch/calibrate/train-prompt）、evaluation.py（demo/ablation/redteam/compare/bench-*）
+  cli/               # 進入點層的 Command 類別，每組一檔：base.py（Command 介面、--spec-file 合併、可取消執行、結束碼）、servers.py（seed/mcp/api）、datasets.py（fetch-dataset/index-images）、job_options.py（工作命令共用參數與規格驗證）、jobs.py（batch/calibrate）、training.py（train-prompt）、evaluation.py（demo/ablation/redteam/compare/bench-*）
   container.py       # 組裝層：Container 延遲組裝 repos、embedder、reasoner、vision registry（只被進入點層使用）
   core/              # config.py（Settings，EVOSKILL_ 前綴）、errors.py、logging.py（setup_logging）、version.py
   schemas/           # 不落地的值物件與 API DTO：common.py、inspection.py、skill.py、api.py
@@ -42,14 +42,18 @@ src/
     inspection/      # _mcp_client.py（MCP 連線、命中規則等共用函式）、runs.py（RunManager）
       harness/       # 唯一 MCP client：core.py（Harness：inspect/distill/revise_skill/open_ticket）、client.py（MCP session、風險檢查的工具呼叫、L2 Elicitation）、nodes.py（技能圖展開與單一節點執行）、recheck.py（VLM 複判與判定規則）、verdict.py（decide_verdict 與結果彙總）、events.py（事件內容）、publish.py（distill 與 revise 共用的發佈步驟）
     skills/          # parser.py、graph.py、compaction.py、audit.py、factory.py
-    llm/             # providers.py、router.py（CliLlmRouter）、vlm_response.py（回應解析）、decision.py、observations.py（ObservationCache）
+    llm/             # providers.py（ProviderRegistry、LlmSelectionStore）、command_policy.py（命令範本的佔位符與 CommandPolicy 檢查）、router.py（CliLlmRouter）、vlm_response.py（回應解析）、decision.py、observations.py（ObservationCache）
       reasoner/      # base.py（Reasoner 協定、VisualCheckMeter）、wording.py（判定用語與證據敘述）、rule.py（RuleReasoner）、prompts.py（所有提示詞建構；快取鍵依賴其文字）、llm.py（LlmReasoner）、switchable.py（SwitchableReasoner、pin_reasoner）、factory.py（get_reasoner）
-    vision/ embedding/ seeding/
+    vision/ embedding/
+    seeding/         # seeder.py（seed 流程、文件分塊、基礎技能、manifest）、_io.py（下載與影像共用函式）
+      sources/       # 每個資料來源一檔：base.py（DatasetSource 協定、DEFAULT_SEED、allocate_slice_counts）、tl_caxton.py（TlCaxtonSource）、mvtec_loco.py（MvtecLocoSource）；__init__.py 的 SOURCES 登錄表
     safety.py sensors.py
-    evaluation/      # demo.py、ablation.py、redteam.py、redteam_corpus.json、calibration.py、compare.py、intervals.py、references.py、batch_jobs.py（JobManager）、benchmarks/（base.py 樣板、vision.py、vlm.py）
+    evaluation/      # demo.py、ablation.py、redteam.py（語料、隔離資料庫、執行）、redteam_summary.py（結果模型、彙總、終端摘要）、redteam_corpus.json、calibration.py、compare.py、intervals.py、references.py、benchmarks/（base.py 樣板；vision.py（VisionBenchmark、build_methods）、vision_datasets.py、vision_methods.py（介面、模板比對、PatchCore）、vision_dinov2.py（DINOv2 方法）；vlm.py（run_evaluation、CLI 與對外名稱）、vlm_benchmark.py（VlmBenchmark）、vlm_prompts.py（資料模型與提示策略）、vlm_sampling.py（抽樣與防洩漏檢查）、vlm_clients.py（VLM 用戶端、單樣本評估、指標）、vlm_patchcore.py（PatchCore 評分、V3 裁切、基準列））
       batch/         # 批次測試：resolve.py（規格解析）、scoring.py（評分策略註冊表）、local.py（本機評分器與分數快取）、vlm.py（VLM 階段與呼叫預算）、runner.py（BatchRunner）、metrics.py、reports.py（報告檔與終端摘要）、jobs.py（各工作共用的 id、報告與事件檔）
+      jobs/          # 工作子行程：base.py（JobKind 策略介面、工作紀錄）、batch.py／training.py／calibration.py（各工作種類）、manager.py（JobManager：子行程生命週期、事件檔追蹤、SSE 重播；JOB_KINDS 登錄表）
       prompt_training/  # Prompt 訓練：spec.py（dev/holdout/校正集與預算）、candidates.py（候選審核、獎勵、錯誤樣本）、scoring.py（候選經 BatchRunner 評分）、trainer.py（PromptTrainer 迴圈）、reports.py（報告與摘要）
-  api/               # app.py、deps.py、routes/、mcp/server.py
+  api/               # app.py、deps.py、routes/、mcp/
+    mcp/             # audit.py（稽核裝飾器）、server/：app.py（build_server 組裝與相依注入）、common.py（ToolDeps、UUID 解析、風險閘門、L2 Elicitation）、locate.py（oneshot_visual_locate）、sensor_rag.py（query_sensor_and_rag）、publish.py（distill_and_publish_skill）、ticket.py（open_maintenance_ticket）、resources.py（skill:// 資源）
 tests/               # 鏡像 src/ 的分層：tests/core、tests/schemas、tests/db、tests/services/...、tests/api、tests/test_main.py
 results/             # 評測輸出 JSON
 logs/app.log         # 預設日誌檔（已列入 .gitignore）

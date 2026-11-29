@@ -18,7 +18,7 @@ from src.schemas.batch import BatchMetrics
 from src.schemas.common import BatchStatus, SampleSplit
 from src.schemas.training import TrainingReport, TrainingSpec, TrainingSummary
 from src.services.datasets import DatasetCatalog
-from src.services.evaluation.batch_jobs import JobConflictError
+from src.services.evaluation.jobs import JobConflictError
 from src.services.evaluation.prompt_training import (
     checked_training_id,
     resolve_training_calibration,

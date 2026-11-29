@@ -22,7 +22,7 @@ from src.schemas.inspection import ApprovalRequest
 from src.schemas.skill import SkillSpec
 from src.schemas.training import CandidateResult, TrainingReport, TrainingSpec
 from src.services.embedding import HashEmbedder
-from src.services.evaluation.batch_jobs import JobConflictError, JobManager
+from src.services.evaluation.jobs import JobConflictError, JobManager
 from src.services.evaluation.prompt_training import training_report_path, write_training_report
 from src.services.inspection import Harness
 from src.services.llm import RuleReasoner

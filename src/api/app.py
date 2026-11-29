@@ -29,7 +29,7 @@ from src.core.errors import (
 )
 from src.db.repos import Repositories
 from src.services.datasets import DatasetCatalog
-from src.services.evaluation.batch_jobs import JobManager
+from src.services.evaluation.jobs import JobManager
 from src.services.inspection.harness import Harness
 from src.services.inspection.runs import DEFAULT_APPROVAL_TIMEOUT_SECONDS, RunManager
 from src.services.llm.providers import ProviderRegistry

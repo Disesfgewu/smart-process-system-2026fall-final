@@ -13,7 +13,7 @@ import pytest
 from src.api.app import create_app
 from src.schemas.common import BatchStatus
 from src.services.embedding import HashEmbedder
-from src.services.evaluation.batch_jobs import JobManager
+from src.services.evaluation.jobs import JobManager
 from src.services.inspection import Harness
 from src.services.llm import RuleReasoner
 from tests.fakes import InMemoryRepository
