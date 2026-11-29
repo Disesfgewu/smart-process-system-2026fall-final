@@ -20,9 +20,14 @@
     "storage/**"
   ],
   "ignore": ["coupling/internal-leak"],
+  "modules": {
+    "groups": {
+      "src": ["src/main.py", "src/cli/**", "src/container.py", "src/__init__.py"]
+    }
+  },
   "boundaries": {
     "layers": {
-      "entry": ["src/main.py", "src/container.py", "src/__init__.py"],
+      "entry": ["src/main.py", "src/cli/**", "src/container.py", "src/__init__.py"],
       "api": ["src/api/**"],
       "services": ["src/services/**"],
       "db": ["src/db/**"],

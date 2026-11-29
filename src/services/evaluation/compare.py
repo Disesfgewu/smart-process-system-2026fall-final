@@ -18,11 +18,15 @@ from src.schemas.batch import (
     BatchItemResult,
     BatchReport,
     ComparedBatch,
-    MetricInterval,
     PairedDifference,
 )
-from src.schemas.common import BatchItemStatus, SampleLabel
-from src.services.evaluation.batch import compute_batch_metrics
+from src.schemas.common import SampleLabel
+from src.services.evaluation.batch.metrics import (
+    EVALUATED_STATUSES,
+    compute_batch_metrics,
+    format_interval,
+    format_value,
+)
 from src.services.evaluation.intervals import (
     BOOTSTRAP_RESAMPLES,
     BOOTSTRAP_SEED,
@@ -30,8 +34,6 @@ from src.services.evaluation.intervals import (
     replicate_rates,
     stratified_resamples,
 )
-
-EVALUATED_STATUSES = (BatchItemStatus.SCORED, BatchItemStatus.UNPARSED)
 
 
 def _evaluated_by_id(report: BatchReport) -> dict[str, BatchItemResult]:
@@ -102,16 +104,6 @@ def compare_reports(
     )
 
 
-def _fmt(value: float | None) -> str:
-    return f"{value:.4f}" if value is not None else "N/A"
-
-
-def format_interval(point: float | None, ci: MetricInterval | None) -> str:
-    if ci is None:
-        return _fmt(point)
-    return f"{_fmt(point)} [{ci.low:.4f}, {ci.high:.4f}]"
-
-
 def format_comparison(comparison: BatchComparison) -> str:
     lines = [
         f"Paired comparison on {comparison.n_common} common samples "
@@ -137,7 +129,7 @@ def format_comparison(comparison: BatchComparison) -> str:
                 f"    recall[{kind}]".ljust(26)
                 + f": {format_interval(value, m.recall_ci_by_kind.get(kind))}"
             )
-        lines.append(f"    auroc                 : {_fmt(m.auroc)}")
+        lines.append(f"    auroc                 : {format_value(m.auroc)}")
     lines.append("Balanced accuracy differences (first - second):")
     for diff in comparison.differences:
         lines.append(

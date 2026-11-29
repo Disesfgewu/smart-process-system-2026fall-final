@@ -30,6 +30,10 @@ class Container:
     def settings(self) -> Settings:
         return self._settings
 
+    def with_llm_reasoner(self) -> Container:
+        """A fresh container whose reasoner is the LLM one: VLM jobs always use the online path."""
+        return Container(self._settings.model_copy(update={"reasoner": "llm"}))
+
     @cached_property
     def repo(self) -> Repositories:
         from src.db.repos import Repositories

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from src.core.config import Settings, write_atomic
+from src.core.config import Settings
 from src.core.errors import NotFoundError, ValidationError
 from src.db.models import ScoreCalibration
 from src.schemas.batch import BatchEvent, BatchItemResult, BatchSpec
@@ -43,6 +43,8 @@ from src.services.evaluation.batch import (
     new_job_id,
     resolve_batch,
 )
+from src.services.evaluation.batch.jobs import job_file, read_json_report, write_json_report
+from src.services.evaluation.batch.local import no_local_scorer
 from src.services.llm.decision import CALIBRATORS, calibration_scope, good_max
 from src.services.llm.reasoner import reasoner_identity
 
@@ -92,21 +94,19 @@ def vlm_calibration(
 
 
 def calibration_report_path(settings: Settings, job_id: str) -> Path:
-    return settings.calibrations_dir / f"{checked_job_id(job_id, 'calibration')}.json"
+    return job_file(settings.calibrations_dir, job_id, "calibration", ".json")
 
 
 def calibration_events_path(settings: Settings, job_id: str) -> Path:
-    return settings.calibrations_dir / f"{checked_job_id(job_id, 'calibration')}.events.jsonl"
+    return job_file(settings.calibrations_dir, job_id, "calibration", ".events.jsonl")
 
 
 def write_calibration_report(path: Path, report: CalibrationReport) -> None:
-    write_atomic(path, (report.model_dump_json(indent=2) + "\n").encode("utf-8"))
+    write_json_report(path, report)
 
 
 def read_calibration_report(path: Path) -> CalibrationReport:
-    if not path.is_file():
-        raise NotFoundError(f"Calibration report not found: {path.stem}")
-    return CalibrationReport.model_validate_json(path.read_text(encoding="utf-8"))
+    return read_json_report(path, CalibrationReport, "Calibration")
 
 
 def calibration_finished_payload(report: CalibrationReport) -> dict[str, Any]:
@@ -172,10 +172,6 @@ def list_calibration_reports(calibrations_dir: Path) -> list[CalibrationReport]:
 
 
 # --- runner --------------------------------------------------------------------------------
-
-
-def _no_patchcore() -> Any:
-    raise ValidationError("A calibration run never scores PatchCore")
 
 
 class CalibrationRunner:
@@ -259,7 +255,7 @@ class CalibrationRunner:
             self._settings,
             self._catalog,
             self._resolved,
-            patchcore_factory=_no_patchcore,
+            patchcore_factory=no_local_scorer,
             reasoner_factory=self._reasoner,
             batch_id=self.job_id,
             emit=self._forward,
