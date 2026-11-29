@@ -113,6 +113,38 @@ class _TlPool:
     flow_rates: dict[str, float]
 
 
+def _tl_caxton_image(img_entry: object) -> tuple[bytes, str] | None:
+    """(payload, upper-case format) of a decodable, expected-size, bright-enough image."""
+    raw_bytes = img_entry.get("bytes") if isinstance(img_entry, dict) else img_entry
+    if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes:
+        return None
+    payload = bytes(raw_bytes)
+    try:
+        with Image.open(io.BytesIO(payload)) as img:
+            img_format = (img.format or "").upper()
+            rgb = img.convert("RGB")
+    except (OSError, UnidentifiedImageError, ValueError):
+        return None
+    if rgb.size != TL_CAXTON_EXPECTED_SIZE:
+        return None
+    if float(np.asarray(rgb, dtype=np.float32).mean()) < TL_CAXTON_MIN_BRIGHTNESS:
+        return None
+    return payload, img_format
+
+
+def _tl_caxton_flow(raw_flow: float | str | None) -> float | None:
+    """The finite flow rate at or above the good minimum, else None."""
+    if raw_flow is None:
+        return None
+    try:
+        flow = float(raw_flow)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(flow) or flow < TL_CAXTON_GOOD_FLOW_MIN:
+        return None
+    return flow
+
+
 def _clean_tl_caxton_pool(datasets_dir: Path) -> _TlPool:
     """Clean TL-Caxton parquets using seeding rules and materialize bench cache."""
     tl_dir = datasets_dir / "tl-caxton"
@@ -131,41 +163,20 @@ def _clean_tl_caxton_pool(datasets_dir: Path) -> _TlPool:
             table["flow_rate"].to_pylist(),
             strict=True,
         ):
-            raw_bytes = img_entry.get("bytes") if isinstance(img_entry, dict) else img_entry
-            if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes:
+            image = _tl_caxton_image(img_entry)
+            if image is None:
                 continue
-            payload = bytes(raw_bytes)
-            try:
-                with Image.open(io.BytesIO(payload)) as img:
-                    img_format = (img.format or "").upper()
-                    rgb = img.convert("RGB")
-            except (OSError, UnidentifiedImageError, ValueError):
-                continue
-
-            if rgb.size != TL_CAXTON_EXPECTED_SIZE:
-                continue
-            if float(np.asarray(rgb, dtype=np.float32).mean()) < TL_CAXTON_MIN_BRIGHTNESS:
-                continue
-
+            payload, img_format = image
             digest = hashlib.sha256(payload).hexdigest()
             if digest in seen_hashes:
                 continue
             seen_hashes.add(digest)
-
-            if raw_flow is None:
+            flow = _tl_caxton_flow(raw_flow)
+            if flow is None:
                 continue
-            try:
-                flow = float(raw_flow)
-            except (TypeError, ValueError):
-                continue
-            if not math.isfinite(flow) or flow < TL_CAXTON_GOOD_FLOW_MIN:
-                continue
-
             ext = "jpg" if img_format == "JPEG" else "png"
-            if flow <= TL_CAXTON_GOOD_FLOW_MAX:
-                good_raw.append((digest, payload, ext, flow))
-            else:
-                over_raw.append((digest, payload, ext, flow))
+            target = good_raw if flow <= TL_CAXTON_GOOD_FLOW_MAX else over_raw
+            target.append((digest, payload, ext, flow))
 
     good_raw.sort(key=lambda item: item[0])
     over_raw.sort(key=lambda item: item[0])

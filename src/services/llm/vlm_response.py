@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from typing import Any
 
 from pydantic import ValidationError as PydanticValidationError
@@ -76,6 +77,31 @@ def _extract_json_objects(text: str, opener: str = "{") -> list[Any]:
     return found
 
 
+def _fenced_payloads(text: str) -> Iterator[Any]:
+    """JSON values inside each non-empty code fence: the whole block, else its objects."""
+    for match in _CODE_FENCE_RE.finditer(text):
+        block = match.group(1).strip()
+        if not block:
+            continue
+        try:
+            yield json.loads(block)
+        except json.JSONDecodeError:
+            yield from _extract_json_objects(block)
+
+
+def _decision_payloads(text: str) -> Iterator[Any]:
+    """Candidate decisions in order: the whole reply, fenced blocks, then embedded objects
+    (last first)."""
+    try:
+        direct = json.loads(text)
+    except json.JSONDecodeError:
+        direct = None
+    if direct is not None:
+        yield direct
+    yield from _fenced_payloads(text)
+    yield from reversed(_extract_json_objects(text))
+
+
 def parse_vlm_response(
     raw_text: str, *, backend: str = "vlm"
 ) -> tuple[VisualCheckResult | None, str | None]:
@@ -87,42 +113,12 @@ def parse_vlm_response(
     if not isinstance(raw_text, str) or not raw_text.strip():
         return None, "empty response"
 
-    stripped = raw_text.strip()
     last_error = "no valid JSON object found"
-
-    try:
-        direct = json.loads(stripped)
-    except json.JSONDecodeError:
-        direct = None
-    if direct is not None:
-        decision, err = _validate_decision_payload(direct, backend)
-        if decision is not None:
-            return decision, None
-        last_error = err or last_error
-
-    for match in _CODE_FENCE_RE.finditer(stripped):
-        block = match.group(1).strip()
-        if not block:
-            continue
-        try:
-            parsed_block = json.loads(block)
-        except json.JSONDecodeError:
-            candidates = _extract_json_objects(block)
-        else:
-            candidates = [parsed_block]
-        for candidate in candidates:
-            decision, err = _validate_decision_payload(candidate, backend)
-            if decision is not None:
-                return decision, None
-            last_error = err or last_error
-
-    embedded = _extract_json_objects(stripped)
-    for candidate in reversed(embedded):
+    for candidate in _decision_payloads(raw_text.strip()):
         decision, err = _validate_decision_payload(candidate, backend)
         if decision is not None:
             return decision, None
         last_error = err or last_error
-
     return None, last_error
 
 

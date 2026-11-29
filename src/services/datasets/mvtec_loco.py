@@ -82,29 +82,35 @@ class MvtecLocoAdapter:
                 if not split_dir.is_dir():
                     continue
                 for label_dir in sorted(p for p in split_dir.iterdir() if p.is_dir()):
-                    mapped = LABEL_DIRS.get(label_dir.name)
-                    if mapped is None:
-                        logger.warning("Skipping unknown MVTec LOCO label dir: %s", label_dir)
-                        continue
-                    label, anomaly_kind = mapped
-                    for image in list_images(label_dir):
-                        rel = image.relative_to(self._root).as_posix()
-                        if resolve_inside(self._root, rel) is None:
-                            continue
-                        samples.append(
-                            ScannedSample(
-                                sample_id=(
-                                    f"{category}-{source_split.value}-{label_dir.name}-{image.stem}"
-                                ),
-                                category=category,
-                                source_split=source_split,
-                                label=label,
-                                anomaly_kind=anomaly_kind,
-                                relative_path=rel,
-                                sha256=sha256_file(image),
-                            )
-                        )
+                    samples.extend(self._scan_label_dir(category, source_split, label_dir))
         samples.sort(key=lambda s: s.sample_id)
+        return samples
+
+    def _scan_label_dir(
+        self, category: str, source_split: SourceSplit, label_dir: Path
+    ) -> list[ScannedSample]:
+        """Every image inside the root of one ``<category>/<split>/<label>`` directory."""
+        mapped = LABEL_DIRS.get(label_dir.name)
+        if mapped is None:
+            logger.warning("Skipping unknown MVTec LOCO label dir: %s", label_dir)
+            return []
+        label, anomaly_kind = mapped
+        samples: list[ScannedSample] = []
+        for image in list_images(label_dir):
+            rel = image.relative_to(self._root).as_posix()
+            if resolve_inside(self._root, rel) is None:
+                continue
+            samples.append(
+                ScannedSample(
+                    sample_id=f"{category}-{source_split.value}-{label_dir.name}-{image.stem}",
+                    category=category,
+                    source_split=source_split,
+                    label=label,
+                    anomaly_kind=anomaly_kind,
+                    relative_path=rel,
+                    sha256=sha256_file(image),
+                )
+            )
         return samples
 
     def _manifest_has_seed_records(self) -> bool:

@@ -285,6 +285,32 @@ def _allocate_anomaly_quota(
     return n_logical, n_structural
 
 
+def _category_pools(
+    datasets_root: Path, category: str
+) -> tuple[list[SampleRecord], list[SampleRecord], list[SampleRecord], list[SampleRecord]]:
+    """(train/good, test/good, logical, structural) pools of one category; test pools are
+    deduplicated by content."""
+    catalog = loco_catalog(datasets_root)
+    records = catalog.filter(MvtecLocoAdapter.name, category=category)
+    train_good_pool = [r for r in records if r.split is SampleSplit.TRAIN]
+    test_records = [r for r in records if r.split is not SampleSplit.TRAIN]
+
+    def _test_pool(kind: AnomalyKind) -> list[SampleRecord]:
+        return dedupe_by_content([r for r in test_records if r.anomaly_kind is kind])
+
+    test_good_pool = [r for r in _test_pool(AnomalyKind.NONE) if r.label is SampleLabel.GOOD]
+    return (
+        train_good_pool,
+        test_good_pool,
+        _test_pool(AnomalyKind.LOGICAL),
+        _test_pool(AnomalyKind.STRUCTURAL),
+    )
+
+
+def _without_hashes(pool: list[SampleRecord], hashes: set[str]) -> list[SampleRecord]:
+    return [x for x in pool if x.sha256 not in hashes]
+
+
 def sample_category_split(
     datasets_root: Path,
     category: str,
@@ -300,18 +326,9 @@ def sample_category_split(
     if not cat_dir.is_dir():
         raise FileNotFoundError(f"MVTec LOCO category directory not found: {cat_dir}")
 
-    catalog = loco_catalog(Path(datasets_root))
-    records = catalog.filter(MvtecLocoAdapter.name, category=category)
-    train_good_pool = [r for r in records if r.split is SampleSplit.TRAIN]
-    test_records = [r for r in records if r.split is not SampleSplit.TRAIN]
-
-    def _test_pool(kind: AnomalyKind) -> list[SampleRecord]:
-        return dedupe_by_content([r for r in test_records if r.anomaly_kind is kind])
-
-    test_good_pool = [r for r in _test_pool(AnomalyKind.NONE) if r.label is SampleLabel.GOOD]
-    logical_pool = _test_pool(AnomalyKind.LOGICAL)
-    structural_pool = _test_pool(AnomalyKind.STRUCTURAL)
-
+    train_good_pool, test_good_pool, logical_pool, structural_pool = _category_pools(
+        Path(datasets_root), category
+    )
     if not train_good_pool:
         raise ValueError(f"Category {category} has no images in train/good under {cat_dir}")
     if len(test_good_pool) < n_per_class:
@@ -333,9 +350,9 @@ def sample_category_split(
     good_exemplar = patchcore_references[0]
 
     ref_hashes = {item.sha256 for item in patchcore_references}
-    test_good_clean = [x for x in test_good_pool if x.sha256 not in ref_hashes]
-    logical_clean = [x for x in logical_pool if x.sha256 not in ref_hashes]
-    structural_clean = [x for x in structural_pool if x.sha256 not in ref_hashes]
+    test_good_clean = _without_hashes(test_good_pool, ref_hashes)
+    logical_clean = _without_hashes(logical_pool, ref_hashes)
+    structural_clean = _without_hashes(structural_pool, ref_hashes)
 
     if len(test_good_clean) < n_per_class:
         raise ValueError(

@@ -168,6 +168,37 @@ def _parse_mcp_url(mcp_url: str) -> tuple[str, int, str]:
     return parsed.hostname, port, path
 
 
+def _rejection_reason(effective_risk: RiskLevel, report: SkillAuditReport) -> str:
+    finding_rules = ", ".join(sorted({finding.rule for finding in report.findings}))
+    if finding_rules:
+        return f"Rejected by safety audit ({effective_risk.value}): {finding_rules}"
+    return f"Rejected by safety policy ({effective_risk.value})"
+
+
+def _mark_approved(approved: bool) -> None:
+    """Record the approval outcome on the current tool call's audit row, if audited."""
+    audit_state = current_audit()
+    if audit_state is not None:
+        audit_state.approved = approved
+
+
+def _write_skill_mirror(skill: Skill, settings: Settings) -> None:
+    """Mirror a published SKILL.md under storage (the database copy stays authoritative)."""
+    try:
+        skill_file_path = storage_path(
+            storage_uri(f"skills/{skill.spec.name}/SKILL.md"),
+            settings,
+        )
+        write_atomic(skill_file_path, skill.body_md.encode("utf-8"))
+    except (EvoSkillError, OSError) as exc:
+        logger.error(
+            "Failed to write mirror SKILL.md for %s v%s: %s",
+            skill.spec.name,
+            skill.spec.version,
+            exc,
+        )
+
+
 def _format_approval_message(
     spec: SkillSpec,
     report: SkillAuditReport,
@@ -399,15 +430,9 @@ def build_server(
             audit_state.risk_level = effective_risk
 
         if effective_risk == RiskLevel.L3 or report.findings:
-            finding_rules = ", ".join(sorted({finding.rule for finding in report.findings}))
-            reason = (
-                f"Rejected by safety audit ({effective_risk.value}): {finding_rules}"
-                if finding_rules
-                else f"Rejected by safety policy ({effective_risk.value})"
-            )
+            reason = _rejection_reason(effective_risk, report)
             logger.warning("Skill %s v%s rejected: %s", spec.name, spec.version, reason)
-            if audit_state is not None:
-                audit_state.approved = False
+            _mark_approved(False)
             return PublishResult(
                 published=False,
                 skill=None,
@@ -423,8 +448,7 @@ def build_server(
                 label=f"skill {spec.name} v{spec.version}",
             )
             if not approved:
-                if audit_state is not None:
-                    audit_state.approved = False
+                _mark_approved(False)
                 return PublishResult(
                     published=False,
                     skill=None,
@@ -435,8 +459,7 @@ def build_server(
         async with publish_lock:
             # The registry may have changed while waiting for approval: re-run every check.
             _check_publish_preconditions(repo, spec, defect_name, exemplar_id, req_list)
-            if audit_state is not None:
-                audit_state.approved = True
+            _mark_approved(True)
             compacted_spec, _ = parse_skill_md(compacted_md)
             skill = Skill(
                 skill_id=uuid4(),
@@ -458,19 +481,7 @@ def build_server(
                 audit_state.flush_before_commit(planned_payload)
 
             published_skill = repo.publish_skill(skill, desc_emb)
-            try:
-                skill_file_path = storage_path(
-                    storage_uri(f"skills/{published_skill.spec.name}/SKILL.md"),
-                    settings,
-                )
-                write_atomic(skill_file_path, published_skill.body_md.encode("utf-8"))
-            except (EvoSkillError, OSError) as exc:
-                logger.error(
-                    "Failed to write mirror SKILL.md for %s v%s: %s",
-                    published_skill.spec.name,
-                    published_skill.spec.version,
-                    exc,
-                )
+            _write_skill_mirror(published_skill, settings)
 
         logger.info(
             "Published skill %s v%s (cp_score=%.2f)",

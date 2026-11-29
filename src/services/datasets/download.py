@@ -10,12 +10,13 @@ catalog serves as ``ImageVariant.THUMB`` (same preprocessing as the seed slice).
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import logging
 import random
 import shutil
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -159,10 +160,7 @@ def ensure_mvtec_loco_category(
             category, f"test/{anom_type}", cat_dir, allow_download=allow_download, timeout=timeout
         )
         anom_entries_by_type[anom_type] = entries
-        rng = random.Random(slice_seed(EXEMPLAR_SEED, f"{category}:{anom_type}"))
-        stems = [PurePosixPath(e["path"]).stem for e in entries]
-        rng.shuffle(stems)
-        exemplar_stems_by_type[anom_type] = stems[: MVTEC_EXEMPLAR_POOL_SIZE + 5]
+        exemplar_stems_by_type[anom_type] = _exemplar_stems(category, anom_type, entries)
 
     planned_files: list[tuple[str, Path, int]] = []
 
@@ -183,54 +181,99 @@ def ensure_mvtec_loco_category(
     for e in (*train_entries, *test_good_entries):
         _enqueue(e)
     for anom_type, entries in anom_entries_by_type.items():
-        for e in entries:
-            _enqueue(e)
-        for stem in exemplar_stems_by_type[anom_type]:
-            gt_subpath = f"ground_truth/{anom_type}/{stem}"
-            gt_local_dir = _safe_cache_dest(cat_dir, gt_subpath)
-            if _list_image_files(gt_local_dir):
-                continue
-            gt_entries = _list_hf_tree_cached(
-                category, gt_subpath, cat_dir, allow_download=allow_download, timeout=timeout
-            )
-            for ge in gt_entries:
-                _enqueue(ge)
-
-    planned_bytes = sum(sz for _, _, sz in planned_files)
-    if planned_files:
-        if not allow_download:
-            raise FileNotFoundError(
-                f"{len(planned_files)} files missing for {category} under {cat_dir}; "
-                "re-run without --no-download"
-            )
-        if budget_tracker["bytes"] + planned_bytes > MAX_TOTAL_DOWNLOAD_BYTES:
-            raise RuntimeError(
-                f"Planned download ({(budget_tracker['bytes'] + planned_bytes) / 1e6:.1f} MB) "
-                f"exceeds safety cap ({MAX_TOTAL_DOWNLOAD_BYTES / 1e6:.1f} MB)"
-            )
-        logger.info(
-            "Downloading %d files (%.1f MB) for MVTec LOCO %s into %s",
-            len(planned_files),
-            planned_bytes / (1024 * 1024),
+        ground_truth = _missing_ground_truth(
             category,
             cat_dir,
+            anom_type,
+            exemplar_stems_by_type[anom_type],
+            allow_download=allow_download,
+            timeout=timeout,
         )
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = {
-                pool.submit(
-                    _download_with_retry, f"{MVTEC_RESOLVE_BASE}/{rpath}", dest, timeout
-                ): rpath
-                for rpath, dest, _ in planned_files
-            }
-            done_count = 0
-            for fut in as_completed(futures):
-                fut.result()
-                done_count += 1
-                if done_count % 50 == 0 or done_count == len(planned_files):
-                    logger.info("  %s progress: %d/%d", category, done_count, len(planned_files))
-        budget_tracker["bytes"] += planned_bytes
+        for e in itertools.chain(entries, ground_truth):
+            _enqueue(e)
 
+    _download_planned(
+        category,
+        cat_dir,
+        planned_files,
+        allow_download=allow_download,
+        timeout=timeout,
+        budget_tracker=budget_tracker,
+    )
     return cat_dir
+
+
+def _exemplar_stems(category: str, anom_type: str, entries: list[dict[str, Any]]) -> list[str]:
+    """Seeded shuffle of an anomaly type's image stems: its exemplar mask candidates."""
+    rng = random.Random(slice_seed(EXEMPLAR_SEED, f"{category}:{anom_type}"))
+    stems = [PurePosixPath(e["path"]).stem for e in entries]
+    rng.shuffle(stems)
+    return stems[: MVTEC_EXEMPLAR_POOL_SIZE + 5]
+
+
+def _missing_ground_truth(
+    category: str,
+    cat_dir: Path,
+    anom_type: str,
+    stems: Sequence[str],
+    *,
+    allow_download: bool,
+    timeout: float,
+) -> Iterator[dict[str, Any]]:
+    """Remote ground-truth mask entries of every stem without a local mask yet."""
+    for stem in stems:
+        gt_subpath = f"ground_truth/{anom_type}/{stem}"
+        if _list_image_files(_safe_cache_dest(cat_dir, gt_subpath)):
+            continue
+        yield from _list_hf_tree_cached(
+            category, gt_subpath, cat_dir, allow_download=allow_download, timeout=timeout
+        )
+
+
+def _download_planned(
+    category: str,
+    cat_dir: Path,
+    planned_files: list[tuple[str, Path, int]],
+    *,
+    allow_download: bool,
+    timeout: float,
+    budget_tracker: dict[str, int],
+) -> None:
+    """Fetch the planned (remote path, destination, size) files under the total byte cap."""
+    if not planned_files:
+        return
+    planned_bytes = sum(sz for _, _, sz in planned_files)
+    if not allow_download:
+        raise FileNotFoundError(
+            f"{len(planned_files)} files missing for {category} under {cat_dir}; "
+            "re-run without --no-download"
+        )
+    if budget_tracker["bytes"] + planned_bytes > MAX_TOTAL_DOWNLOAD_BYTES:
+        raise RuntimeError(
+            f"Planned download ({(budget_tracker['bytes'] + planned_bytes) / 1e6:.1f} MB) "
+            f"exceeds safety cap ({MAX_TOTAL_DOWNLOAD_BYTES / 1e6:.1f} MB)"
+        )
+    logger.info(
+        "Downloading %d files (%.1f MB) for MVTec LOCO %s into %s",
+        len(planned_files),
+        planned_bytes / (1024 * 1024),
+        category,
+        cat_dir,
+    )
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = {
+            pool.submit(
+                _download_with_retry, f"{MVTEC_RESOLVE_BASE}/{rpath}", dest, timeout
+            ): rpath
+            for rpath, dest, _ in planned_files
+        }
+        done_count = 0
+        for fut in as_completed(futures):
+            fut.result()
+            done_count += 1
+            if done_count % 50 == 0 or done_count == len(planned_files):
+                logger.info("  %s progress: %d/%d", category, done_count, len(planned_files))
+    budget_tracker["bytes"] += planned_bytes
 
 
 def materialize_resized(src_path: Path, resized_path: Path) -> tuple[int, int]:

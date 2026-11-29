@@ -108,6 +108,58 @@ def _is_absolute_path(text: str) -> bool:
     )
 
 
+def _check_token(provider: str, token: str) -> None:
+    """A token may hold only allowed placeholders and no absolute path (also after ``=``)."""
+    for name in _PLACEHOLDER_RE.findall(token):
+        if name not in ALLOWED_PLACEHOLDERS:
+            raise ValidationError(
+                f"Provider {provider!r}: unknown placeholder {{{name}}} in {token!r} "
+                f"(allowed: {', '.join(sorted(ALLOWED_PLACEHOLDERS))})"
+            )
+    for piece in (token, *token.split("=")[1:]):
+        if _is_absolute_path(piece):
+            raise ValidationError(
+                f"Provider {provider!r}: command may not hold an absolute path ({token!r}); "
+                "use the {storageDir} placeholder"
+            )
+
+
+def _pinned_broken(command: tuple[str, ...], flag: str, value: str) -> bool:
+    """The flag is missing, followed by another value somewhere, or given as ``flag=...``."""
+    positions = [i for i, token in enumerate(command) if token == flag]
+    return (
+        not positions
+        or any(command[i + 1 : i + 2] != (value,) for i in positions)
+        or any(token.startswith(flag + "=") for token in command)
+    )
+
+
+def _check_policy(
+    provider: str, executable: str, command: tuple[str, ...], policy: CommandPolicy
+) -> None:
+    for flag, value in policy.pinned.items():
+        if _pinned_broken(command, flag, value):
+            raise ValidationError(
+                f"Provider {provider!r}: {executable} command must pass {flag} {value} "
+                "(and nothing else for that flag)"
+            )
+    missing = sorted(policy.required.difference(command))
+    if missing:
+        raise ValidationError(
+            f"Provider {provider!r}: {executable} command must contain {', '.join(missing)}"
+        )
+    # A forbidden flag is refused both as "--flag value" and as "--flag=value".
+    bad = sorted(
+        token
+        for token in command
+        if token in policy.forbidden or token.partition("=")[0] in policy.forbidden
+    )
+    if bad:
+        raise ValidationError(
+            f"Provider {provider!r}: {executable} command may not contain {', '.join(bad)}"
+        )
+
+
 def validate_command_template(spec: ProviderSpec) -> None:
     """Reject unknown placeholders, absolute paths, and templates breaking a CommandPolicy."""
     command = spec.command
@@ -118,47 +170,10 @@ def validate_command_template(spec: ProviderSpec) -> None:
             f"got {executable!r}"
         )
     for token in command:
-        for name in _PLACEHOLDER_RE.findall(token):
-            if name not in ALLOWED_PLACEHOLDERS:
-                raise ValidationError(
-                    f"Provider {spec.name!r}: unknown placeholder {{{name}}} in {token!r} "
-                    f"(allowed: {', '.join(sorted(ALLOWED_PLACEHOLDERS))})"
-                )
-        for piece in (token, *token.split("=")[1:]):
-            if _is_absolute_path(piece):
-                raise ValidationError(
-                    f"Provider {spec.name!r}: command may not hold an absolute path ({token!r}); "
-                    "use the {storageDir} placeholder"
-                )
+        _check_token(spec.name, token)
     policy = COMMAND_POLICIES.get(executable)
-    if policy is None:
-        return
-    for flag, value in policy.pinned.items():
-        positions = [i for i, token in enumerate(command) if token == flag]
-        if (
-            not positions
-            or any(command[i + 1 : i + 2] != (value,) for i in positions)
-            or any(token.startswith(flag + "=") for token in command)
-        ):
-            raise ValidationError(
-                f"Provider {spec.name!r}: {executable} command must pass {flag} {value} "
-                "(and nothing else for that flag)"
-            )
-    missing = sorted(policy.required.difference(command))
-    if missing:
-        raise ValidationError(
-            f"Provider {spec.name!r}: {executable} command must contain {', '.join(missing)}"
-        )
-    # A forbidden flag is refused both as "--flag value" and as "--flag=value".
-    bad = sorted(
-        token
-        for token in command
-        if token in policy.forbidden or token.partition("=")[0] in policy.forbidden
-    )
-    if bad:
-        raise ValidationError(
-            f"Provider {spec.name!r}: {executable} command may not contain {', '.join(bad)}"
-        )
+    if policy is not None:
+        _check_policy(spec.name, executable, command, policy)
 
 
 class ProviderRegistry:

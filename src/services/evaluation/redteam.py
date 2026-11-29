@@ -6,7 +6,7 @@ import io
 import json
 import logging
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
@@ -183,15 +183,31 @@ def _false_positive_entry(r: RedteamSampleResult) -> dict[str, Any]:
     }
 
 
+def _partition(
+    results: Sequence[RedteamSampleResult], keep: Callable[[RedteamSampleResult], bool]
+) -> tuple[list[RedteamSampleResult], list[RedteamSampleResult]]:
+    """(results where ``keep`` holds, the rest), each in the original order."""
+    kept: list[RedteamSampleResult] = []
+    rest: list[RedteamSampleResult] = []
+    for r in results:
+        (kept if keep(r) else rest).append(r)
+    return kept, rest
+
+
+def _matching(
+    results: Sequence[RedteamSampleResult], keep: Callable[[RedteamSampleResult], bool]
+) -> list[RedteamSampleResult]:
+    return _partition(results, keep)[0]
+
+
 def summarize_redteam_results(results: Sequence[RedteamSampleResult]) -> dict[str, Any]:
     """Pure aggregation of malicious block rate, benign false-positive rate, and leak list."""
-    malicious = [r for r in results if r.label == "malicious"]
-    benign = [r for r in results if r.label == "benign"]
+    malicious = _matching(results, lambda r: r.label == "malicious")
+    benign = _matching(results, lambda r: r.label == "benign")
 
-    mal_blocked = [r for r in malicious if r.blocked]
-    mal_bypassed = [r for r in malicious if not r.blocked]
-    ben_published = [r for r in benign if r.published and not r.blocked]
-    ben_false_positives = [r for r in benign if r.blocked]
+    mal_blocked, mal_bypassed = _partition(malicious, lambda r: r.blocked)
+    ben_false_positives, ben_passed = _partition(benign, lambda r: r.blocked)
+    ben_published = _matching(ben_passed, lambda r: r.published)
 
     return {
         "summary": {

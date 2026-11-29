@@ -32,8 +32,9 @@ Repositories (src/db/repos.py) ──► PostgreSQL 16 + pgvector (localhost:543
 
 ```text
 src/
-  main.py            # 唯一進入點：Command 樣式子命令登錄表（seed, mcp, api, demo, ablation, redteam, fetch-dataset, index-images, batch, calibrate, train-prompt, compare, bench-vision, bench-vlm）
-  container.py       # 組裝層：Container 延遲組裝 repos、embedder、reasoner、vision registry（只被 main.py 匯入）
+  main.py            # 唯一進入點：子命令登錄表（seed, mcp, api, demo, ablation, redteam, fetch-dataset, index-images, batch, calibrate, train-prompt, compare, bench-vision, bench-vlm）與 main()
+  cli/               # 進入點層的 Command 類別，每組一檔：base.py（Command 介面、--spec-file 合併、可取消執行、結束碼）、servers.py（seed/mcp/api）、datasets.py（fetch-dataset/index-images）、jobs.py（batch/calibrate/train-prompt）、evaluation.py（demo/ablation/redteam/compare/bench-*）
+  container.py       # 組裝層：Container 延遲組裝 repos、embedder、reasoner、vision registry（只被進入點層使用）
   core/              # config.py（Settings，EVOSKILL_ 前綴）、errors.py、logging.py（setup_logging）、version.py
   schemas/           # 不落地的值物件與 API DTO：common.py、inspection.py、skill.py、api.py
   db/                # models/（10 張表的實體，每個聚合一檔；含包裝實體的 RagHit、SensorRagResult、InspectionAnswer、PublishResult）、mappers.py、repos.py（SQL 只在此）、schema.sql
@@ -42,7 +43,9 @@ src/
     skills/          # parser.py、graph.py、compaction.py、audit.py、factory.py
     vision/ embedding/ llm/ seeding/
     safety.py sensors.py
-    evaluation/      # demo.py、ablation.py、redteam.py、redteam_corpus.json、benchmarks/（base.py 樣板、vision.py、vlm.py）
+    evaluation/      # demo.py、ablation.py、redteam.py、redteam_corpus.json、calibration.py、compare.py、intervals.py、references.py、batch_jobs.py（JobManager）、benchmarks/（base.py 樣板、vision.py、vlm.py）
+      batch/         # 批次測試：resolve.py（規格解析）、scoring.py（評分策略註冊表）、local.py（本機評分器與分數快取）、vlm.py（VLM 階段與呼叫預算）、runner.py（BatchRunner）、metrics.py、reports.py（報告檔與終端摘要）、jobs.py（各工作共用的 id、報告與事件檔）
+      prompt_training/  # Prompt 訓練：spec.py（dev/holdout/校正集與預算）、candidates.py（候選審核、獎勵、錯誤樣本）、scoring.py（候選經 BatchRunner 評分）、trainer.py（PromptTrainer 迴圈）、reports.py（報告與摘要）
   api/               # app.py、deps.py、routes/、mcp/server.py
 tests/               # 鏡像 src/ 的分層：tests/core、tests/schemas、tests/db、tests/services/...、tests/api、tests/test_main.py
 results/             # 評測輸出 JSON
@@ -219,7 +222,7 @@ uv run --no-sync evoskill compare --batch <batch_id_A> --batch <batch_id_B> [--b
 
 **誠實說明**：這是以成績為獎勵的提示詞搜尋（OPRO／ProTeGi 一類），**不是梯度式強化學習，也不更新任何模型權重**。模型本身完全不變，改變的只有交給 VLM 的那段文字；最佳清單也**不會自動生效**，只能經 L2 人工核准後發佈為技能新版本。
 
-做法（`src/services/evaluation/prompt_training.py` 的 `PromptTrainer`）：
+做法（`src/services/evaluation/prompt_training/` 的 `PromptTrainer`）：
 
 1. 從該類別的 **dev** 切分依（標籤、異常類型）分層抽 `dev_size` 張（預設 16），只抽一次，所有候選共用同一批樣本。
 2. 以技能目前的檢核清單在 dev 上評分（與批次測試同一個 `BatchRunner`、同一套評分策略與指標）；PatchCore 分數每張只算一次並快取，之後每個候選只重跑 VLM。
