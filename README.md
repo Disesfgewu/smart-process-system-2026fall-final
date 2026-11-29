@@ -45,15 +45,16 @@ src/
     llm/             # providers.py（ProviderRegistry、LlmSelectionStore）、command_policy.py（命令範本的佔位符與 CommandPolicy 檢查）、router.py（CliLlmRouter）、vlm_response.py（回應解析）、decision.py、observations.py（ObservationCache）
       reasoner/      # base.py（Reasoner 協定、VisualCheckMeter）、wording.py（判定用語與證據敘述）、rule.py（RuleReasoner）、prompts.py（所有提示詞建構；快取鍵依賴其文字）、llm.py（LlmReasoner）、switchable.py（SwitchableReasoner、pin_reasoner）、factory.py（get_reasoner）
     vision/ embedding/
+    datasets/        # catalog.py（DatasetCatalog）、process_map.py（製程↔資料集類別對應，讀 config/process_datasets.json）、references.py（參考圖策略 fixed／nearest，與線上最近鄰查詢 OnlineNearestReference）、embeddings.py、splits.py、download.py、mvtec_loco.py
     seeding/         # seeder.py（seed 流程、文件分塊、基礎技能、manifest）、_io.py（下載與影像共用函式）
       sources/       # 每個資料來源一檔：base.py（DatasetSource 協定、DEFAULT_SEED、allocate_slice_counts）、tl_caxton.py（TlCaxtonSource）、mvtec_loco.py（MvtecLocoSource）；__init__.py 的 SOURCES 登錄表
     safety.py sensors.py
-    evaluation/      # demo.py、ablation.py、redteam.py（語料、隔離資料庫、執行）、redteam_summary.py（結果模型、彙總、終端摘要）、redteam_corpus.json、calibration.py、compare.py、intervals.py、references.py、benchmarks/（base.py 樣板；vision.py（VisionBenchmark、build_methods）、vision_datasets.py、vision_methods.py（介面、模板比對、PatchCore）、vision_dinov2.py（DINOv2 方法）；vlm.py（run_evaluation、CLI 與對外名稱）、vlm_benchmark.py（VlmBenchmark）、vlm_prompts.py（資料模型與提示策略）、vlm_sampling.py（抽樣與防洩漏檢查）、vlm_clients.py（VLM 用戶端、單樣本評估、指標）、vlm_patchcore.py（PatchCore 評分、V3 裁切、基準列））
+    evaluation/      # demo.py、ablation.py、redteam.py（語料、隔離資料庫、執行）、redteam_summary.py（結果模型、彙總、終端摘要）、redteam_corpus.json、calibration.py、compare.py、intervals.py、benchmarks/（base.py 樣板；vision.py（VisionBenchmark、build_methods）、vision_datasets.py、vision_methods.py（介面、模板比對、PatchCore）、vision_dinov2.py（DINOv2 方法）；vlm.py（run_evaluation、CLI 與對外名稱）、vlm_benchmark.py（VlmBenchmark）、vlm_prompts.py（資料模型與提示策略）、vlm_sampling.py（抽樣與防洩漏檢查）、vlm_clients.py（VLM 用戶端、單樣本評估、指標）、vlm_patchcore.py（PatchCore 評分、V3 裁切、基準列））
       batch/         # 批次測試：resolve.py（規格解析）、scoring.py（評分策略註冊表）、local.py（本機評分器與分數快取）、vlm.py（VLM 階段與呼叫預算）、runner.py（BatchRunner）、metrics.py、reports.py（報告檔與終端摘要）、jobs.py（各工作共用的 id、報告與事件檔）
       jobs/          # 工作子行程：base.py（JobKind 策略介面、工作紀錄）、batch.py／training.py／calibration.py（各工作種類）、manager.py（JobManager：子行程生命週期、事件檔追蹤、SSE 重播；JOB_KINDS 登錄表）
       prompt_training/  # Prompt 訓練：spec.py（dev/holdout/校正集與預算）、candidates.py（候選審核、獎勵、錯誤樣本）、scoring.py（候選經 BatchRunner 評分）、trainer.py（PromptTrainer 迴圈）、reports.py（報告與摘要）
   api/               # app.py、deps.py、routes/、mcp/
-    mcp/             # audit.py（稽核裝飾器）、server/：app.py（build_server 組裝與相依注入）、common.py（ToolDeps、UUID 解析、風險閘門、L2 Elicitation）、locate.py（oneshot_visual_locate）、sensor_rag.py（query_sensor_and_rag）、publish.py（distill_and_publish_skill）、ticket.py（open_maintenance_ticket）、resources.py（skill:// 資源）
+    mcp/             # audit.py（稽核裝飾器）、server/：app.py（build_server 組裝與相依注入）、common.py（ToolDeps、UUID 解析、風險閘門、L2 Elicitation）、locate.py（oneshot_visual_locate；對應到資料集類別時附最近鄰良品參考）、sensor_rag.py（query_sensor_and_rag）、publish.py（distill_and_publish_skill）、ticket.py（open_maintenance_ticket）、resources.py（skill:// 資源）
 tests/               # 鏡像 src/ 的分層：tests/core、tests/schemas、tests/db、tests/services/...、tests/api、tests/test_main.py
 results/             # 評測輸出 JSON
 logs/app.log         # 預設日誌檔（已列入 .gitignore）
@@ -152,7 +153,7 @@ uv run evoskill demo
 - 上方摘要：總數、各類別、各切分（含良品／瑕疵）、各異常類型，以及已在 seed 切片中的張數。
 - 篩選列：類別、切分（train／dev／holdout）、標籤（良品／瑕疵）、異常類型（無／邏輯／結構）；縮圖每頁 48 張，以「上一頁／下一頁」翻頁（縮圖優先使用 `resized_512/` 的縮小版）。
 - 每張縮圖標示切分、標籤、異常類型與「seed 切片」；點縮圖可放大看原圖。
-- 「匯入為待測」：以既有上傳流程建立 `pending` 的待測批次（`asset_code` 為 `dataset:<資料集>:<sample_id>`，splicing_connectors 的 `process_type` 為 `assembly`，其他類別為 `assembly-<category>`），完成後自動切回「檢驗」並選取該批次。重複匯入同一張會回到既有批次，不會再建一筆。
+- 「匯入為待測」：以既有上傳流程建立 `pending` 的待測批次（`asset_code` 為 `dataset:<資料集>:<sample_id>`，splicing_connectors 的 `process_type` 為 `assembly`，其他類別為 `assembly-<category>`；對應表只有一份，在 `config/process_datasets.json`，線上複判也用它反查類別），完成後自動切回「檢驗」並選取該批次。重複匯入同一張會回到既有批次，不會再建一筆。
 
 API：`GET /api/datasets`（摘要）、`GET /api/datasets/{name}/samples`（`limit` ≤ 200、`offset`，可篩選 `category`／`split`／`label`／`anomaly_kind`）、`GET /api/datasets/{name}/samples/{sample_id}/image?variant=original|thumb`（只提供資料集根目錄內、副檔名為影像的檔案）、`POST /api/datasets/{name}/samples/{sample_id}/import`。`sample_id` 由路徑組成，例如 `splicing_connectors-test-logical_anomalies-000`，重掃也不變。
 
@@ -289,9 +290,13 @@ uv run evoskill train-prompt --spec-file my_training.json --events-file my_train
 - `prompt_version`：判讀提示詞版本（目前 `vc-1`）；
 - `reference_id`：`fixed` 是那張固定參考圖的 SHA-256（改 `sample_seed` 會換參考圖，也就換範圍）；`nearest` 是參考池全部影像雜湊與嵌入模型（DINOv2）合起來的摘要。
 
-所以兩個技能清單文字相同但範本不同、或固定參考圖不同時，不會共用門檻。這三個欄位之前的資料列由 `ensure_schema` 自動補上空欄（不刪資料），仍可在 `/api/calibrations` 與前端列出（`scope.legacy` 為 true，前端標示「舊範圍，需重新校正」），但新範圍不會命中它們，需重新校正。新增 `scorer` 欄位前的資料列，`ensure_schema` 會自動補上 `vlm`。批次查 VLM 校正時另以類別篩選（通用清單跨類別共用，一類的門檻不會套到另一類），所以 `calibrated` 批次需為單一類別；線上複判不分類別，與先前相同。
+所以兩個技能清單文字相同但範本不同、或固定參考圖不同時，不會共用門檻。這三個欄位之前的資料列由 `ensure_schema` 自動補上空欄（不刪資料），仍可在 `/api/calibrations` 與前端列出（`scope.legacy` 為 true，前端標示「舊範圍，需重新校正」），但新範圍不會命中它們，需重新校正。新增 `scorer` 欄位前的資料列，`ensure_schema` 會自動補上 `vlm`。批次查 VLM 校正時另以類別篩選（通用清單跨類別共用，一類的門檻不會套到另一類），所以 `calibrated` 批次需為單一類別；線上複判用最近鄰參考時同樣以該參考所屬類別篩選。
 
-**判讀快取**：批次、Prompt 訓練與線上複判的 VLM 呼叫一律經 `ObservationCache`。相同輸入直接取用快取，不呼叫模型、不佔 VLM 呼叫上限；呼叫失敗或無法解析的回答不寫快取。線上複判（harness）在該技能清單、目前模型、所示範本與所示參考圖（`fixed`）都相同的校正存在時改用 `calibrated` 判定，否則維持 `raw`。
+**判讀快取**：批次、Prompt 訓練與線上複判的 VLM 呼叫一律經 `ObservationCache`。相同輸入直接取用快取，不呼叫模型、不佔 VLM 呼叫上限；呼叫失敗或無法解析的回答不寫快取。線上複判（harness）與批次走同一條路徑：
+
+1. MCP `oneshot_visual_locate` 依 `config/process_datasets.json` 把工作階段的 `process_type` 對應到資料集類別（例如 `assembly` → `mvtec-loco/splicing_connectors`、`assembly-<類別>` → `mvtec-loco/<類別>`），在 MCP 行程用 DINOv2 嵌入待測圖，於該類別參考池（全部已建索引時）取 cosine 最接近的良品（內容與待測圖相同者除外），回傳選填欄位 `reference`：`sample_id`、`image_uri`、`reference_id`（參考池影像雜湊＋嵌入模型的摘要，與批次 `nearest` 範圍鍵相同）、類別與相似度。對應不到、類別參考池尚未建索引，或查詢失敗時不回傳此欄位，工具輸出與先前完全相同；API 行程不載入 torch。
+2. Harness 有 `reference` 時以該圖當 VLM 參考圖，並以 `VisualInputs(nearest, reference_id)`＋類別呼叫與批次共用的 `latest_vlm_calibration` 查校正；命中就用 `calibrated`（`anomaly_score > 門檻`），否則 `raw`。沒有 `reference`（舊版 MCP、非資料集製程）時維持原行為：參考圖為同製程第一張良品工作階段（`fixed`），只有範圍完全相同的校正才會命中。
+3. 每次有回答的複判都寫一筆稽核（`tool` 為 `vlm_recheck`，L0）：所用參考 `sample_id`、參考圖策略、判定規則、門檻、校正 id、VLM 回答與是否命中；同樣的內容在 `node_finished` 事件的 `locate.reference`／`locate.visual_decision`。前端證據畫布的 VLM 複判區顯示參考圖縮圖與「判定：校正門檻 0.070（良品校正）」或「判定：模型是非」。
 
 **校正（`good_max`）**：只對校正集良品跑 VLM（不需任何瑕疵標註），取最高的 `anomaly_score` 當門檻。dev 結果只用於設計，門檻只來自校正集。
 
@@ -350,6 +355,7 @@ uv run evoskill batch --category splicing_connectors --split dev --limit 6 --str
 | `EVOSKILL_REASONER` | `rule` | 推理器策略：`rule`（離線模板）或 `llm`（`CliLlmRouter`） |
 | `EVOSKILL_PROVIDERS_CONFIG` | `config/providers.json` | LLM 供應商登錄表（納入版控；`reasoner=llm` 時讀取） |
 | `EVOSKILL_LLM_SELECTION_FILE` | `config/llm_selection.json` | 前端切換後的目前選擇（自動寫入，已列入 `.gitignore`） |
+| `EVOSKILL_PROCESS_DATASETS_FILE` | `config/process_datasets.json` | 製程↔資料集類別對應（納入版控）：資料集匯入依它命名 `process_type`，線上定位依它找最近鄰良品參考池 |
 | `EVOSKILL_LLM_PROVIDER` | 空值 | 選填：覆寫啟動時的供應商（`agy`、`claude`）；換供應商時其餘欄位取該供應商預設 |
 | `EVOSKILL_LLM_COMPLEX_MODEL` | 空值 | 選填：覆寫啟動時的複雜任務模型（須在登錄表內） |
 | `EVOSKILL_LLM_SIMPLE_MODEL` | 空值 | 選填：覆寫啟動時的簡單任務模型（須在登錄表內） |
@@ -687,6 +693,7 @@ uv run --extra patchcore evoskill bench-vlm --categories splicing_connectors --n
 - **TL-Caxton 感測欄位單一且與標註耦合**：資料集僅提供 `flow_rate_pct` 一項感測欄位，且該資料集的良品／瑕疵標籤本身即依流量區間定義。
 - **黑名單掃描並非絕對防線**：`skills.audit()` 以正則與規則黑名單實作，無法窮舉所有變形攻擊；真正的安全防線為 L2 人工核准檢視 `SKILL.md` 全文。
 - **無身分驗證與本機限定**：FastAPI 與 FastMCP 皆無登入與權限控制，預設僅綁定 `127.0.0.1`；PostgreSQL 容器也只綁 `127.0.0.1:5433`，且使用開發用預設帳密，請勿直接暴露於公網。
+- **線上最近鄰參考的前提**：只有對應到資料集類別、且該類別參考池已全部 `index-images` 的製程才會附最近鄰參考；第一次查詢會在 MCP 行程載入 DINOv2（約數秒），之後每次定位多一次 CPU 嵌入。上傳影像的拍攝條件與資料集不同時，最近鄰與校正門檻都不保證適用；校正範圍不含待測圖本身，所以門檻是否合用仍取決於校正集是否代表線上影像。
 - **Run 狀態僅存於行程記憶體**：進行中的 SSE 事件佇列與 L2 待核准狀態保存於 API 行程記憶體中，重啟服務即失效。
 
 ### 未納入／後續

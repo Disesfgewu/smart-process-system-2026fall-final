@@ -47,6 +47,7 @@ from src.schemas.llm import ModelIdentity
 from src.schemas.skill import SkillSpec
 from src.services.datasets import CALIBRATION_SIZE, DatasetCatalog, assign_train_roles
 from src.services.datasets.embeddings import index_images
+from src.services.datasets.references import FixedReference, NearestReference
 from src.services.embedding import HashEmbedder
 from src.services.evaluation.batch import BatchRunner, resolve_batch, select_samples
 from src.services.evaluation.calibration import (
@@ -56,7 +57,6 @@ from src.services.evaluation.calibration import (
     resolve_calibration,
 )
 from src.services.evaluation.jobs import JobManager
-from src.services.evaluation.references import FixedReference, NearestReference
 from src.services.inspection import Harness
 from src.services.llm import RuleReasoner
 from src.services.llm.decision import (

@@ -12,7 +12,9 @@ from pydantic import Field, StrictBool, StrictStr, field_validator, model_valida
 from src.schemas.common import (
     ApprovalKind,
     BBox,
+    DecisionPolicy,
     Metric,
+    ReferencePolicy,
     RiskLevel,
     RunEventType,
     SessionStatus,
@@ -81,21 +83,51 @@ class VisualCheckResult(_FrozenModel):
         return self.confidence if self.defect else 1.0 - self.confidence
 
 
+class ReferenceMatch(_FrozenModel):
+    """The good image a VLM re-check is shown: the ``nearest`` reference-pool image.
+
+    The locate tool picks it in the dataset category the session's process maps to;
+    ``reference_id`` is that pool's identity exactly as a batch's calibration scope names it.
+    """
+
+    policy: ReferencePolicy = ReferencePolicy.NEAREST
+    dataset: str
+    category: str
+    sample_id: str
+    image_uri: str
+    reference_id: str
+    similarity: float
+
+
+class VisualCheckDecision(_FrozenModel):
+    """How the VLM re-check answer became a call: rule, threshold, calibration, reference."""
+
+    policy: DecisionPolicy
+    threshold: float
+    calibration_id: UUID | None = None
+    reference_policy: ReferencePolicy
+    reference_sample_id: str | None = None
+
+
 class LocateResult(_FrozenModel):
     """Visual evidence of one skill node.
 
-    ``bbox``/``score``/``overlay_uri``/``matched`` come from the MCP locate tool; the
-    harness enriches ``threshold``, ``backend``, ``visual_check`` and ``visual_check_hit``.
+    ``bbox``/``score``/``overlay_uri``/``matched`` come from the MCP locate tool, and
+    ``reference`` too when the process maps to an indexed dataset category (older servers
+    never send it); the harness enriches ``threshold``, ``backend``, ``visual_check``,
+    ``visual_check_hit`` and ``visual_decision``.
     """
 
     bbox: BBox | None
     score: float
     overlay_uri: str | None
     matched: bool
+    reference: ReferenceMatch | None = None
     threshold: float | None = None
     backend: str | None = None
     visual_check: VisualCheckResult | None = None
     visual_check_hit: bool = False
+    visual_decision: VisualCheckDecision | None = None
 
     @property
     def visual_hit(self) -> bool:

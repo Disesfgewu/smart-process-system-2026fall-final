@@ -14,6 +14,7 @@ from src.schemas.common import AnomalyKind, SampleLabel, SampleSplit, TrainRole
 from src.schemas.dataset import DatasetSummary, SampleRecord
 from src.services.datasets.base import DatasetAdapter, ImageVariant
 from src.services.datasets.mvtec_loco import MvtecLocoAdapter
+from src.services.datasets.process_map import DatasetCategory, ProcessDatasetMap
 from src.services.datasets.splits import (
     assign_splits,
     assign_train_roles,
@@ -45,9 +46,15 @@ class DatasetCatalog:
         adapters: Mapping[str, DatasetAdapter] | None = None,
         *,
         record_splits: bool = True,
+        processes: ProcessDatasetMap | None = None,
     ) -> None:
         self._settings = settings
         self._record_splits = record_splits
+        self._processes = (
+            processes
+            if processes is not None
+            else ProcessDatasetMap.load(settings.process_datasets_file)
+        )
         self._adapters: dict[str, DatasetAdapter] = (
             dict(adapters)
             if adapters is not None
@@ -179,7 +186,15 @@ class DatasetCatalog:
         return self.adapter(name).image_path(record.relative_path, variant)
 
     def process_type(self, record: SampleRecord) -> str:
-        return self.adapter(record.dataset).process_type(record.category)
+        """Inspection process_type used when this sample is imported."""
+        return self._processes.process_type(record.dataset, record.category)
+
+    def category_of(self, process_type: str) -> DatasetCategory | None:
+        """The catalogued dataset category a process_type maps to, or None."""
+        found = self._processes.category_of(process_type)
+        if found is None or found.dataset not in self._adapters:
+            return None
+        return found
 
 
 __all__ = ["ADAPTER_FACTORIES", "AdapterFactory", "DatasetCatalog"]

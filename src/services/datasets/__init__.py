@@ -8,6 +8,7 @@ from src.services.datasets.base import (
 )
 from src.services.datasets.catalog import ADAPTER_FACTORIES, DatasetCatalog
 from src.services.datasets.mvtec_loco import MvtecLocoAdapter
+from src.services.datasets.process_map import DatasetCategory, ProcessDatasetMap
 from src.services.datasets.splits import (
     CALIBRATION_SIZE,
     SPLIT_SEED,
@@ -23,8 +24,10 @@ __all__ = [
     "SPLIT_SEED",
     "DatasetAdapter",
     "DatasetCatalog",
+    "DatasetCategory",
     "ImageVariant",
     "MvtecLocoAdapter",
+    "ProcessDatasetMap",
     "ScannedSample",
     "SourceSplit",
     "assign_splits",

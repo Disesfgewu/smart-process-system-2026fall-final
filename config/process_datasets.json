@@ -1,0 +1,10 @@
+{
+  "datasets": {
+    "mvtec-loco": {
+      "process_prefix": "assembly-",
+      "process_by_category": {
+        "splicing_connectors": "assembly"
+      }
+    }
+  }
+}

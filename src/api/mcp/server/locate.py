@@ -17,7 +17,7 @@ from src.core.errors import ValidationError
 from src.db.models.detection import Detection
 from src.db.repos import Repositories
 from src.schemas.common import SessionStatus
-from src.schemas.inspection import LocateResult
+from src.schemas.inspection import LocateResult, ReferenceMatch
 from src.services.vision.base import draw_overlay
 
 MAX_VISUAL_REFERENCES = 16
@@ -37,6 +37,25 @@ def _collect_reference_images(
     ]
     good_sessions.sort(key=lambda sess: (sess.created_at, str(sess.session_id)))
     return tuple(storage_path(sess.image_uri, settings) for sess in good_sessions[:limit])
+
+
+def _find_reference(
+    deps: ToolDeps, process_type: str | None, query_path: Path
+) -> ReferenceMatch | None:
+    """The nearest good reference for the re-check; any lookup failure means none."""
+    if process_type is None:
+        return None
+    try:
+        return deps.references.find(process_type, query_path)
+    except Exception as exc:
+        logger.warning("Nearest reference lookup skipped for %s: %s", process_type, exc)
+        return None
+
+
+def _payload(result: LocateResult) -> dict[str, Any]:
+    """Tool output: the locate fields, plus ``reference`` only when one was found."""
+    exclude = {"visual_decision"} | ({"reference"} if result.reference is None else set())
+    return result.model_dump(mode="json", exclude=exclude)
 
 
 def register(server: FastMCP, deps: ToolDeps) -> None:
@@ -79,24 +98,29 @@ def register(server: FastMCP, deps: ToolDeps) -> None:
             references=references,
         )
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        reference = _find_reference(deps, process_type, query_path)
         logger.info(
             "oneshot_visual_locate asset=%s process=%s backend=%s n_refs=%d score=%.4f "
-            "matched=%s elapsed_ms=%.1f",
+            "matched=%s nearest=%s elapsed_ms=%.1f",
             session.asset_code if session is not None else "untracked",
             process_type or "default",
             type(backend).__name__,
             len(references),
             score,
             bbox is not None,
+            reference.sample_id if reference is not None else None,
             elapsed_ms,
         )
         if bbox is None:
-            return LocateResult(
-                bbox=None,
-                score=score,
-                overlay_uri=None,
-                matched=False,
-            ).model_dump(mode="json")
+            return _payload(
+                LocateResult(
+                    bbox=None,
+                    score=score,
+                    overlay_uri=None,
+                    matched=False,
+                    reference=reference,
+                )
+            )
 
         overlay_uri: str | None = None
 
@@ -121,9 +145,12 @@ def register(server: FastMCP, deps: ToolDeps) -> None:
                 overlay_path.unlink(missing_ok=True)
                 raise
 
-        return LocateResult(
-            bbox=bbox,
-            score=score,
-            overlay_uri=overlay_uri,
-            matched=True,
-        ).model_dump(mode="json")
+        return _payload(
+            LocateResult(
+                bbox=bbox,
+                score=score,
+                overlay_uri=overlay_uri,
+                matched=True,
+                reference=reference,
+            )
+        )

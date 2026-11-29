@@ -6,12 +6,14 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import Response
 
 from src.api.routes import ALL_ROUTERS
 from src.api.routes import batches as batch_routes
@@ -34,6 +36,17 @@ from src.services.inspection.harness import Harness
 from src.services.inspection.runs import DEFAULT_APPROVAL_TIMEOUT_SECONDS, RunManager
 from src.services.llm.providers import ProviderRegistry
 from src.services.llm.reasoner import Reasoner, SwitchableReasoner
+
+
+class _RevalidatedStaticFiles(StaticFiles):
+    """Frontend modules with ``Cache-Control: no-cache``: browsers revalidate (cheap 304s)
+    instead of running a heuristically cached, outdated module after an update."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 DEFAULT_FRONTEND_INDEX = FRONTEND_DIR / "index.html"
@@ -157,5 +170,9 @@ def create_app(
     app.include_router(training_routes.router)
     app.include_router(calibration_routes.router)
     app.include_router(llm_routes.router)
-    app.mount("/static", StaticFiles(directory=index_file.parent, check_dir=False), name="static")
+    app.mount(
+        "/static",
+        _RevalidatedStaticFiles(directory=index_file.parent, check_dir=False),
+        name="static",
+    )
     return app

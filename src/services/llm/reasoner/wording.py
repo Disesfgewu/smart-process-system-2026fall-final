@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 from src.db.models import InspectionAnswer
-from src.schemas.common import Verdict
-from src.schemas.inspection import LocateResult, MetricSummary, SensorSummary
+from src.schemas.common import DecisionPolicy, Verdict
+from src.schemas.inspection import (
+    LocateResult,
+    MetricSummary,
+    SensorSummary,
+    VisualCheckDecision,
+    VisualCheckResult,
+)
 
 VERDICT_LABELS: dict[Verdict, str] = {
     Verdict.INCONCLUSIVE: "無法判定",
@@ -58,6 +64,25 @@ _LOCATE_BACKEND_LABELS: dict[str, str] = {
 }
 
 
+# Per decision rule: how the re-check answer was judged, and why a VLM "defect" did not count.
+_DECISION_RULE_WORDING: dict[DecisionPolicy, str] = {
+    DecisionPolicy.RAW: "判定規則：模型是非（信心門檻 {threshold:.2f}）",
+    DecisionPolicy.CALIBRATED: (
+        "判定規則：校正門檻 {threshold:.3f}（良品校正；異常分數 {score:.3f}）"
+    ),
+}
+_DECISION_REJECT_WORDING: dict[DecisionPolicy, str] = {
+    DecisionPolicy.RAW: "視覺命中來源：無（VLM 判瑕疵但信心未達最低門檻，不採計）。",
+    DecisionPolicy.CALIBRATED: "視覺命中來源：無（VLM 判瑕疵但異常分數未超過校正門檻，不採計）。",
+}
+
+
+def _decision_line(decision: VisualCheckDecision, check: VisualCheckResult) -> str:
+    return _DECISION_RULE_WORDING[decision.policy].format(
+        threshold=decision.threshold, score=check.anomaly_score
+    )
+
+
 def describe_visual_evidence(det: LocateResult) -> list[str]:
     """Return the evidence-summary lines for one visual node (shared by every Reasoner).
 
@@ -82,23 +107,29 @@ def describe_visual_evidence(det: LocateResult) -> list[str]:
         )
     else:
         locate_line = f"{prefix}：未命中（score={det.score:.3f}）"
-    lines = [locate_line]
-
     check = det.visual_check
-    if check is not None:
-        judgement = "瑕疵" if check.defect else "良品"
-        lines.append(
-            f"VLM 複判（{check.backend}）：判定為{judgement}"
-            f"（信心 {check.confidence:.2f}）：{check.reason or '未提供理由'}"
-        )
-        if det.matched:
-            lines.append("視覺命中來源：定位命中。")
-        elif det.visual_check_hit:
-            lines.append("視覺命中來源：定位未命中，由 VLM 複判觸發命中。")
-        elif check.defect:
-            lines.append("視覺命中來源：無（VLM 判瑕疵但信心未達最低門檻，不採計）。")
-        else:
-            lines.append("視覺命中來源：無（定位未命中，VLM 複判亦未判為瑕疵）。")
+    return [locate_line, *(_describe_recheck(det, check) if check is not None else [])]
+
+
+def _describe_recheck(det: LocateResult, check: VisualCheckResult) -> list[str]:
+    """The VLM re-check lines: its answer, the decision rule, and the visual-hit source."""
+    judgement = "瑕疵" if check.defect else "良品"
+    lines = [
+        f"VLM 複判（{check.backend}）：判定為{judgement}"
+        f"（信心 {check.confidence:.2f}）：{check.reason or '未提供理由'}"
+    ]
+    decision = det.visual_decision
+    if decision is not None:
+        lines.append(_decision_line(decision, check))
+    if det.matched:
+        lines.append("視覺命中來源：定位命中。")
+    elif det.visual_check_hit:
+        lines.append("視覺命中來源：定位未命中，由 VLM 複判觸發命中。")
+    elif check.defect:
+        policy = decision.policy if decision is not None else DecisionPolicy.RAW
+        lines.append(_DECISION_REJECT_WORDING[policy])
+    else:
+        lines.append("視覺命中來源：無（定位未命中，VLM 複判亦未判為瑕疵）。")
     return lines
 
 

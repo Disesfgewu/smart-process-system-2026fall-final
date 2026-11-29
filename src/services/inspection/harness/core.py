@@ -72,7 +72,7 @@ class Harness:
         self._reasoner = reasoner
         self._embedder = embedder
         self._client = McpToolClient(settings, connect, client_name_prefix)
-        self._recheck = VisualRecheck(settings, repo)
+        self._recheck = VisualRecheck(settings, repo, self._client.client_name)
         self._nodes = SkillNodeRunner(settings, self._client, self._recheck)
         self._publisher = SkillPublisher(self._client, repo)
 

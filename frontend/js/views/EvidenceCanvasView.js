@@ -153,15 +153,62 @@ export class EvidenceCanvasView {
       vlmHead.appendChild(el("span", "", "信心 " + formatNum(check.confidence, 2)));
       rows.push(vlmHead);
       rows.push(el("p", "citation-text", "理由：" + String(check.reason || "未提供")));
+      rows.push(...this.recheckBasisRows(locate.reference, locate.visual_decision));
     }
 
+    const decision = locate.visual_decision;
     let source = "無（未命中）";
     if (locate.matched) source = "定位命中";
     else if (locate.visual_check_hit) source = "VLM 複判觸發命中";
-    else if (check && check.defect) source = "無（VLM 信心未達門檻）";
+    else if (check && check.defect)
+      source =
+        decision && decision.policy === "calibrated"
+          ? "無（異常分數未超過校正門檻）"
+          : "無（VLM 信心未達門檻）";
     rows.push(el("p", "citation-text", "視覺命中來源：" + source));
 
     box.replaceChildren(...rows);
     box.style.display = "block";
   }
+
+  // The good image the VLM compared with and the rule that turned its answer into a call.
+  recheckBasisRows(reference, decision) {
+    const rows = [];
+    if (reference) {
+      const figure = el("div", "recheck-reference");
+      const img = el("img", "recheck-reference-img");
+      img.src = storageUrl(reference.image_uri);
+      img.alt = "最近鄰良品參考圖";
+      figure.appendChild(img);
+      figure.appendChild(
+        el(
+          "span",
+          "citation-text",
+          "參考圖（最近鄰良品）：" +
+            reference.category +
+            " / " +
+            reference.sample_id +
+            "，相似度 " +
+            formatNum(reference.similarity, 3)
+        )
+      );
+      rows.push(figure);
+    } else if (decision) {
+      rows.push(el("p", "citation-text", "參考圖：同製程第一張良品（固定）"));
+    }
+    if (decision) {
+      rows.push(el("p", "citation-text", "判定：" + decisionLabel(decision)));
+    }
+    return rows;
+  }
+}
+
+const DECISION_LABELS = Object.freeze({
+  calibrated: (d) => "校正門檻 " + formatNum(d.threshold, 3) + "（良品校正）",
+  raw: (d) => "模型是非（信心門檻 " + formatNum(d.threshold, 2) + "）",
+});
+
+function decisionLabel(decision) {
+  const label = DECISION_LABELS[decision.policy];
+  return label ? label(decision) : String(decision.policy);
 }

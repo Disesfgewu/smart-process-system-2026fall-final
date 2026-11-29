@@ -11,7 +11,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 
-from src.core.errors import NotFoundError
+from src.core.errors import NotFoundError, ValidationError
 from src.db.models import (
     CalibrationScope,
     ImageEmbedding,
@@ -96,6 +96,24 @@ def test_upsert_is_idempotent_and_nearest_stays_in_the_pool(vlm_repo: Repositori
     assert hits[0][1] > hits[1][1] and math.isclose(hits[0][1], 0.9 / math.sqrt(0.82), rel_tol=1e-5)
     with pytest.raises(NotFoundError, match="index-images"):
         vlm_repo.nearest_images("ds", "missing", MODEL, pool)
+
+
+def test_nearest_to_an_unindexed_vector_stays_in_the_pool(vlm_repo: Repositories) -> None:
+    """An online query image has no row: its vector is searched directly, pool only."""
+    vlm_repo.upsert_image_embeddings(
+        [
+            (_emb("pool-near"), _vec(0.9, 0.1)),
+            (_emb("pool-far"), _vec(0.0, 1.0)),
+            (_emb("outside-closest"), _vec(1.0, 0.01)),
+        ]
+    )
+    query = _vec(1.0, 0.0)
+    hits = vlm_repo.nearest_images_to_vector("ds", MODEL, query, ["pool-near", "pool-far"], k=2)
+    assert [sid for sid, _sim in hits] == ["pool-near", "pool-far"]
+    assert math.isclose(hits[0][1], 0.9 / math.sqrt(0.82), rel_tol=1e-5)
+    assert vlm_repo.nearest_images_to_vector("other", MODEL, query, ["pool-near"]) == []
+    with pytest.raises(ValidationError):
+        vlm_repo.nearest_images_to_vector("ds", MODEL, [1.0, 0.0], ["pool-near"])
 
 
 def test_hnsw_nearest_with_a_small_pool_among_many_rows(vlm_repo: Repositories) -> None:

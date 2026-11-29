@@ -19,6 +19,7 @@ from src.schemas.common import BatchStrategy, DecisionPolicy, TrainRole
 from src.schemas.dataset import SampleRecord
 from src.schemas.llm import ModelIdentity
 from src.services.datasets import DatasetCatalog
+from src.services.datasets.references import REFERENCE_SELECTORS, ReferenceSelector
 from src.services.evaluation.benchmarks.base import (
     deterministic_seed,
     select_patchcore_references,
@@ -27,12 +28,12 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PATCHCORE_NUM_REFERENCES,
     PATCHCORE_THRESHOLD,
 )
-from src.services.evaluation.references import REFERENCE_SELECTORS, ReferenceSelector
 from src.services.llm.decision import (
     DecisionRule,
     VisualInputs,
     calibration_scope,
     image_digest,
+    latest_vlm_calibration,
     make_decision_rule,
 )
 from src.services.skills import audit
@@ -313,7 +314,13 @@ def _resolve_decision(
             "decision 'calibrated' needs a single category and checklist for the batch"
         )
     (category,) = checklists
-    calibration = repo.latest_calibration(resolved.vlm_scope(category, identity), category)
+    calibration = latest_vlm_calibration(
+        repo,
+        checklists[category].checklist,
+        identity,
+        resolved.visual_inputs[category],
+        category,
+    )
     if calibration is not None:
         CalibrationImages.of_calibration(calibration, catalog).reject_overlap(resolved.samples)
     return make_decision_rule(spec.decision, settings, calibration)

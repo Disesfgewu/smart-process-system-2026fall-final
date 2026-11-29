@@ -9,11 +9,14 @@ from mcp.server.fastmcp import FastMCP
 
 from src.api.mcp.audit import make_audited_tool_boundary
 from src.api.mcp.server import locate, publish, resources, sensor_rag, ticket
-from src.api.mcp.server.common import ToolDeps
+from src.api.mcp.server.common import ReferenceFinder, ToolDeps
 from src.core.config import Settings
 from src.core.errors import ValidationError
 from src.db.repos import Repositories
+from src.services.datasets.catalog import DatasetCatalog
+from src.services.datasets.references import OnlineNearestReference
 from src.services.embedding.base import Embedder
+from src.services.vision.dinov2 import DinoV2Encoder
 from src.services.vision.registry import VisionRegistry
 
 # Registration order is the order of ``tools/list``.
@@ -34,8 +37,13 @@ def build_server(
     repo: Repositories,
     embedder: Embedder,
     vision: VisionRegistry | None = None,
+    references: ReferenceFinder | None = None,
 ) -> FastMCP:
-    """Create and configure the EvoSkill FastMCP server with injected dependencies."""
+    """Create and configure the EvoSkill FastMCP server with injected dependencies.
+
+    ``references`` defaults to the ``nearest`` lookup over the dataset catalog with DINOv2
+    (torch loads on the first lookup of an indexed category, in this process only).
+    """
     host, port, streamable_http_path = _parse_mcp_url(settings.mcp_url)
     server = FastMCP(
         name="evoskill",
@@ -49,6 +57,13 @@ def build_server(
         repo=repo,
         embedder=embedder,
         vision=vision if vision is not None else VisionRegistry(settings),
+        references=(
+            references
+            if references is not None
+            else OnlineNearestReference(
+                settings, DatasetCatalog(settings, record_splits=False), repo, DinoV2Encoder()
+            )
+        ),
         storage_root=settings.storage_dir.resolve(),
         publish_lock=asyncio.Lock(),
         audited=make_audited_tool_boundary(server, repo, settings),

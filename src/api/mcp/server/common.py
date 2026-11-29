@@ -7,7 +7,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID
 
 from mcp.server.elicitation import (
@@ -23,12 +23,19 @@ from src.core.config import Settings
 from src.core.errors import SafetyError, ValidationError
 from src.db.repos import Repositories
 from src.schemas.common import RiskLevel
+from src.schemas.inspection import ReferenceMatch
 from src.services.embedding.base import Embedder
 from src.services.safety import requires_approval, risk_of
 from src.services.vision.registry import VisionRegistry
 
 # Every tool module logs under the server's logger name, as the single-module server did.
 logger = logging.getLogger("src.api.mcp.server")
+
+
+class ReferenceFinder(Protocol):
+    """Finds the good reference image a session's VLM re-check is shown (None: none)."""
+
+    def find(self, process_type: str, query_path: Path) -> ReferenceMatch | None: ...
 
 
 @dataclass(frozen=True)
@@ -39,6 +46,7 @@ class ToolDeps:
     repo: Repositories
     embedder: Embedder
     vision: VisionRegistry
+    references: ReferenceFinder
     storage_root: Path
     publish_lock: asyncio.Lock
     audited: Callable[[Callable[..., Any]], Callable[..., Any]]

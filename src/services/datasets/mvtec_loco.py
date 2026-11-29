@@ -31,9 +31,6 @@ LABEL_DIRS: dict[str, tuple[SampleLabel, AnomalyKind]] = {
     "structural_anomalies": (SampleLabel.DEFECT, AnomalyKind.STRUCTURAL),
 }
 
-# The seed slice loads splicing_connectors as process_type "assembly"; keep imports aligned.
-PROCESS_TYPE_BY_CATEGORY: dict[str, str] = {MvtecLocoSource.CATEGORY: "assembly"}
-
 
 class MvtecLocoAdapter:
     """Scans the full local MVTec LOCO copy; seed overlap is read from the seed source cache."""
@@ -147,9 +144,6 @@ class MvtecLocoAdapter:
                 hashes.update(sha256_file(image) for image in list_images(label_dir))
         return frozenset(hashes)
 
-    def process_type(self, category: str) -> str:
-        return PROCESS_TYPE_BY_CATEGORY.get(category, f"assembly-{category}")
-
     def image_path(self, relative_path: str, variant: ImageVariant) -> Path:
         if variant is ImageVariant.THUMB:
             category, _, rest = relative_path.partition("/")
@@ -165,7 +159,6 @@ class MvtecLocoAdapter:
 __all__ = [
     "LABEL_DIRS",
     "MVTEC_LOCO_FULL_DIRNAME",
-    "PROCESS_TYPE_BY_CATEGORY",
     "THUMB_DIRNAME",
     "MvtecLocoAdapter",
 ]

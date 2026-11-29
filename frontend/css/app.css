@@ -853,6 +853,19 @@ tbody tr:last-child td {
   margin: 0;
 }
 
+.recheck-reference {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.img-frame .recheck-reference-img {
+  width: 120px;
+  max-height: none;
+  flex-shrink: 0;
+}
+
 @media (max-width: 1040px) {
   .workspace {
     grid-template-columns: 1fr;

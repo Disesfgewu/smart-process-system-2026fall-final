@@ -157,6 +157,26 @@ def calibration_scope(
     )
 
 
+class CalibrationStore(Protocol):
+    def latest_calibration(
+        self, scope: CalibrationScope, category: str | None = None
+    ) -> ScoreCalibration | None: ...
+
+
+def latest_vlm_calibration(
+    store: CalibrationStore,
+    checklist: str,
+    model: ModelIdentity,
+    inputs: VisualInputs,
+    category: str | None,
+) -> ScoreCalibration | None:
+    """The VLM calibration in force for this scope (on ``category`` when given).
+
+    The one lookup a batch's calibrated decision and the online re-check share.
+    """
+    return store.latest_calibration(calibration_scope(checklist, model, inputs), category)
+
+
 def local_calibration_scope(scorer_id: str) -> CalibrationScope:
     """The scope of a local scorer's calibration, e.g. ``patchcore:wrn50``."""
     return CalibrationScope(scorer=scorer_id)
@@ -172,6 +192,7 @@ __all__ = [
     "CALIBRATORS",
     "DECISION_RULES",
     "CalibratedDecision",
+    "CalibrationStore",
     "DecisionRule",
     "RawDecision",
     "VisualInputs",
@@ -179,6 +200,7 @@ __all__ = [
     "checklist_sha256",
     "good_max",
     "image_digest",
+    "latest_vlm_calibration",
     "local_calibration_scope",
     "make_decision_rule",
 ]

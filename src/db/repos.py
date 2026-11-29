@@ -253,7 +253,7 @@ _SQL_HNSW_ITERATIVE = "SET LOCAL hnsw.iterative_scan = strict_order"
 _SQL_NEAREST_IMAGES = """
 SELECT sample_id, 1.0 - (embedding <=> %s) AS similarity
 FROM image_embeddings
-WHERE dataset = %s AND model_id = %s AND sample_id = ANY(%s) AND sample_id <> %s
+WHERE dataset = %s AND model_id = %s AND sample_id = ANY(%s)
 ORDER BY embedding <=> %s ASC, sample_id ASC LIMIT %s
 """
 
@@ -693,14 +693,31 @@ class ImageEmbeddingRepository(BaseRepository):
                 raise NotFoundError(
                     f"No {model_id} embedding for {dataset}/{sample_id}; run index-images first"
                 )
-            query = row["embedding"]
-            cur.execute(_SQL_HNSW_ITERATIVE)
-            cur.execute(
-                _SQL_NEAREST_IMAGES,
-                (query, dataset, model_id, list(candidates), sample_id, query, k),
-            )
-            rows = cur.fetchall()
-        return [(r["sample_id"], float(r["similarity"])) for r in rows]
+            others = [c for c in candidates if c != sample_id]
+            return self._nearest(cur, dataset, model_id, row["embedding"], others, k)
+
+    def nearest_to_vector(
+        self,
+        dataset: str,
+        model_id: str,
+        vector: Sequence[float],
+        candidates: Sequence[str],
+        k: int = 1,
+    ) -> list[tuple[str, float]]:
+        """The k candidates closest to an image that is not indexed (an online query)."""
+        if k < 0:
+            raise ValidationError("k must be non-negative")
+        with self._cursor() as cur:
+            query = _as_vector(vector, IMAGE_DIM)
+            return self._nearest(cur, dataset, model_id, query, candidates, k)
+
+    @staticmethod
+    def _nearest(
+        cur: Any, dataset: str, model_id: str, query: Any, candidates: Sequence[str], k: int
+    ) -> list[tuple[str, float]]:
+        cur.execute(_SQL_HNSW_ITERATIVE)
+        cur.execute(_SQL_NEAREST_IMAGES, (query, dataset, model_id, list(candidates), query, k))
+        return [(r["sample_id"], float(r["similarity"])) for r in cur.fetchall()]
 
 
 class ObservationRepository(BaseRepository):
@@ -909,6 +926,16 @@ class Repositories(BaseRepository):
         k: int = 1,
     ) -> list[tuple[str, float]]:
         return self.image_embeddings.nearest(dataset, sample_id, model_id, candidates, k=k)
+
+    def nearest_images_to_vector(
+        self,
+        dataset: str,
+        model_id: str,
+        vector: Sequence[float],
+        candidates: Sequence[str],
+        k: int = 1,
+    ) -> list[tuple[str, float]]:
+        return self.image_embeddings.nearest_to_vector(dataset, model_id, vector, candidates, k=k)
 
     def get_observation(self, key: ObservationKey) -> VlmObservation | None:
         return self.observations.get(key)

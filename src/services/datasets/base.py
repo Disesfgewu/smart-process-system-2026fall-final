@@ -57,10 +57,6 @@ class DatasetAdapter(Protocol):
         """SHA-256 digests of dataset images already loaded into the seed slice."""
         ...
 
-    def process_type(self, category: str) -> str:
-        """Inspection process_type used when a sample of this category is imported."""
-        ...
-
     def image_path(self, relative_path: str, variant: ImageVariant) -> Path:
         """Return the file to serve for a sample (a resized copy for thumbnails if present)."""
         ...
