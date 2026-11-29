@@ -232,7 +232,10 @@ class VisualRecheck:
             rule.calibration_id,
             vlm_hit,
         )
-        self._audit(reasoner, session, spec, check, decision, vlm_hit)
+        try:
+            self._audit(reasoner, session, spec, check, decision, vlm_hit)
+        except Exception as exc:  # an L0 audit row must not cost the inspection its verdict
+            logger.error("VLM re-check audit write failed for skill %s: %s", spec.name, exc)
         return detection.model_copy(
             update={"visual_check": check, "visual_check_hit": vlm_hit, "visual_decision": decision}
         )

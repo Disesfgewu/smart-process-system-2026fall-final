@@ -393,6 +393,22 @@ async def test_harness_without_a_matching_calibration_uses_the_raw_rule(world) -
     assert "模型是非" in answer.text
 
 
+@pytest.mark.asyncio
+async def test_a_failed_recheck_audit_write_keeps_the_verdict(world, monkeypatch) -> None:
+    from src.services.inspection.harness.recheck import VisualRecheck
+
+    def _fail(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("audit table unavailable")
+
+    monkeypatch.setattr(VisualRecheck, "_audit", _fail)
+    world.calibrate(threshold=0.05)
+    answer, node = await _inspect(world, _IdentifiedVlm(result=_good(0.9)))
+
+    assert node["locate"]["visual_decision"]["policy"] == DecisionPolicy.CALIBRATED.value
+    assert answer.detection.visual_check_hit is True
+    assert _recheck_audits(world) == []
+
+
 class _OldLocateSession:
     """An MCP server from before the reference field: locate answers the old payload."""
 

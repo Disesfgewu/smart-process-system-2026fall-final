@@ -5,7 +5,7 @@
       "id": "COUP-345102f68453",
       "code": "coupling/concentration",
       "reason": "分層設計：服務層承載全部業務邏輯（檢驗、技能、視覺、LLM、評測、資料集），其下再分子套件",
-      "sha256": "34445bdcacbb4b5c390b0313317a1da83d9aa5a0eecff8380c8f2940c54e6253"
+      "sha256": "ea0309e4318cbbb6b912c887d48bfbd6162d66c9c5d7e523326996778785e184"
     },
     {
       "id": "COUP-d851f10bcaeb",
