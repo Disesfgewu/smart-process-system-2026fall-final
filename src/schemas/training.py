@@ -131,12 +131,17 @@ class CandidateResult(_FrozenModel):
 
 
 class TrainingReport(_FrozenModel):
+    """``best`` is the best candidate within the false-alarm cap; ``no_best_reason`` says why
+    there is none (every scored candidate, the initial one included, exceeded the cap), and
+    then only the initial checklist is checked on holdout (``holdout_best`` stays empty)."""
+
     training_id: str = Field(pattern=TRAINING_ID_PATTERN)
     spec: TrainingSpec
     status: BatchStatus
     initial: CandidateResult | None = None
     candidates: list[CandidateResult] = Field(default_factory=list)
     best: CandidateResult | None = None
+    no_best_reason: str | None = None
     holdout_initial: BatchMetrics | None = None
     holdout_best: BatchMetrics | None = None
     vlm_calls: int = 0
@@ -175,6 +180,7 @@ class TrainingSummary(_FrozenModel):
     holdout_best_reward: float | None
     n_candidates: int
     vlm_calls: int
+    no_best_reason: str | None = None
 
 
 class TrainingEvent(_FrozenModel):

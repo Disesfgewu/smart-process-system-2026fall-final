@@ -19,7 +19,10 @@ Calibrated decision: every candidate is first scored on the category's calibrati
 good only, its VLM calls count toward the training budget), its ``good_max`` threshold is stored
 in score_calibrations, and the candidate is scored on dev, and later on holdout, with that
 threshold. A false-alarm cap keeps a candidate whose dev good false-alarm rate exceeds it from
-becoming the best; such a candidate is scored and listed with the reason.
+becoming the best; such a candidate is scored and listed with the reason. The search parent
+(whose mistakes the next round rewrites) is the best, or the initial checklist while there is no
+eligible best; when none is eligible the report says so (``no_best_reason``) and only the initial
+checklist is checked on holdout.
 
 Modules: ``spec`` (split resolution and the VLM budget), ``candidates`` (vetting, reward key,
 mistakes), ``scoring`` (a candidate through BatchRunner), ``trainer`` (the loop) and
@@ -27,6 +30,7 @@ mistakes), ``scoring`` (a candidate through BatchRunner), ``trainer`` (the loop)
 """
 
 from src.services.evaluation.prompt_training.candidates import (
+    NO_ELIGIBLE_BEST,
     REJECT_BUDGET,
     REJECT_CALIBRATION,
     REJECT_DUPLICATE,
@@ -35,6 +39,7 @@ from src.services.evaluation.prompt_training.candidates import (
     collect_mistakes,
     false_alarm_excess,
     is_wrong,
+    no_best_reason,
     reward_key,
     vet_checklist,
 )
@@ -71,6 +76,7 @@ from src.services.evaluation.prompt_training.trainer import (
 )
 
 __all__ = [
+    "NO_ELIGIBLE_BEST",
     "PHASE_CALIBRATION",
     "PHASE_DEV",
     "PHASE_HOLDOUT",
@@ -96,6 +102,7 @@ __all__ = [
     "is_wrong",
     "list_training_reports",
     "new_training_id",
+    "no_best_reason",
     "read_training_report",
     "resolve_training_calibration",
     "resolve_training_split",

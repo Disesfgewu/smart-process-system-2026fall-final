@@ -249,3 +249,58 @@ def test_ensure_schema_migrates_a_pre_scorer_table_and_old_rows_still_match(
         with psycopg.connect(test_database_url, autocommit=True) as conn:
             conn.execute("DROP TABLE score_calibrations")
         vlm_repo.ensure_schema()
+
+
+def test_ensure_schema_adds_the_visual_input_columns_and_keeps_old_rows_as_legacy(
+    vlm_repo: Repositories, test_database_url: str
+) -> None:
+    """WO-038: a table without exemplar/prompt/reference columns gains them; old rows stay."""
+    row_id = uuid4()
+    with psycopg.connect(test_database_url, autocommit=True) as conn:
+        conn.execute("DROP TABLE score_calibrations")
+        conn.execute(
+            """
+            CREATE TABLE score_calibrations (
+                calibration_id uuid PRIMARY KEY,
+                scorer text NOT NULL DEFAULT 'vlm',
+                checklist_sha256 text,
+                provider text,
+                model_name text,
+                effort text,
+                reference_policy text CHECK (reference_policy IN ('fixed', 'nearest')),
+                method text NOT NULL CHECK (method IN ('good_max')),
+                threshold double precision NOT NULL CHECK (threshold >= 0 AND threshold <= 1),
+                dataset text NOT NULL,
+                category text NOT NULL,
+                sample_ids text[] NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT now()
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO score_calibrations VALUES "
+            "(%s, 'vlm', %s, 'claude', 'haiku', 'low', 'fixed', 'good_max', 0.15, 'ds', 'cat', "
+            "ARRAY['a'], now())",
+            (row_id, "7" * 64),
+        )
+    try:
+        vlm_repo.ensure_schema()
+        vlm_repo.ensure_schema()  # idempotent
+        (old,) = vlm_repo.list_calibrations()
+        assert old.calibration_id == row_id and old.scope.legacy
+        assert old.scope.exemplar_sha256 is None and old.scope.reference_id is None
+        new_scope = old.scope.model_copy(
+            update={"exemplar_sha256": "none", "prompt_version": "vc-1", "reference_id": "8" * 64}
+        )
+        assert not new_scope.legacy
+        assert vlm_repo.latest_calibration(new_scope) is None  # the old row is not a match
+        new = vlm_repo.add_calibration(_calibration(new_scope, 0.2, datetime.now(UTC)))
+        assert new.scope == new_scope and vlm_repo.latest_calibration(new_scope) == new
+        other = new_scope.model_copy(update={"reference_id": "9" * 64})
+        assert vlm_repo.latest_calibration(other) is None
+        assert vlm_repo.latest_calibration(old.scope) == old  # still readable as itself
+        assert len(vlm_repo.list_calibrations()) == 2
+    finally:
+        with psycopg.connect(test_database_url, autocommit=True) as conn:
+            conn.execute("DROP TABLE score_calibrations")
+        vlm_repo.ensure_schema()

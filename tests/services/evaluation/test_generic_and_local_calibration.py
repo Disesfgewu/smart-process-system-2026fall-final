@@ -8,11 +8,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+import httpx
 import pytest
 
+from src.api.app import create_app
 from src.core.config import Settings
 from src.core.errors import ValidationError
-from src.db.models import CalibrationScope, ScoreCalibration
+from src.db.models import NO_REFERENCE, CalibrationScope, ScoreCalibration
 from src.schemas.batch import GENERIC_CHECKLIST_NAME, BatchReport, BatchSpec
 from src.schemas.calibration import CalibrationSpec
 from src.schemas.common import (
@@ -29,14 +31,23 @@ from src.schemas.common import (
 from src.schemas.inspection import VisualCheckRequest, VisualCheckResult
 from src.schemas.llm import ModelIdentity
 from src.services.datasets import DatasetCatalog, ImageVariant
+from src.services.embedding import HashEmbedder
 from src.services.evaluation.batch import (
     PATCHCORE_SCORER_ID,
     BatchRunner,
     load_generic_checklist,
     resolve_batch,
+    select_samples,
 )
 from src.services.evaluation.calibration import CalibrationRunner, resolve_calibration
-from src.services.llm.decision import calibration_scope, local_calibration_scope
+from src.services.inspection import Harness
+from src.services.llm import RuleReasoner
+from src.services.llm.decision import (
+    VisualInputs,
+    calibration_scope,
+    checklist_sha256,
+    local_calibration_scope,
+)
 from src.services.llm.observations import ObservationCache
 from src.services.llm.reasoner import build_visual_check_prompt
 from src.services.vision.winclip import WINCLIP_SCORER_ID
@@ -206,7 +217,9 @@ def test_generic_calibration_is_scoped_to_its_category(env) -> None:
         ).run()
     )
     assert report.status is BatchStatus.COMPLETED and report.threshold == pytest.approx(0.2)
-    scope = calibration_scope(load_generic_checklist(settings), IDENTITY, ReferencePolicy.FIXED)
+    scope = resolved.vlm_scope(CATEGORY, IDENTITY)
+    assert scope.checklist_sha256 == checklist_sha256(load_generic_checklist(settings))
+    assert scope.exemplar_sha256 == NO_REFERENCE  # the generic checklist shows no exemplar
     assert repo.latest_calibration(scope, CATEGORY) is not None
     calibrated = BatchSpec(
         categories=[CATEGORY],
@@ -319,7 +332,11 @@ def test_calibration_scope_validates_scorer_fields_and_old_vlm_scopes_still_matc
         {"checklist_sha256": "b" * 64, "model": IDENTITY.model_dump(), "reference_policy": "fixed"}
     )
     assert old.scorer == "vlm"
-    assert calibration_scope("x", IDENTITY, ReferencePolicy.FIXED).scorer == "vlm"
+    inputs = VisualInputs(
+        exemplar_sha256=NO_REFERENCE, reference_policy=ReferencePolicy.FIXED, reference_id="c" * 64
+    )
+    assert calibration_scope("x", IDENTITY, inputs).scorer == "vlm"
+    assert old.legacy and not calibration_scope("x", IDENTITY, inputs).legacy
     repo = InMemoryRepository()
     row = ScoreCalibration(
         calibration_id=uuid4(),
@@ -335,3 +352,43 @@ def test_calibration_scope_validates_scorer_fields_and_old_vlm_scopes_still_matc
     assert repo.latest_calibration(old) == row  # the harness looks up without a category
     assert repo.latest_calibration(old, CATEGORY) == row
     assert repo.latest_calibration(old, "pushpins") is None
+
+
+# --- WO-038: a calibrated batch may not evaluate its calibration images ---------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("strategy", ["patchcore", "winclip"])
+async def test_api_calibrated_local_batch_on_train_good_is_422_with_the_overlap(
+    env, strategy: str
+) -> None:
+    settings, catalog, repo = env
+    harness = Harness(settings, repo, RuleReasoner(), HashEmbedder())
+    app = create_app(settings, repo, harness, dataset_catalog=catalog)
+    transport = httpx.ASGITransport(app=app)
+    body = {
+        "categories": [CATEGORY],
+        "splits": ["train"],
+        "labels": ["good"],
+        "strategy": strategy,
+        "decision": "calibrated",
+    }
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/api/batches", json=body)
+        assert resp.status_code == 422, resp.text
+        assert "20 of the 60 evaluated samples overlap" in resp.json()["error"]["message"]
+    assert not repo.calibrations
+    # The raw decision has no calibration set: the same images resolve (no overlap check).
+    raw = BatchSpec.model_validate({**body, "decision": "raw", "limit": 5})
+    assert resolve_batch(raw, catalog, repo, settings).calibration_samples == ()
+
+
+def test_calibrated_local_batch_rejects_a_content_twin_of_a_calibration_image(env) -> None:
+    settings, catalog, repo = env
+    calibration = catalog.train_good("mvtec-loco", CATEGORY, TrainRole.CALIBRATION)
+    spec = BatchSpec(categories=[CATEGORY], decision=DecisionPolicy.CALIBRATED)
+    dev = select_samples(catalog.records("mvtec-loco"), spec)
+    twin = dev[0].model_copy(update={"sha256": calibration[0].sha256})
+    with pytest.raises(ValidationError, match=r"1 of the \d+ evaluated samples overlap"):
+        resolve_batch(spec, catalog, repo, settings, samples=[twin, *dev[1:]])
+    assert len(resolve_batch(spec, catalog, repo, settings).calibration_samples) == 20

@@ -4,7 +4,8 @@ One-class: only train/good images of the category's calibration set are scored (
 reference pool, dev or holdout), so no defect label is needed. ``good_max`` keeps the highest
 good anomaly score; the calibrated decision then calls a defect when the score exceeds it.
 The run is an ordinary VLM batch (BatchRunner, observation cache, budget, events), followed
-by one ``score_calibrations`` row whose scope is (checklist, model, effort, reference policy).
+by one ``score_calibrations`` row whose scope is the checklist, the model (provider, model, effort)
+and what the VLM is shown: exemplar digest, prompt version, reference policy and reference id.
 """
 
 from __future__ import annotations
@@ -28,7 +29,6 @@ from src.schemas.common import (
     BatchStatus,
     BatchStrategy,
     CalibrationMethod,
-    ReferencePolicy,
     SampleLabel,
     SampleSplit,
     TrainRole,
@@ -45,7 +45,7 @@ from src.services.evaluation.batch import (
 )
 from src.services.evaluation.batch.jobs import job_file, read_json_report, write_json_report
 from src.services.evaluation.batch.local import no_local_scorer
-from src.services.llm.decision import CALIBRATORS, calibration_scope, good_max
+from src.services.llm.decision import CALIBRATORS, good_max
 from src.services.llm.reasoner import reasoner_identity
 
 if TYPE_CHECKING:
@@ -72,15 +72,14 @@ def vlm_calibration(
     identity: ModelIdentity,
     *,
     method: CalibrationMethod = CalibrationMethod.GOOD_MAX,
-    reference_policy: ReferencePolicy,
 ) -> ScoreCalibration:
-    """The calibration row of a scored calibration set (not stored yet)."""
+    """The calibration row of a scored calibration set (not stored yet); its scope is what
+    the VLM was shown (checklist, exemplar, reference images, prompt version) and the model."""
     scored = calibration_scores(items)
-    source = next(iter(resolved.checklists.values()))
     record = resolved.samples[0]
     return ScoreCalibration(
         calibration_id=uuid4(),
-        scope=calibration_scope(source.checklist, identity, reference_policy),
+        scope=resolved.vlm_scope(record.category, identity),
         method=method,
         threshold=CALIBRATORS[method]([score for _sid, score in scored]),
         dataset=record.dataset,
@@ -244,7 +243,6 @@ class CalibrationRunner:
                 self._resolved,
                 self._identity,
                 method=self._spec.method,
-                reference_policy=self._spec.reference_policy,
             )
         )
 

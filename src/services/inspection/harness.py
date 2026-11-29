@@ -71,7 +71,13 @@ from src.services.inspection._mcp_client import (
     decide_visual_hit,
     needs_visual_recheck,
 )
-from src.services.llm.decision import DecisionRule, calibration_scope, make_decision_rule
+from src.services.llm.decision import (
+    DecisionRule,
+    VisualInputs,
+    calibration_scope,
+    image_digest,
+    make_decision_rule,
+)
 from src.services.llm.observations import ObservationCache
 from src.services.llm.reasoner import Reasoner, pin_reasoner, reasoner_identity
 from src.services.safety import requires_approval, risk_of
@@ -420,7 +426,7 @@ class Harness:
 
         The answer goes through the shared ObservationCache. Visual hit = locate matched or
         the decision rule: calibrated (anomaly score above the newest calibration of this
-        checklist, model and the fixed reference policy) when one exists, else raw (VLM defect
+        checklist, model, exemplar and fixed reference image) when one exists, else raw (VLM defect
         and confidence >= vlm_min_confidence). Any failure means "no opinion": the locate
         evidence is returned unchanged.
         """
@@ -429,7 +435,7 @@ class Harness:
         try:
             request = self._build_visual_check_request(session, spec)
             check = await ObservationCache(reasoner, self._repo).visual_check(request)
-            rule = self._decision_rule(reasoner, request.checklist)
+            rule = self._decision_rule(reasoner, request)
         except Exception as exc:
             logger.warning("VLM re-check skipped for skill %s: %s", spec.name, exc)
             return detection
@@ -449,12 +455,21 @@ class Harness:
         )
         return detection.model_copy(update={"visual_check": check, "visual_check_hit": vlm_hit})
 
-    def _decision_rule(self, reasoner: Reasoner, checklist: str) -> DecisionRule:
-        """Calibrated when this checklist and model have a calibration, else raw."""
+    def _decision_rule(self, reasoner: Reasoner, request: VisualCheckRequest) -> DecisionRule:
+        """Calibrated when a calibration matches this checklist, model and the images the VLM
+        is shown (exemplar, the one fixed reference), else raw."""
         identity = reasoner_identity(reasoner)
         calibration = (
             self._repo.latest_calibration(
-                calibration_scope(checklist, identity, ReferencePolicy.FIXED)
+                calibration_scope(
+                    request.checklist,
+                    identity,
+                    VisualInputs(
+                        exemplar_sha256=image_digest(request.exemplar_path),
+                        reference_policy=ReferencePolicy.FIXED,
+                        reference_id=image_digest(request.reference_path),
+                    ),
+                )
             )
             if identity is not None
             else None

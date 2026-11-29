@@ -1,7 +1,8 @@
 """Candidate checklists: vetting an untrusted proposal, the reward key, and dev mistakes.
 
 Reward = balanced accuracy; ties go to the lower good false-alarm rate. A false-alarm cap keeps
-a candidate whose dev good false-alarm rate exceeds it from becoming the best.
+a candidate whose dev good false-alarm rate exceeds it from becoming the best: the best is only
+ever an eligible candidate, and there is none when every scored one exceeds the cap.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ REJECT_EMPTY = "空白"
 REJECT_DUPLICATE = "與先前的清單重複"
 REJECT_BUDGET = "VLM 呼叫預算不足，未評分"
 REJECT_CALIBRATION = "校正失敗，未評分"
+NO_ELIGIBLE_BEST = "無符合上限的候選"
 
 
 def reward_key(metrics: BatchMetrics | None) -> tuple[float, float]:
@@ -43,13 +45,19 @@ def false_alarm_excess(metrics: BatchMetrics | None, cap: float | None) -> str |
     return f"dev 良品誤報率 {rate:.3f} 超過上限 {cap:.3f}，不能成為最佳"
 
 
-def beats(candidate: CandidateResult, best: CandidateResult) -> bool:
-    """An eligible candidate beats an ineligible best, or one with a lower reward key."""
-    if candidate.excluded_reason is not None:
+def beats(candidate: CandidateResult, best: CandidateResult | None) -> bool:
+    """An eligible scored candidate becomes the best when there is none yet or its reward key
+    is higher; a candidate over the cap (``excluded_reason``) never does."""
+    if candidate.excluded_reason is not None or candidate.metrics is None:
         return False
-    if best.excluded_reason is not None:
-        return True
-    return reward_key(candidate.metrics) > reward_key(best.metrics)
+    return best is None or reward_key(candidate.metrics) > reward_key(best.metrics)
+
+
+def no_best_reason(cap: float | None) -> str:
+    """Why a finished training has no best: every scored candidate exceeded the cap."""
+    if cap is None:
+        return NO_ELIGIBLE_BEST
+    return f"{NO_ELIGIBLE_BEST}（dev 良品誤報率上限 {cap:.3f}）"
 
 
 def _clean_text(text: str) -> str:
@@ -114,10 +122,12 @@ __all__ = [
     "REJECT_CALIBRATION",
     "REJECT_DUPLICATE",
     "REJECT_EMPTY",
+    "NO_ELIGIBLE_BEST",
     "beats",
     "collect_mistakes",
     "false_alarm_excess",
     "is_wrong",
+    "no_best_reason",
     "reward_key",
     "vet_checklist",
 ]

@@ -323,11 +323,18 @@ def _print_training_event(event: TrainingEvent) -> None:
         candidate = CandidateResult.model_validate(event.payload["candidate"])
         print(format_candidate_line(candidate), flush=True)
     elif event.type is TrainingEventType.ROUND:
+        from src.services.evaluation.prompt_training import NO_ELIGIBLE_BEST
+
         best = event.payload.get("best_reward")
+        best_text = (
+            f"{best:.4f}"
+            if best is not None
+            else (NO_ELIGIBLE_BEST if event.payload.get("best_candidate_id") is None else "None")
+        )
         print(
-            f"Round {event.payload['round']}: best reward "
-            f"{best if best is None else f'{best:.4f}'}"
+            f"Round {event.payload['round']}: best reward {best_text}"
             f" (improved={event.payload['improved']}, "
+            f"parent #{event.payload.get('parent_candidate_id')}, "
             f"dev VLM calls {event.payload['vlm_calls']})",
             flush=True,
         )

@@ -18,7 +18,13 @@ import pytest
 from src.api.app import create_app
 from src.core.config import Settings
 from src.core.errors import ValidationError
-from src.db.models import Exemplar, ImageEmbedding, ScoreCalibration
+from src.db.models import (
+    NO_REFERENCE,
+    CalibrationScope,
+    Exemplar,
+    ImageEmbedding,
+    ScoreCalibration,
+)
 from src.db.repos import Repositories
 from src.schemas.batch import BatchItemResult, BatchReport, BatchSpec
 from src.schemas.calibration import CalibrationSpec
@@ -42,7 +48,7 @@ from src.schemas.skill import SkillSpec
 from src.services.datasets import CALIBRATION_SIZE, DatasetCatalog, assign_train_roles
 from src.services.datasets.embeddings import index_images
 from src.services.embedding import HashEmbedder
-from src.services.evaluation.batch import BatchRunner, resolve_batch
+from src.services.evaluation.batch import BatchRunner, resolve_batch, select_samples
 from src.services.evaluation.batch_jobs import JobManager
 from src.services.evaluation.calibration import (
     CalibrationRunner,
@@ -56,8 +62,10 @@ from src.services.llm import RuleReasoner
 from src.services.llm.decision import (
     CalibratedDecision,
     RawDecision,
+    VisualInputs,
     calibration_scope,
     checklist_sha256,
+    image_digest,
 )
 from src.services.llm.observations import ObservationCache
 from src.services.skills import make_skill
@@ -70,6 +78,9 @@ SKILL_NAME = "loco-connector-check"
 CHECKLIST = "左右連接器腳位數相同，導線顏色與腳位數相符。"
 IDENTITY = ModelIdentity(provider="claude", model_name="haiku", effort="low")
 CATEGORY = "splicing_connectors"
+FIXED_INPUTS = VisualInputs(
+    exemplar_sha256=NO_REFERENCE, reference_policy=ReferencePolicy.FIXED, reference_id="d" * 64
+)
 
 
 class IdentifiedReasoner:
@@ -394,7 +405,7 @@ def test_good_max_threshold_and_calibrated_rule() -> None:
     assert scores == pytest.approx([0.15, 0.12])
     assert good_max(scores) == pytest.approx(0.15)
 
-    scope = calibration_scope(CHECKLIST, IDENTITY, ReferencePolicy.FIXED)
+    scope = calibration_scope(CHECKLIST, IDENTITY, FIXED_INPUTS)
 
     rule = CalibratedDecision(
         ScoreCalibration(
@@ -466,7 +477,7 @@ def test_calibration_run_stores_good_max_and_feeds_the_calibrated_batch(env) -> 
     )
     assert report.status is BatchStatus.COMPLETED and report.threshold == pytest.approx(0.1)
     assert events[-1] == "finished" and events.count("finished") == 1
-    stored = repo.latest_calibration(calibration_scope(CHECKLIST, IDENTITY, ReferencePolicy.FIXED))
+    stored = repo.latest_calibration(resolved.vlm_scope(CATEGORY, IDENTITY))
     assert stored is not None and stored.calibration_id == report.calibration_id
     assert set(stored.sample_ids) == calibration_ids
 
@@ -505,12 +516,30 @@ def test_harness_uses_the_calibrated_rule_only_when_a_calibration_exists(env) ->
     settings, _catalog, repo = env
     harness = Harness(settings, repo, RuleReasoner(), HashEmbedder())
     reasoner = IdentifiedReasoner({})
-    assert isinstance(harness._decision_rule(reasoner, CHECKLIST), RawDecision)
+    loco = settings.storage_dir / "datasets" / "mvtec-loco-full" / CATEGORY
+    exemplar = settings.storage_dir / "exemplars" / "crop.png"
+    reference = loco / "train" / "good" / "000.png"
+    request = VisualCheckRequest(
+        query_path=loco / "test" / "good" / "000.png",
+        exemplar_path=exemplar,
+        reference_path=reference,
+        skill_name=SKILL_NAME,
+        checklist=CHECKLIST,
+    )
+    assert isinstance(harness._decision_rule(reasoner, request), RawDecision)
 
     repo.add_calibration(
         ScoreCalibration(
             calibration_id=uuid4(),
-            scope=calibration_scope(CHECKLIST, IDENTITY, ReferencePolicy.FIXED),
+            scope=calibration_scope(
+                CHECKLIST,
+                IDENTITY,
+                VisualInputs(
+                    exemplar_sha256=image_digest(exemplar),
+                    reference_policy=ReferencePolicy.FIXED,
+                    reference_id=image_digest(reference),
+                ),
+            ),
             method=CalibrationMethod.GOOD_MAX,
             threshold=0.2,
             dataset="d",
@@ -519,9 +548,14 @@ def test_harness_uses_the_calibrated_rule_only_when_a_calibration_exists(env) ->
             created_at=datetime.now(UTC),
         )
     )
-    rule = harness._decision_rule(reasoner, CHECKLIST)
+    rule = harness._decision_rule(reasoner, request)
     assert isinstance(rule, CalibratedDecision) and rule.threshold == 0.2
-    assert isinstance(harness._decision_rule(RuleReasoner(), CHECKLIST), RawDecision)
+    assert isinstance(harness._decision_rule(RuleReasoner(), request), RawDecision)
+    # Another reference image (or none) is another scope: the threshold does not carry over.
+    other = request.model_copy(update={"reference_path": loco / "train" / "good" / "001.png"})
+    assert isinstance(harness._decision_rule(reasoner, other), RawDecision)
+    bare = request.model_copy(update={"reference_path": None})
+    assert isinstance(harness._decision_rule(reasoner, bare), RawDecision)
 
 
 # --- API -------------------------------------------------------------------------------------
@@ -624,3 +658,178 @@ async def test_api_calibration_runs_as_a_job_and_holds_the_single_slot(env, tmp_
         await manager.aclose()
     final = manager.get_report(job_id, "calibration")
     assert final.status is BatchStatus.CANCELLED
+
+
+# --- WO-038: calibration overlap and the visual-input scope ---------------------------------
+
+
+def _calibrate(settings, catalog, repo, **spec_fields: object):
+    """Run a VLM calibration of CATEGORY with the IdentifiedReasoner; (spec, resolved, report)."""
+    cal_spec = CalibrationSpec(category=CATEGORY, checklist_skill=SKILL_NAME, **spec_fields)
+    resolved = resolve_calibration(cal_spec, catalog, repo, settings)
+    report = asyncio.run(
+        CalibrationRunner(
+            settings,
+            catalog,
+            repo,
+            cal_spec,
+            resolved,
+            IDENTITY,
+            reasoner_factory=lambda: IdentifiedReasoner(ANSWERS),
+        ).run()
+    )
+    assert report.status is BatchStatus.COMPLETED
+    return cal_spec, resolved, report
+
+
+def test_calibrated_vlm_batch_may_not_evaluate_its_calibration_images(env) -> None:
+    settings, catalog, repo = env
+    _calibrate(settings, catalog, repo)
+    calibration = catalog.train_good("mvtec-loco", CATEGORY, TrainRole.CALIBRATION)
+    dev = select_samples(catalog.records("mvtec-loco"), _vlm_spec())
+    spec = _vlm_spec(decision="calibrated")
+    # codex scenario: calibration images evaluated again under their own threshold.
+    with pytest.raises(ValidationError, match=r"3 of the \d+ evaluated samples overlap"):
+        resolve_batch(
+            spec, catalog, repo, settings, IDENTITY, samples=[*calibration[:3], *dev]
+        )
+    # Same image content under another sample id is an overlap too.
+    twin = dev[0].model_copy(update={"sha256": calibration[5].sha256})
+    with pytest.raises(ValidationError, match=r"1 of the \d+ evaluated samples overlap"):
+        resolve_batch(spec, catalog, repo, settings, IDENTITY, samples=[twin, *dev[1:]])
+    # Without overlap the calibrated batch resolves, and the raw decision is never checked.
+    assert resolve_batch(spec, catalog, repo, settings, IDENTITY).decision.calibration_id
+    resolve_batch(_vlm_spec(), catalog, repo, settings, samples=[*calibration[:3], *dev])
+
+
+@pytest.mark.asyncio
+async def test_api_calibrated_vlm_batch_overlapping_the_stored_samples_is_422(
+    env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stored calibration's own sample ids are checked too (here: dev ids)."""
+    settings, catalog, repo = env
+    resolved = resolve_batch(_vlm_spec(), catalog, repo, settings)
+    repo.add_calibration(
+        ScoreCalibration(
+            calibration_id=uuid4(),
+            scope=resolved.vlm_scope(CATEGORY, IDENTITY),
+            method=CalibrationMethod.GOOD_MAX,
+            threshold=0.2,
+            dataset="mvtec-loco",
+            category=CATEGORY,
+            sample_ids=[r.sample_id for r in resolved.samples[:2]],
+            created_at=datetime.now(UTC),
+        )
+    )
+    monkeypatch.setattr("src.api.routes.batches.job_identity", lambda _req, _s: IDENTITY)
+    harness = Harness(settings, repo, RuleReasoner(), HashEmbedder())
+    app = create_app(settings, repo, harness, dataset_catalog=catalog)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        body = {
+            "categories": [CATEGORY],
+            "strategy": "vlm",
+            "checklist_skill": SKILL_NAME,
+            "decision": "calibrated",
+        }
+        resp = await client.post("/api/batches", json=body)
+    assert resp.status_code == 422, resp.text
+    message = resp.json()["error"]["message"]
+    assert f"2 of the {len(resolved.samples)} evaluated samples overlap" in message
+
+
+def test_vlm_scope_names_the_exemplar_prompt_and_reference_images(env) -> None:
+    settings, catalog, repo = env
+    _cal_spec, cal_resolved, report = _calibrate(settings, catalog, repo)
+    spec = _vlm_spec(decision="calibrated")
+    resolved = resolve_batch(spec, catalog, repo, settings, IDENTITY)
+    scope = resolved.vlm_scope(CATEGORY, IDENTITY)
+    assert scope == cal_resolved.vlm_scope(CATEGORY, IDENTITY) and not scope.legacy
+    fixed = resolved.vlm_references[resolved.samples[0].sample_id]
+    assert scope.reference_id == fixed.sha256
+    assert scope.exemplar_sha256 == image_digest(settings.storage_dir / "exemplars" / "crop.png")
+    assert scope.prompt_version == "vc-1"
+    assert resolved.decision.calibration_id == report.calibration_id
+
+    # Another sample_seed draws another fixed reference: the old calibration does not apply.
+    reseeded = _vlm_spec(decision="calibrated", sample_seed=7)
+    raw = resolve_batch(_vlm_spec(sample_seed=7), catalog, repo, settings)
+    assert set(raw.vlm_references.values()) != set(resolved.vlm_references.values())
+    with pytest.raises(ValidationError, match="calibrate"):
+        resolve_batch(reseeded, catalog, repo, settings, IDENTITY)
+
+    # The same checklist text with another exemplar is another scope too.
+    other_crop = settings.storage_dir / "exemplars" / "other.png"
+    loco = settings.storage_dir / "datasets" / "mvtec-loco-full" / CATEGORY
+    other_crop.write_bytes((loco / "test" / "structural_anomalies" / "000.png").read_bytes())
+    exemplar = Exemplar(
+        exemplar_id=uuid4(),
+        defect_name="other",
+        crop_uri="storage://exemplars/other.png",
+        created_at=datetime.now(UTC),
+    )
+    repo.create_exemplar(exemplar, [])
+    twin = SkillSpec(
+        name="loco-connector-twin",
+        description=CHECKLIST,
+        version="1.0.0",
+        risk_level=RiskLevel.L1,
+        process_type="assembly",
+        exemplar_id=exemplar.exemplar_id,
+        threshold=0.6,
+    )
+    repo.publish_skill(make_skill(twin, "# check"), [])
+    twin_raw = resolve_batch(_vlm_spec(checklist_skill=twin.name), catalog, repo, settings)
+    twin_scope = twin_raw.vlm_scope(CATEGORY, IDENTITY)
+    assert twin_scope.checklist_sha256 == scope.checklist_sha256
+    assert twin_scope.reference_id == scope.reference_id
+    assert twin_scope.exemplar_sha256 != scope.exemplar_sha256
+    with pytest.raises(ValidationError, match="calibrate"):
+        resolve_batch(
+            _vlm_spec(checklist_skill=twin.name, decision="calibrated"),
+            catalog,
+            repo,
+            settings,
+            IDENTITY,
+        )
+
+
+def test_legacy_calibrations_are_listed_but_never_match_a_new_scope(env) -> None:
+    settings, catalog, repo = env
+    legacy = ScoreCalibration(
+        calibration_id=uuid4(),
+        scope=CalibrationScope(
+            checklist_sha256=checklist_sha256(CHECKLIST),
+            model=IDENTITY,
+            reference_policy=ReferencePolicy.FIXED,
+        ),
+        method=CalibrationMethod.GOOD_MAX,
+        threshold=0.1,
+        dataset="mvtec-loco",
+        category=CATEGORY,
+        sample_ids=[],
+        created_at=datetime.now(UTC),
+    )
+    repo.add_calibration(legacy)
+    assert legacy.scope.legacy and legacy.model_dump(mode="json")["scope"]["legacy"] is True
+    assert repo.list_calibrations() == [legacy]
+    with pytest.raises(ValidationError, match="must be redone"):
+        resolve_batch(_vlm_spec(decision="calibrated"), catalog, repo, settings, IDENTITY)
+    with pytest.raises(ValueError, match="together"):
+        CalibrationScope(
+            checklist_sha256="a" * 64,
+            model=IDENTITY,
+            reference_policy=ReferencePolicy.FIXED,
+            prompt_version="vc-1",
+        )
+
+
+def test_nearest_reference_id_digests_the_pool_and_the_embedding_model() -> None:
+    pool = _train_good("c", 4)
+    nearest = NearestReference(store=None, model_id=DINOV2_MODEL_ID)  # type: ignore[arg-type]
+    digest = nearest.reference_id(pool, pool[0])
+    assert digest == nearest.reference_id(list(reversed(pool)), pool[1])  # order-free
+    assert digest != nearest.reference_id(pool[:3], pool[0])  # another pool
+    other_model = NearestReference(store=None, model_id="other/encoder")  # type: ignore[arg-type]
+    assert digest != other_model.reference_id(pool, pool[0])
+    assert FixedReference().reference_id(pool, pool[2]) == pool[2].sha256

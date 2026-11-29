@@ -1,7 +1,8 @@
 """PromptTrainer: the dev search loop, then one holdout check of the initial and best checklists.
 
-Each round asks the tier-3 model for k rewrites of the best checklist from its dev mistakes,
-vets them, scores the rest on the same dev subset, and keeps the best.
+Each round asks the tier-3 model for k rewrites of the search parent from its dev mistakes,
+vets them, scores the rest on the same dev subset, and keeps the best within the false-alarm
+cap. The parent is that best, or the initial checklist while no candidate is within the cap.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from src.services.evaluation.prompt_training.candidates import (
     beats,
     collect_mistakes,
     false_alarm_excess,
+    no_best_reason,
     vet_checklist,
 )
 from src.services.evaluation.prompt_training.reports import (
@@ -140,8 +142,9 @@ class PromptTrainer:
         self._next_id = 0
         self._stale = 0  # rounds in a row without improvement
         self._initial: CandidateResult | None = None
-        self._best: CandidateResult | None = None
-        self._best_items: list[BatchItemResult] = []
+        self._best: CandidateResult | None = None  # within the cap; None while there is none
+        self._parent: CandidateResult | None = None  # rewritten next: the best, else initial
+        self._parent_items: list[BatchItemResult] = []
         self._candidates: list[CandidateResult] = []
         self._holdout_samples: list[str] = []
         self._holdout_initial: BatchMetrics | None = None
@@ -176,6 +179,7 @@ class PromptTrainer:
             initial=self._initial,
             candidates=list(self._candidates),
             best=self._best,
+            no_best_reason=self._no_best_reason(status),
             holdout_initial=self._holdout_initial,
             holdout_best=self._holdout_best,
             vlm_calls=self._budget.total_calls,
@@ -187,6 +191,12 @@ class PromptTrainer:
             started_at=self._started_at,
             finished_at=None if status is BatchStatus.RUNNING else datetime.now(UTC),
         )
+
+    def _no_best_reason(self, status: BatchStatus) -> str | None:
+        """Set once training has scored and finished without a candidate within the cap."""
+        if self._best is not None or self._initial is None or status is BatchStatus.RUNNING:
+            return None
+        return no_best_reason(self._spec.max_false_alarm_rate)
 
     def _checkpoint(self) -> None:
         write_training_report(self._report_path, self._report(BatchStatus.RUNNING))
@@ -290,21 +300,35 @@ class PromptTrainer:
             emit=self._emit,
         )
 
+    def _round_payload(self, round_no: int, proposals: list[str], improved: bool) -> dict[str, Any]:
+        """The ROUND event: the best within the cap (None while there is none) and the parent."""
+        best, parent = self._best, self._parent
+        assert parent is not None
+        return {
+            "round": round_no,
+            "proposals": len(proposals),
+            "improved": improved,
+            "best_candidate_id": best.candidate_id if best is not None else None,
+            "best_reward": best.reward if best is not None else None,
+            "parent_candidate_id": parent.candidate_id,
+            "vlm_calls": self._budget.dev_calls,
+        }
+
     async def _round(self, round_no: int, seen: list[str]) -> str | None:
         """One proposal round; the stop reason when training ends with it, else None."""
-        best = self._best
-        assert best is not None
-        mistakes = collect_mistakes(self._best_items)
+        parent = self._parent
+        assert parent is not None
+        mistakes = collect_mistakes(self._parent_items)
         if not mistakes:
             return STOP_PERFECT
         if not self._budget.can_afford():
             return STOP_BUDGET
-        assert self._reasoner is not None and best.metrics is not None
+        assert self._reasoner is not None and parent.metrics is not None
         request = ChecklistProposalRequest(
             skill_name=self._skill_name,
-            checklist=best.checklist,
+            checklist=parent.checklist,
             mistakes=mistakes,
-            metrics=best.metrics,
+            metrics=parent.metrics,
             k=self._spec.candidates_per_round,
         )
         proposals = await self._reasoner.propose_checklists(request)
@@ -315,25 +339,17 @@ class PromptTrainer:
             if reason is None and not self._budget.can_afford():
                 reason, budget_hit = REJECT_BUDGET, True
             if reason is not None:
-                await self._reject(round_no, text, best.candidate_id, reason)
+                await self._reject(round_no, text, parent.candidate_id, reason)
                 continue
             seen.append(text)
-            evaluated = await self._evaluate(round_no, text, best.candidate_id)
+            evaluated = await self._evaluate(round_no, text, parent.candidate_id)
             if evaluated is not None and beats(evaluated[0], self._best):
-                self._best, self._best_items = evaluated
+                self._best = evaluated[0]
+                self._parent, self._parent_items = evaluated
                 improved = True
         self._stale = 0 if improved else self._stale + 1
-        await self._emit(
-            TrainingEventType.ROUND,
-            {
-                "round": round_no,
-                "proposals": len(proposals),
-                "improved": improved,
-                "best_candidate_id": self._best.candidate_id,
-                "best_reward": self._best.reward,
-                "vlm_calls": self._budget.dev_calls,
-            },
-        )
+        payload = self._round_payload(round_no, proposals, improved)
+        await self._emit(TrainingEventType.ROUND, payload)
         if budget_hit:
             return STOP_BUDGET
         if self._stale >= self._spec.patience:
@@ -345,8 +361,9 @@ class PromptTrainer:
         evaluated = await self._evaluate(0, self._initial_text, None)
         assert evaluated is not None  # the initial calibration raises instead
         initial, items = evaluated
-        self._initial = self._best = initial
-        self._best_items = items
+        self._initial = self._parent = initial
+        self._parent_items = items
+        self._best = initial if beats(initial, None) else None
         seen = [self._initial_text]
         self._stale = 0
         for round_no in range(1, self._spec.rounds + 1):
@@ -357,8 +374,9 @@ class PromptTrainer:
         self._stop_reason = STOP_ROUNDS
 
     async def _holdout(self) -> None:
-        """Score the initial and the best checklist once each on the holdout subset."""
-        assert self._initial is not None and self._best is not None
+        """Score the initial checklist (the baseline) and the best one once each on holdout;
+        without a candidate within the cap only the initial one is scored."""
+        assert self._initial is not None
         await self._emit(TrainingEventType.PROGRESS, {"phase": PHASE_HOLDOUT, "done": 0})
         holdout = await asyncio.to_thread(
             resolve_training_split,
@@ -372,23 +390,32 @@ class PromptTrainer:
         cache = local_score_cache(self._catalog, self._patchcore_factory)
         if self._strategy.local_scorer is not None:
             await observe_local_scores(holdout, cache, PHASE_HOLDOUT, self._emit)
-        same = self._best.candidate_id == self._initial.candidate_id
+        best = self._best
+        separate = best is not None and best.candidate_id != self._initial.candidate_id
         # The initial check may not eat into the best check's minimum need (format re-asks).
-        best_reserve = 0 if same else planned_vlm_calls(holdout, self._strategy, cache)
+        best_reserve = planned_vlm_calls(holdout, self._strategy, cache) if separate else 0
         self._holdout_initial = await self._score_holdout(
             holdout, cache, self._initial, self._budget.remaining() - best_reserve
         )
-        self._holdout_best = (
-            self._holdout_initial
-            if same
-            else await self._score_holdout(holdout, cache, self._best, self._budget.remaining())
-        )
+        if best is None:
+            self._holdout_best = None
+        elif separate:
+            self._holdout_best = await self._score_holdout(
+                holdout, cache, best, self._budget.remaining()
+            )
+        else:
+            self._holdout_best = self._holdout_initial
         await self._emit(
             TrainingEventType.HOLDOUT,
             {
                 "holdout_initial": self._holdout_initial.model_dump(mode="json"),
-                "holdout_best": self._holdout_best.model_dump(mode="json"),
-                "best_candidate_id": self._best.candidate_id,
+                "holdout_best": (
+                    self._holdout_best.model_dump(mode="json") if self._holdout_best else None
+                ),
+                "best_candidate_id": best.candidate_id if best is not None else None,
+                "no_best_reason": (
+                    None if best is not None else no_best_reason(self._spec.max_false_alarm_rate)
+                ),
             },
         )
 

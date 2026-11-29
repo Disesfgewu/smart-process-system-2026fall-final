@@ -4,10 +4,14 @@
 ``nearest`` asks pgvector for the reference-pool image whose DINOv2 CLS vector is closest to
 the sample's own (never the sample itself, never outside the pool). Both draw only from the
 category's reference pool; the calibration set is never a reference.
+
+``reference_id`` names what a policy shows the VLM for a category, for the calibration scope:
+``fixed`` the digest of its one image, ``nearest`` a digest of the pool and embedding model.
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol
 
@@ -40,6 +44,10 @@ class ReferenceSelector(Protocol):
         """sample_id -> the reference shown to the VLM for that sample."""
         ...
 
+    def reference_id(self, pool: Sequence[SampleRecord], fixed: SampleRecord) -> str:
+        """Identity of the reference images one category's samples are shown (scope key)."""
+        ...
+
 
 class FixedReference:
     policy = ReferencePolicy.FIXED
@@ -52,6 +60,10 @@ class FixedReference:
     ) -> dict[str, SampleRecord]:
         del pools
         return {s.sample_id: fixed[s.category] for s in samples}
+
+    def reference_id(self, pool: Sequence[SampleRecord], fixed: SampleRecord) -> str:
+        del pool
+        return fixed.sha256
 
 
 class NearestReference:
@@ -87,6 +99,12 @@ class NearestReference:
                 )
             chosen[sample.sample_id] = pool[hits[0][0]]
         return chosen
+
+    def reference_id(self, pool: Sequence[SampleRecord], fixed: SampleRecord) -> str:
+        """Digest of the embedding model and the pool's image digests (order-free)."""
+        del fixed
+        lines = [f"nearest:{self._model_id}", *sorted(r.sha256 for r in pool)]
+        return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
 
 
 REFERENCE_SELECTORS: dict[ReferencePolicy, Callable[[NeighbourStore], ReferenceSelector]] = {

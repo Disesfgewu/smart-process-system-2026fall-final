@@ -640,3 +640,62 @@ def test_old_training_specs_default_to_raw_fixed_without_a_cap() -> None:
     assert spec.decision is DecisionPolicy.RAW
     assert spec.reference_policy is ReferencePolicy.FIXED
     assert spec.max_false_alarm_rate is None
+
+
+# --- WO-038: no candidate within the false-alarm cap -----------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_no_candidate_within_the_cap_reports_none_and_checks_only_the_initial_on_holdout(
+    env: tuple[Settings, DatasetCatalog, InMemoryRepository],
+) -> None:
+    """codex reproduction: cap 0.1, every checklist (the initial one too) false-alarms 1.0."""
+    _settings, _catalog, repo = env
+    current = repo.get_skill(SKILL).spec
+    strict = current.model_copy(update={"version": "1.0.1", "description": "檢查 STRICT。"})
+    repo.publish_skill(make_skill(strict, "# check"), [])
+    trainer, reasoner = _custom_trainer(
+        env,
+        FakeReasoner,
+        [["檢查 STRICT LOGIC。", "檢查 STRICT STRUCT。"]],
+        max_false_alarm_rate=0.1,
+    )
+    report = await trainer.run()
+
+    assert report.status is BatchStatus.COMPLETED
+    scored = [report.initial, *report.candidates]
+    assert all(c is not None and c.metrics is not None for c in scored)
+    assert all(c.metrics.good_false_alarm_rate == 1.0 for c in scored)  # type: ignore[union-attr]
+    assert all(c.excluded_reason is not None for c in scored)  # type: ignore[union-attr]
+    # No best: the report says so instead of handing back an over-the-cap checklist.
+    assert report.best is None and not report.improved
+    assert report.no_best_reason is not None and "無符合上限的候選" in report.no_best_reason
+    assert "0.100" in report.no_best_reason
+    # The search still rewrote the initial checklist (the parent while none is eligible).
+    assert all(c.parent == report.initial.candidate_id for c in report.candidates)
+    # Holdout: the initial checklist once as the baseline, no "best" check.
+    assert report.holdout_initial is not None and report.holdout_best is None
+    holdout_texts = reasoner.checklists[8 * 3 :]
+    assert holdout_texts == ["檢查 STRICT。"] * 4
+    assert report.vlm_calls == 8 * 3 + 4
+
+    summary = format_training_summary(report)
+    assert "Best: none (無符合上限的候選" in summary
+    assert "initial only (best not checked: 無符合上限的候選" in summary
+    assert "Best reward per round: r0=N/A, r1=N/A" in summary
+    (row,) = list_training_reports(trainer.report_path.parent)
+    assert row.best_reward is None and row.no_best_reason == report.no_best_reason
+    assert read_training_report(trainer.report_path) == report
+
+
+@pytest.mark.asyncio
+async def test_an_eligible_initial_checklist_is_the_best_and_has_no_reason(
+    env: tuple[Settings, DatasetCatalog, InMemoryRepository],
+) -> None:
+    trainer, _ = _custom_trainer(
+        env, FakeReasoner, [["檢查 STRICT LOGIC STRUCT。"]], max_false_alarm_rate=0.1
+    )
+    report = await trainer.run()
+    assert report.best is not None and report.best == report.initial
+    assert report.no_best_reason is None
+    assert report.holdout_best == report.holdout_initial

@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import random
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from src.core.config import Settings, storage_path
 from src.core.errors import NotFoundError, ValidationError
+from src.db.models import CalibrationScope
 from src.schemas.batch import GENERIC_CHECKLIST_NAME, LOCAL_STRATEGIES, VLM_STRATEGIES, BatchSpec
 from src.schemas.common import BatchStrategy, DecisionPolicy, TrainRole
 from src.schemas.dataset import SampleRecord
@@ -26,13 +27,19 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PATCHCORE_NUM_REFERENCES,
     PATCHCORE_THRESHOLD,
 )
-from src.services.evaluation.references import REFERENCE_SELECTORS
-from src.services.llm.decision import DecisionRule, calibration_scope, make_decision_rule
+from src.services.evaluation.references import REFERENCE_SELECTORS, ReferenceSelector
+from src.services.llm.decision import (
+    DecisionRule,
+    VisualInputs,
+    calibration_scope,
+    image_digest,
+    make_decision_rule,
+)
 from src.services.skills import audit
 from src.services.vision.winclip import WINCLIP_THRESHOLD
 
 if TYPE_CHECKING:
-    from src.db.models import Skill
+    from src.db.models import ScoreCalibration, Skill
     from src.db.repos import Repositories
 
 
@@ -56,6 +63,8 @@ class ResolvedBatch:
     by the spec's reference policy); ``decision`` turns the VLM answer into a call.
     ``threshold`` is the local scorer's raw threshold; ``calibration_samples`` is the
     calibration set a local strategy with the calibrated decision scores first.
+    ``visual_inputs`` (VLM strategies, per category) is what the VLM is shown besides the
+    checklist: with the checklist and the model it is the calibration scope.
     """
 
     spec: BatchSpec
@@ -66,6 +75,13 @@ class ResolvedBatch:
     decision: DecisionRule
     vlm_references: Mapping[str, SampleRecord]
     calibration_samples: tuple[SampleRecord, ...] = ()
+    visual_inputs: Mapping[str, VisualInputs] = field(default_factory=dict)
+
+    def vlm_scope(self, category: str, identity: ModelIdentity) -> CalibrationScope:
+        """The VLM calibration scope of one category: its checklist, the model and inputs."""
+        return calibration_scope(
+            self.checklists[category].checklist, identity, self.visual_inputs[category]
+        )
 
 
 # One predicate per spec filter: an empty filter list keeps every record.
@@ -214,46 +230,112 @@ def _resolve_checklists(
 # --- decision and references ----------------------------------------------------------------
 
 
-def _resolve_decision(
+def _visual_inputs(
     spec: BatchSpec,
     checklists: Mapping[str, ChecklistSource],
+    pools: Mapping[str, Sequence[SampleRecord]],
+    fixed: Mapping[str, SampleRecord],
+    selector: ReferenceSelector,
+) -> dict[str, VisualInputs]:
+    """Per category: the exemplar digest and the reference identity the VLM is shown."""
+    return {
+        cat: VisualInputs(
+            exemplar_sha256=image_digest(source.exemplar_path),
+            reference_policy=spec.reference_policy,
+            reference_id=selector.reference_id(pools[cat], fixed[cat]),
+        )
+        for cat, source in checklists.items()
+    }
+
+
+@dataclass(frozen=True)
+class CalibrationImages:
+    """The images a threshold was taken from, by sample id and by image content digest."""
+
+    sample_ids: frozenset[str]
+    sha256s: frozenset[str]
+
+    @classmethod
+    def of_records(cls, records: Sequence[SampleRecord]) -> CalibrationImages:
+        return cls(frozenset(r.sample_id for r in records), frozenset(r.sha256 for r in records))
+
+    @classmethod
+    def of_calibration(
+        cls, calibration: ScoreCalibration, catalog: DatasetCatalog
+    ) -> CalibrationImages:
+        """A stored calibration's samples; their digests come from the catalog (an id the
+        catalog no longer lists still matches by id)."""
+        try:
+            by_id = {r.sample_id: r for r in catalog.records(calibration.dataset)}
+        except NotFoundError:
+            by_id = {}
+        ids = frozenset(calibration.sample_ids)
+        return cls(ids, frozenset(by_id[sid].sha256 for sid in ids if sid in by_id))
+
+    def overlap(self, samples: Sequence[SampleRecord]) -> list[str]:
+        """Evaluated sample ids that are calibration images (same id or same content)."""
+        return [
+            r.sample_id
+            for r in samples
+            if r.sample_id in self.sample_ids or r.sha256 in self.sha256s
+        ]
+
+    def reject_overlap(self, samples: Sequence[SampleRecord]) -> None:
+        """A calibrated batch may not evaluate the images its threshold was taken from."""
+        overlap = self.overlap(samples)
+        if overlap:
+            shown = ", ".join(overlap[:5]) + (" ..." if len(overlap) > 5 else "")
+            raise ValidationError(
+                f"decision 'calibrated': {len(overlap)} of the {len(samples)} evaluated "
+                f"samples overlap the calibration set (same sample id or image content): "
+                f"{shown}; evaluate other splits (dev/test) or calibrate on other images"
+            )
+
+
+def _resolve_decision(
+    resolved: ResolvedBatch,
+    catalog: DatasetCatalog,
     repo: Repositories,
     settings: Settings,
     identity: ModelIdentity | None,
 ) -> DecisionRule:
     """The VLM decision rule; ``calibrated`` needs the newest calibration of its scope made
-    on the batch's (single) category. A local strategy has no VLM answer: raw here."""
+    on the batch's (single) category, whose stored samples are none of the batch's. A local
+    strategy has no VLM answer: raw here."""
+    spec = resolved.spec
     if spec.decision is DecisionPolicy.RAW or spec.strategy not in VLM_STRATEGIES:
         return make_decision_rule(DecisionPolicy.RAW, settings, None)
     if identity is None:
         raise ValidationError("decision 'calibrated' needs the LLM provider, model and effort")
-    texts = {source.checklist for source in checklists.values()}
-    if len(texts) != 1 or len(checklists) != 1:
+    checklists = resolved.checklists
+    if len(checklists) != 1 or len({s.checklist for s in checklists.values()}) != 1:
         raise ValidationError(
             "decision 'calibrated' needs a single category and checklist for the batch"
         )
-    scope = calibration_scope(texts.pop(), identity, spec.reference_policy)
     (category,) = checklists
-    return make_decision_rule(
-        spec.decision, settings, repo.latest_calibration(scope, category)
-    )
+    calibration = repo.latest_calibration(resolved.vlm_scope(category, identity), category)
+    if calibration is not None:
+        CalibrationImages.of_calibration(calibration, catalog).reject_overlap(resolved.samples)
+    return make_decision_rule(spec.decision, settings, calibration)
 
 
-def _local_calibration_set(
+def _calibration_set(
     spec: BatchSpec, chosen: Sequence[SampleRecord], catalog: DatasetCatalog
 ) -> tuple[SampleRecord, ...]:
-    """The calibration set a calibrated local strategy scores first (one category only)."""
-    if spec.decision is not DecisionPolicy.CALIBRATED or spec.strategy not in LOCAL_STRATEGIES:
+    """The category's calibration set under the calibrated decision (one category only, none
+    of the batch's samples in it); a local strategy scores it first, so it must exist."""
+    if spec.decision is not DecisionPolicy.CALIBRATED:
         return ()
     categories = sorted({r.category for r in chosen})
     if len(categories) != 1:
         raise ValidationError("decision 'calibrated' needs a single category for the batch")
     calibration = catalog.train_good(spec.dataset, categories[0], TrainRole.CALIBRATION)
-    if not calibration:
+    if not calibration and spec.strategy in LOCAL_STRATEGIES:
         raise ValidationError(
             f"Category {categories[0]!r} of {spec.dataset!r} has no calibration set "
             "(it needs more than 40 train/good images)"
         )
+    CalibrationImages.of_records(calibration).reject_overlap(chosen)
     return calibration
 
 
@@ -311,30 +393,37 @@ def resolve_batch(
     if not chosen:
         raise ValidationError("No samples match the batch filters")
 
+    calibration_set = _calibration_set(spec, chosen, catalog)
     pools, references = _reference_pools(spec, chosen, catalog)
     checklists: dict[str, ChecklistSource] = {}
     threshold: float | None = LOCAL_THRESHOLDS.get(spec.strategy)
     vlm_references: dict[str, SampleRecord] = {}
+    visual_inputs: dict[str, VisualInputs] = {}
     if spec.strategy in VLM_STRATEGIES:
         checklists, threshold = _resolve_checklists(spec, chosen, catalog, repo, settings)
         selector = REFERENCE_SELECTORS[spec.reference_policy](repo)
-        vlm_references = selector.select(
-            chosen, pools, {cat: refs[0] for cat, refs in references.items()}
-        )
-    return ResolvedBatch(
+        fixed = {cat: refs[0] for cat, refs in references.items()}
+        vlm_references = selector.select(chosen, pools, fixed)
+        visual_inputs = _visual_inputs(spec, checklists, pools, fixed, selector)
+    resolved = ResolvedBatch(
         spec=spec,
         samples=tuple(chosen),
         references=references,
         checklists=checklists,
         threshold=threshold if threshold is not None else PATCHCORE_THRESHOLD,
-        decision=_resolve_decision(spec, checklists, repo, settings, identity),
+        decision=make_decision_rule(DecisionPolicy.RAW, settings, None),
         vlm_references=vlm_references,
-        calibration_samples=_local_calibration_set(spec, chosen, catalog),
+        calibration_samples=calibration_set if spec.strategy in LOCAL_STRATEGIES else (),
+        visual_inputs=visual_inputs,
+    )
+    return replace(
+        resolved, decision=_resolve_decision(resolved, catalog, repo, settings, identity)
     )
 
 
 __all__ = [
     "LOCAL_THRESHOLDS",
+    "CalibrationImages",
     "ChecklistSource",
     "ResolvedBatch",
     "load_generic_checklist",

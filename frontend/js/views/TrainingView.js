@@ -63,10 +63,16 @@ function rewardKey(candidate) {
   return [m.balanced_accuracy, -(fa === null || fa === undefined ? 1 : fa)];
 }
 
-/** Mirrors prompt_training.beats: a candidate over the false-alarm cap never wins. */
+// Mirrors prompt_training.NO_ELIGIBLE_BEST (the live view has no report reason yet).
+const NO_ELIGIBLE_BEST = "無符合上限的候選";
+
+/**
+ * Mirrors prompt_training.beats: an eligible scored candidate becomes the best when there is
+ * none yet (b null) or its reward key is higher; one over the false-alarm cap never does.
+ */
 function better(a, b) {
-  if (a.excluded_reason) return false;
-  if (b && b.excluded_reason) return true;
+  if (a.excluded_reason || !a.metrics) return false;
+  if (!b) return true;
   const ka = rewardKey(a);
   const kb = rewardKey(b);
   return ka[0] > kb[0] || (ka[0] === kb[0] && ka[1] > kb[1]);
@@ -266,6 +272,7 @@ export class TrainingView {
         initial: report.initial,
         candidates: report.candidates || [],
         best: report.best,
+        noBestReason: report.no_best_reason || null,
         holdoutInitial: report.holdout_initial,
         holdoutBest: report.holdout_best,
         stopReason: report.stop_reason,
@@ -278,14 +285,15 @@ export class TrainingView {
     const all = live.candidates;
     const initial = all.find((c) => c.round === 0) || null;
     const candidates = all.filter((c) => c.round > 0);
-    let best = initial;
-    for (const c of candidates) if (c.metrics && better(c, best)) best = c;
+    let best = initial && better(initial, null) ? initial : null;
+    for (const c of candidates) if (better(c, best)) best = c;
     return {
       trainingId: live.trainingId,
       status: live.status,
       initial,
       candidates,
       best,
+      noBestReason: initial && !best ? NO_ELIGIBLE_BEST : null,
       holdoutInitial: null,
       holdoutBest: null,
       stopReason: null,
@@ -331,7 +339,8 @@ export class TrainingView {
         (model.stopReason ? " · 停止：" + (STOP_LABELS[model.stopReason] || model.stopReason) : "") +
         (model.vlmCalls !== null && model.vlmCalls !== undefined
           ? " · VLM " + model.vlmCalls + " 次"
-          : "")
+          : "") +
+        (model.noBestReason ? " · " + model.noBestReason : "")
       : "候選清單";
     this.renderChart(model);
     this.renderHoldout(model);
@@ -373,7 +382,7 @@ export class TrainingView {
     let bestSoFar = null;
     const stepPoints = [];
     all.forEach((c, i) => {
-      if (c.metrics && (bestSoFar === null || better(c, bestSoFar))) bestSoFar = c;
+      if (better(c, bestSoFar)) bestSoFar = c;
       if (bestSoFar && bestSoFar.reward !== null && bestSoFar.reward !== undefined) {
         stepPoints.push(x(i) + "," + y(bestSoFar.reward));
       }
@@ -420,7 +429,7 @@ export class TrainingView {
   renderHoldout(model) {
     const hi = model.holdoutInitial;
     const hb = model.holdoutBest;
-    if (!hi || !hb) {
+    if (!hi) {
       const note =
         model.status === "running"
           ? "holdout 只在訓練結束後各評一次（初始與最佳）"
@@ -430,23 +439,21 @@ export class TrainingView {
       this.els.holdout.replaceChildren(...(note ? [el("div", "empty-note", note)] : []));
       return;
     }
+    // Without a best within the cap only the initial checklist (the baseline) was checked.
+    const columns = hb ? [hi, hb] : [hi];
     const kinds = Array.from(
-      new Set([...Object.keys(hi.recall_by_kind || {}), ...Object.keys(hb.recall_by_kind || {})])
+      new Set(columns.flatMap((m) => Object.keys(m.recall_by_kind || {})))
     ).sort();
-    const rows = [
-      ["平衡準確率", hi.balanced_accuracy, hb.balanced_accuracy],
-      ["準確率", hi.accuracy, hb.accuracy],
-      ...kinds.map((k) => [
-        (ANOMALY_LABELS[k] || k) + "召回",
-        (hi.recall_by_kind || {})[k],
-        (hb.recall_by_kind || {})[k],
-      ]),
-      ["良品誤報率", hi.good_false_alarm_rate, hb.good_false_alarm_rate],
-    ].map(([label, a, b]) => {
+    const metricRows = [
+      ["平衡準確率", (m) => m.balanced_accuracy],
+      ["準確率", (m) => m.accuracy],
+      ...kinds.map((k) => [(ANOMALY_LABELS[k] || k) + "召回", (m) => (m.recall_by_kind || {})[k]]),
+      ["良品誤報率", (m) => m.good_false_alarm_rate],
+    ];
+    const rows = metricRows.map(([label, pick]) => {
       const tr = el("tr");
       tr.appendChild(el("th", "", label));
-      tr.appendChild(el("td", "mono", pct(a)));
-      tr.appendChild(el("td", "mono", pct(b)));
+      for (const m of columns) tr.appendChild(el("td", "mono", pct(pick(m))));
       return tr;
     });
     const card = el("div", "training-holdout-card");
@@ -457,7 +464,16 @@ export class TrainingView {
         "holdout 前後對照（" + hi.n_total + " 張，訓練中從未讀取；不用來挑選候選）"
       )
     );
-    card.appendChild(buildTable(["指標", "初始清單", "最佳清單"], rows));
+    if (!hb) {
+      card.appendChild(
+        el(
+          "div",
+          "empty-note",
+          (model.noBestReason || NO_ELIGIBLE_BEST) + "：只以初始清單作為 holdout 基準，沒有最佳清單可對照"
+        )
+      );
+    }
+    card.appendChild(buildTable(hb ? ["指標", "初始清單", "最佳清單"] : ["指標", "初始清單"], rows));
     this.els.holdout.replaceChildren(card);
   }
 
@@ -553,7 +569,8 @@ export class TrainingView {
       tr.appendChild(el("td", "", BATCH_STATUS_LABELS[row.status] || row.status));
       tr.appendChild(el("td", "", row.skill));
       tr.appendChild(el("td", "", row.category));
-      tr.appendChild(el("td", "mono", pct(row.initial_reward) + " → " + pct(row.best_reward)));
+      const bestText = row.no_best_reason ? NO_ELIGIBLE_BEST : pct(row.best_reward);
+      tr.appendChild(el("td", "mono", pct(row.initial_reward) + " → " + bestText));
       tr.appendChild(
         el("td", "mono", pct(row.holdout_initial_reward) + " → " + pct(row.holdout_best_reward))
       );

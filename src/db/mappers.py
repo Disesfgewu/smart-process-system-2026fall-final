@@ -164,6 +164,9 @@ def _row_to_calibration(row: dict[str, Any]) -> ScoreCalibration:
                 if row["reference_policy"] is not None
                 else None
             ),
+            exemplar_sha256=row["exemplar_sha256"],
+            prompt_version=row["prompt_version"],
+            reference_id=row["reference_id"],
         ),
         method=CalibrationMethod(row["method"]),
         threshold=float(row["threshold"]),

@@ -129,8 +129,9 @@ CREATE TABLE IF NOT EXISTS vlm_observations (
     )
 );
 
--- scorer: 'vlm' (checklist, model and reference policy set) or a local scorer such as
--- 'patchcore:wrn50' / 'winclip:vit-b16' (those four columns NULL).
+-- scorer: 'vlm' (checklist, model, reference policy, exemplar digest, prompt version and
+-- reference id set) or a local scorer such as 'patchcore:wrn50' / 'winclip:vit-b16' (those
+-- columns NULL). VLM rows from before the visual-input columns keep them NULL (legacy).
 CREATE TABLE IF NOT EXISTS score_calibrations (
     calibration_id uuid PRIMARY KEY,
     scorer text NOT NULL DEFAULT 'vlm',
@@ -139,6 +140,9 @@ CREATE TABLE IF NOT EXISTS score_calibrations (
     model_name text,
     effort text,
     reference_policy text CHECK (reference_policy IN ('fixed', 'nearest')),
+    exemplar_sha256 text,
+    prompt_version text,
+    reference_id text,
     method text NOT NULL CHECK (method IN ('good_max')),
     threshold double precision NOT NULL CHECK (threshold >= 0 AND threshold <= 1),
     dataset text NOT NULL,
@@ -154,6 +158,10 @@ ALTER TABLE score_calibrations ALTER COLUMN provider DROP NOT NULL;
 ALTER TABLE score_calibrations ALTER COLUMN model_name DROP NOT NULL;
 ALTER TABLE score_calibrations ALTER COLUMN effort DROP NOT NULL;
 ALTER TABLE score_calibrations ALTER COLUMN reference_policy DROP NOT NULL;
+-- Tables created before the visual-input columns: add them NULL (old rows stay, as legacy).
+ALTER TABLE score_calibrations ADD COLUMN IF NOT EXISTS exemplar_sha256 text;
+ALTER TABLE score_calibrations ADD COLUMN IF NOT EXISTS prompt_version text;
+ALTER TABLE score_calibrations ADD COLUMN IF NOT EXISTS reference_id text;
 
 CREATE INDEX IF NOT EXISTS idx_score_calibrations_scope
     ON score_calibrations (

@@ -279,11 +279,12 @@ ON CONFLICT ({_OBSERVATION_KEY_COLUMNS}) DO NOTHING
 
 _CALIBRATION_COLUMNS = (
     "calibration_id, scorer, checklist_sha256, provider, model_name, effort, reference_policy, "
+    "exemplar_sha256, prompt_version, reference_id, "
     "method, threshold, dataset, category, sample_ids, created_at"
 )
 _SQL_INSERT_CALIBRATION = f"""
 INSERT INTO score_calibrations ({_CALIBRATION_COLUMNS})
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 RETURNING {_CALIBRATION_COLUMNS}
 """
 _SQL_LATEST_CALIBRATION = f"""
@@ -291,6 +292,8 @@ SELECT {_CALIBRATION_COLUMNS} FROM score_calibrations
 WHERE scorer = %s AND checklist_sha256 IS NOT DISTINCT FROM %s
   AND provider IS NOT DISTINCT FROM %s AND model_name IS NOT DISTINCT FROM %s
   AND effort IS NOT DISTINCT FROM %s AND reference_policy IS NOT DISTINCT FROM %s
+  AND exemplar_sha256 IS NOT DISTINCT FROM %s AND prompt_version IS NOT DISTINCT FROM %s
+  AND reference_id IS NOT DISTINCT FROM %s
   AND (%s::text IS NULL OR category = %s)
 ORDER BY created_at DESC, calibration_id DESC LIMIT 1
 """
@@ -745,7 +748,8 @@ class ObservationRepository(BaseRepository):
 
 
 def _scope_params(scope: CalibrationScope) -> tuple[object, ...]:
-    """(scorer, checklist, provider, model, effort, reference policy); NULL for local scorers."""
+    """(scorer, checklist, provider, model, effort, reference policy, exemplar, prompt version,
+    reference id); NULL for local scorers (and the last three for legacy VLM scopes)."""
     model = scope.model
     return (
         scope.scorer,
@@ -754,6 +758,9 @@ def _scope_params(scope: CalibrationScope) -> tuple[object, ...]:
         model.model_name if model is not None else None,
         model.effort if model is not None else None,
         scope.reference_policy.value if scope.reference_policy is not None else None,
+        scope.exemplar_sha256,
+        scope.prompt_version,
+        scope.reference_id,
     )
 
 

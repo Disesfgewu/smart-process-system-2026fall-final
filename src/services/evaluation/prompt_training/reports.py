@@ -19,7 +19,7 @@ from src.services.evaluation.batch.jobs import (
     write_json_report,
 )
 from src.services.evaluation.batch.metrics import format_value
-from src.services.evaluation.prompt_training.candidates import reward_key
+from src.services.evaluation.prompt_training.candidates import beats
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,7 @@ def summarize_training(report: TrainingReport) -> TrainingSummary:
         holdout_best_reward=_reward(report.holdout_best),
         n_candidates=len(report.candidates),
         vlm_calls=report.vlm_calls,
+        no_best_reason=report.no_best_reason,
     )
 
 
@@ -99,6 +100,7 @@ def training_finished_payload(report: TrainingReport) -> dict[str, Any]:
         "best_reward": report.best.reward if report.best else None,
         "holdout_initial_reward": _reward(report.holdout_initial),
         "holdout_best_reward": _reward(report.holdout_best),
+        "no_best_reason": report.no_best_reason,
         "vlm_calls": report.vlm_calls,
     }
 
@@ -128,18 +130,17 @@ def format_candidate_line(candidate: CandidateResult) -> str:
 
 
 def _dev_reward_lines(report: TrainingReport) -> list[str]:
-    """Dev reward per candidate and the running best reward per round (empty before scoring)."""
+    """Dev reward per candidate and the running best (within the cap) per round."""
     if report.initial is None:
         return []
     lines = ["Dev rewards (balanced accuracy):", format_candidate_line(report.initial)]
     lines.extend(format_candidate_line(c) for c in report.candidates)
-    rounds: dict[int, float | None] = {0: report.initial.reward}
-    best_key = reward_key(report.initial.metrics)
-    best_reward = report.initial.reward
+    best = report.initial if beats(report.initial, None) else None
+    rounds: dict[int, float | None] = {0: best.reward if best else None}
     for cand in report.candidates:
-        if cand.metrics is not None and reward_key(cand.metrics) > best_key:
-            best_key, best_reward = reward_key(cand.metrics), cand.reward
-        rounds[cand.round] = best_reward
+        if beats(cand, best):
+            best = cand
+        rounds[cand.round] = best.reward if best else None
     lines.append(
         "Best reward per round: "
         + ", ".join(f"r{r}={format_value(v)}" for r, v in sorted(rounds.items()))
@@ -148,20 +149,36 @@ def _dev_reward_lines(report: TrainingReport) -> list[str]:
 
 
 def _holdout_lines(report: TrainingReport) -> list[str]:
-    """Initial vs best checklist metrics on the holdout split (empty when not evaluated)."""
-    if report.holdout_initial is None or report.holdout_best is None:
-        return []
+    """Initial vs best checklist metrics on the holdout split (empty when not evaluated);
+    without a best within the cap only the initial (baseline) column is shown."""
     hi, hb = report.holdout_initial, report.holdout_best
+    if hi is None:
+        return []
+    kinds = sorted(set(hi.recall_by_kind) | set(hb.recall_by_kind if hb else {}))
     rows = [
-        ("balanced_accuracy", hi.balanced_accuracy, hb.balanced_accuracy),
-        ("accuracy", hi.accuracy, hb.accuracy),
+        ("balanced_accuracy", hi.balanced_accuracy, hb.balanced_accuracy if hb else None),
+        ("accuracy", hi.accuracy, hb.accuracy if hb else None),
         *(
-            (f"recall[{kind}]", hi.recall_by_kind.get(kind), hb.recall_by_kind.get(kind))
-            for kind in sorted(set(hi.recall_by_kind) | set(hb.recall_by_kind))
+            (
+                f"recall[{kind}]",
+                hi.recall_by_kind.get(kind),
+                hb.recall_by_kind.get(kind) if hb else None,
+            )
+            for kind in kinds
         ),
-        ("good_false_alarm_rate", hi.good_false_alarm_rate, hb.good_false_alarm_rate),
+        (
+            "good_false_alarm_rate",
+            hi.good_false_alarm_rate,
+            hb.good_false_alarm_rate if hb else None,
+        ),
     ]
     width = max(len(name) for name, _a, _b in rows)
+    if hb is None:
+        return [
+            f"Holdout ({len(report.holdout_samples)} samples): initial only "
+            f"(best not checked: {report.no_best_reason or 'no best'})",
+            *(f"  {name.ljust(width)} : {format_value(a)}" for name, a, _b in rows),
+        ]
     return [
         f"Holdout ({len(report.holdout_samples)} samples): initial -> best",
         *(
@@ -187,6 +204,8 @@ def format_training_summary(report: TrainingReport, report_path: Path | None = N
             f"candidate #{report.best.candidate_id}" if report.improved else "initial checklist"
         )
         lines.append(f"Best: {tag} reward={format_value(report.best.reward)}")
+    elif report.no_best_reason is not None:
+        lines.append(f"Best: none ({report.no_best_reason})")
     lines.extend(_holdout_lines(report))
     if report_path is not None:
         lines.append(f"Report: {report_path}")

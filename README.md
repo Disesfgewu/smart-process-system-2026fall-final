@@ -173,6 +173,8 @@ uv run --no-sync evoskill index-images --dataset mvtec-loco --category breakfast
 
 `patchcore` 與 `winclip` 也可以選 `decision=calibrated`：批次開始前先用同一個評分器在 CPU 上對該類別的校正集良品即時評分，取最高分為門檻（`good_max`），寫入 `score_calibrations`（範圍是評分器識別 `patchcore:wrn50`／`winclip:vit-b16`），之後以「分數 > 門檻」判定；校正需要單一類別，且該類別要有校正集。`patchcore+vlm` 的 `calibrated` 只作用在 VLM 的判定，PatchCore 仍用原門檻。
 
+**校正集不得與評估樣本重疊**：任何策略選 `decision=calibrated` 時，只要評估樣本出現在該類別校正集裡（VLM 另比對所用校正紀錄存下的 `sample_ids`；樣本 id 相同或影像內容雜湊相同都算），解析時直接回 422 並列出重疊張數與前幾個樣本 id（例如對 `train/good` 跑校正門檻評估）；否則校正影像會以自己的門檻再評一次，因判定是「分數 > 門檻」，這些良品必不誤報，誤報率會偏低。`raw` 判定與線上複判不受影響。
+
 - PatchCore 的良品參考取該類別 `train/good` 的**參考池**（扣除本批次樣本；校正集不當參考），以抽樣種子固定抽 16 張，作法與 `bench-vlm` 相同。VLM 的良品參考圖由 `reference_policy` 決定：`fixed`（預設）是其中第一張，`nearest` 是參考池中 DINOv2 向量最接近待測圖的一張。VLM 判讀一律經判讀快取，判定規則由 `decision` 決定（`raw` 預設、`calibrated`），見下方「資料庫強化 VLM 判定」。
 - 檢核清單來源三擇一：**技能**（用技能描述當檢核清單，並附上該技能的瑕疵範本）、**自訂文字**（送出前先過技能稽核規則，命中任何 L3 規則直接拒絕；瑕疵範本取同製程最新、含範本的視覺技能，沒有就拒絕）或**通用**（`checklist_generic: true`，CLI `--generic`）：內建於 `config/generic_checklist.txt` 的英文通用清單，只要求與良品參考圖比較、找出任何結構或邏輯異常；不需要技能，也不附瑕疵範本，所以沒有工程師技能的新類別也能跑 `vlm` 策略與校正。無範本時提示詞完全不提範本（圖片編號依序遞補），判讀快取鍵的範本欄位改用哨兵值 `none`，有範本的提示詞與既有快取都不變（提示詞版本仍為 `vc-1`）。
 - 執行順序固定為「全部樣本先跑完 PatchCore，再載入 LLM 跑 VLM」，避免 macOS 上 faiss 與 torch 同時載入而當掉。VLM 可並行（`concurrency` ≤ 8），超過 `max_vlm_calls` 的樣本標為「未評分」，不計入混淆矩陣（不是算錯）；VLM 無法解析的回答在 `vlm` 策略中保留並算錯（良品算誤報、瑕疵算漏檢），在 `patchcore+vlm` 中視為「沒有意見」、沿用定位結果。「無法解析」只指模型有回應但解析不出 JSON；VLM 呼叫本身失敗（CLI 非 0 結束、逾時、`BackendError`、供應商不可用）一律記為「錯誤」並保留錯誤訊息摘要，不計入混淆矩陣。
@@ -227,16 +229,16 @@ uv run --no-sync evoskill compare --batch <batch_id_A> --batch <batch_id_B> [--b
 1. 從該類別的 **dev** 切分依（標籤、異常類型）分層抽 `dev_size` 張（預設 16），只抽一次，所有候選共用同一批樣本。
 2. 以技能目前的檢核清單在 dev 上評分（與批次測試同一個 `BatchRunner`、同一套評分策略與指標）；PatchCore 分數每張只算一次並快取，之後每個候選只重跑 VLM。
 3. 每回合取目前最佳清單在 dev 上的錯例（真值、異常類型、預測、VLM 理由）與指標，請複雜任務模型（tier 3）提出 `candidates_per_round` 份改寫（`Reasoner.propose_checklists`，只回 JSON 字串陣列，解析失敗重問一次）。錯例與 VLM 理由都放在隨機邊界的資料區塊內並標為不可信資料。
-4. 每份候選先過技能稽核規則（提示詞注入、網址、shell 指令等）與 1200 字元上限，不合格者標為「被拒」、**不評分**；其餘在同一批 dev 上評分。獎勵＝平衡準確率，同分取良品誤報率較低者，保留最佳。設了 `max_false_alarm_rate`（誤報上限）時，dev 良品誤報率超過上限的候選照常評分，但標為「排除」並寫明原因，**不能成為最佳**；初始清單若超過上限，第一個未超過上限的候選就會取代它。
+4. 每份候選先過技能稽核規則（提示詞注入、網址、shell 指令等）與 1200 字元上限，不合格者標為「被拒」、**不評分**；其餘在同一批 dev 上評分。獎勵＝平衡準確率，同分取良品誤報率較低者，保留最佳。設了 `max_false_alarm_rate`（誤報上限）時，dev 良品誤報率超過上限的候選照常評分，但標為「排除」並寫明原因，**不能成為最佳**；初始清單若超過上限，第一個未超過上限的候選就會取代它。「最佳」只會是未超過上限的候選；改寫則以「搜尋父候選」為底：有最佳時就是最佳，還沒有時是初始清單。若初始清單與所有候選都超過上限，報告的 `best` 為空、`no_best_reason` 標示「無符合上限的候選」，holdout 只評初始清單作為基準，不對不合格的清單跑「最佳」的 holdout。
    - `decision=calibrated` 時，每份候選（含初始清單）先在該類別的校正集良品上跑 VLM 校正（`good_max`，寫入 `score_calibrations`），再以**該候選自己的門檻**在 dev 上評分；訓練結束後 holdout 也用初始與最佳清單各自的門檻。校正失敗的改寫候選標為被拒。`reference_policy`（`fixed`／`nearest`）同時用於校正、dev 與 holdout。
 5. 停止條件：回合數用完、VLM 預算不足、連續 `patience` 回合無改善，或 dev 已無錯例。
-6. 訓練結束後才解析 **holdout** 切分（分層抽 `holdout_size` 張，預設 40），初始清單與最佳清單各評一次並列出前後對照；訓練過程完全不讀取 holdout，holdout 成績也從不用來挑選候選。
+6. 訓練結束後才解析 **holdout** 切分（分層抽 `holdout_size` 張，預設 40），初始清單與最佳清單各評一次並列出前後對照（沒有符合上限的最佳清單時只評初始清單）；訓練過程完全不讀取 holdout，holdout 成績也從不用來挑選候選。
 
 報告寫到 `results/trainings/<training_id>.json`（`EVOSKILL_TRAININGS_DIR` 可調整），每個候選評完就更新一次；逐筆事件寫到同目錄的 `<training_id>.events.jsonl`。這些都是執行產物，已列入 `.gitignore`。
 
 **預算估算**：`max_vlm_calls`（預設 240）是整次訓練的 VLM 呼叫上限，**含 holdout**。其中 `2 × holdout_size` 保留給 holdout，訓練階段最多用 `max_vlm_calls − 2 × holdout_size` 次；`calibrated` 時每個候選另需校正集張數（目前各類 20）次校正呼叫，也從訓練階段的額度扣（快取命中不計），上限至少要 `校正集張數 ＋ dev_size ＋ 2 × holdout_size`；每個候選最多 `dev_size` 次（`patchcore+vlm` 只對 PatchCore 未命中的樣本呼叫，次數在 PatchCore 算完後就確定），預算不夠評下一個候選時就停止。另外每回合有 1 次（解析失敗時 2 次）提出改寫的 LLM 呼叫，不計入 VLM 上限。上限必須 ≥ `dev_size + 2 × holdout_size`，否則規格驗證失敗。以預設值估算：初評 16＋最多 9 個候選 ×16＝160 次 dev，加 holdout 最多 80 次，共 240 次；以 Claude Code CLI（sonnet、effort low）實測每次 VLM 呼叫約 6 秒，約 25 分鐘。
 
-**前端**：「Prompt 訓練」分頁設定類別、起始技能、策略、參考圖、判定（原始判定／校正門檻）、dev 良品誤報率上限、dev 張數、回合數、每回合候選數、無改善容忍回合、VLM 呼叫上限、holdout 張數，即時顯示預估呼叫數（校正門檻時含候選校正次數）；候選表另列各候選的校正門檻與「被拒／排除原因」；開始後顯示進度與獎勵曲線（每個候選一個點、藍線是目前最佳，紅叉是被拒的候選）、候選表（回合、獎勵、各類召回、誤報、被拒原因），點選候選顯示清單全文與相對初始清單的逐行差異。完成後顯示 holdout 前後對照卡；最佳清單不是初始清單時可按「送審核」，會切到「檢驗」分頁並在既有位置跳出 L2 審核卡（與重新蒸餾同名技能相同，顯示新舊 SKILL.md 差異，摘要列出 dev 與 holdout 成績），核准後才發佈新版本（沿用原技能的範本、製程、相依與門檻）。
+**前端**：「Prompt 訓練」分頁設定類別、起始技能、策略、參考圖、判定（原始判定／校正門檻）、dev 良品誤報率上限、dev 張數、回合數、每回合候選數、無改善容忍回合、VLM 呼叫上限、holdout 張數，即時顯示預估呼叫數（校正門檻時含候選校正次數）；候選表另列各候選的校正門檻與「被拒／排除原因」；開始後顯示進度與獎勵曲線（每個候選一個點、藍線是目前最佳，紅叉是被拒的候選）、候選表（回合、獎勵、各類召回、誤報、被拒原因），點選候選顯示清單全文與相對初始清單的逐行差異。完成後顯示 holdout 前後對照卡（沒有符合上限的候選時，標題、holdout 卡與歷史列都標示「無符合上限的候選」，holdout 卡只列初始清單）；最佳清單不是初始清單時可按「送審核」，會切到「檢驗」分頁並在既有位置跳出 L2 審核卡（與重新蒸餾同名技能相同，顯示新舊 SKILL.md 差異，摘要列出 dev 與 holdout 成績），核准後才發佈新版本（沿用原技能的範本、製程、相依與門檻）。
 
 API：`POST /api/prompt-trainings`（回 `training_id`；規格錯誤 422、已有工作在跑 409）、`GET /api/prompt-trainings`、`GET /api/prompt-trainings/{id}`、`GET /api/prompt-trainings/{id}/events`（SSE）、`POST /api/prompt-trainings/{id}/cancel`、`POST /api/prompt-trainings/{id}/promote`（回 `run_id`，以 `/api/runs/{run_id}/events` 追蹤；訓練未完成或最佳即初始時 409）。訓練與批次測試由同一個工作管理器以子行程執行（`python -m src.main train-prompt …`，不經 shell），**同一時間只會有一個批次或訓練在跑**，子行程沿用前端目前選擇的 LLM 供應商。
 
@@ -253,7 +255,7 @@ EVOSKILL_LLM_EFFORT=low uv run evoskill train-prompt --dataset mvtec-loco \
 uv run evoskill train-prompt --spec-file my_training.json --events-file my_training.events.jsonl
 ```
 
-執行中印出每個候選的獎勵（校正門檻時含門檻、被排除時含原因）與每回合的最佳獎勵，結束時印出各回合最佳、holdout 前後對照與報告路徑；結束碼同 `batch`。新參數：`--reference-policy fixed|nearest`、`--decision raw|calibrated`、`--max-false-alarm-rate 0.10`；舊規格檔不帶這些欄位時行為不變（fixed、raw、不設上限）。核准發佈仍須在前端人工操作。`uv run evoskill train-prompt --help` 列出全部參數。
+執行中印出每個候選的獎勵（校正門檻時含門檻、被排除時含原因）與每回合的最佳獎勵與搜尋父候選，結束時印出各回合最佳（只計未超過上限者）、holdout 前後對照與報告路徑；沒有符合上限的候選時印出 `Best: none (無符合上限的候選…)`，holdout 只列初始清單；結束碼同 `batch`。新參數：`--reference-policy fixed|nearest`、`--decision raw|calibrated`、`--max-false-alarm-rate 0.10`；舊規格檔不帶這些欄位時行為不變（fixed、raw、不設上限）。核准發佈仍須在前端人工操作。`uv run evoskill train-prompt --help` 列出全部參數。
 
 ### 資料庫強化 VLM 判定（最近鄰參考圖、判讀快取、良品校正門檻）
 
@@ -265,7 +267,7 @@ uv run evoskill train-prompt --spec-file my_training.json --events-file my_train
 |---|---|---|
 | `image_embeddings` | 資料集影像的 DINOv2-base CLS 向量（`vector(768)`，HNSW cosine 索引） | `UNIQUE (dataset, sample_id, model_id)` |
 | `vlm_observations` | VLM 判讀快取：defect、confidence、anomaly_score、reason | 待測、參考、範本影像的 SHA-256＋檢核清單 SHA-256＋提示詞版本＋供應商＋實際模型名稱＋effort |
-| `score_calibrations` | 門檻校正紀錄（方法 `good_max`），保留歷史 | 範圍鍵（評分器 `scorer`；VLM 另含檢核清單 SHA-256、供應商、實際模型名稱、effort、參考圖策略）＋建立時間，最新一筆生效 |
+| `score_calibrations` | 門檻校正紀錄（方法 `good_max`），保留歷史 | 範圍鍵（評分器 `scorer`；VLM 另含檢核清單 SHA-256、供應商、實際模型名稱、effort、參考圖策略、範本影像 SHA-256、提示詞版本、參考識別 `reference_id`）＋建立時間，最新一筆生效 |
 
 **train/good 角色切分**：每個類別的 train/good 以固定種子 42 洗牌，切出**校正集** `min(20, n−40)` 張與**參考池**（其餘），兩者不相交、重跑結果相同；splicing_connectors 的 60 張即為校正集 20、參考池 40（不足 41 張的類別沒有校正集，全部當參考池）。PatchCore 參考與最近鄰參考都只取自參考池；dev／holdout 不變。
 
@@ -274,9 +276,15 @@ uv run evoskill train-prompt --spec-file my_training.json --events-file my_train
 - `ReferenceSelector`：`fixed`（參考池抽樣的第一張，與先前相同）｜`nearest`（pgvector 在參考池中取與待測圖 CLS 向量最接近的良品，絕不選到待測圖本身或參考池以外；待測圖未建索引時 422）。
 - `DecisionRule`：`raw`（VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE`，與先前相同；本機評分器為分數 ≥ 固定門檻）｜`calibrated`（`anomaly_score > 門檻`；VLM 需有同範圍、同類別的校正，否則 422）。
 
-**校正範圍含評分器**：`CalibrationScope.scorer` 標示是誰的分數——`vlm`（同時記錄檢核清單、模型、effort、參考圖策略）、`patchcore:wrn50` 或 `winclip:vit-b16`（本機評分器只由識別決定，其他欄位為空）；三者共用同一個型別與同一張表。新增 `scorer` 欄位前的資料列，`ensure_schema` 會自動補上 `vlm`，舊的 VLM 校正照常可用。批次查 VLM 校正時另以類別篩選（通用清單跨類別共用，一類的門檻不會套到另一類），所以 `calibrated` 批次需為單一類別；線上複判不分類別，與先前相同。
+**校正範圍含評分器與實際視覺輸入**：`CalibrationScope.scorer` 標示是誰的分數——`vlm`、`patchcore:wrn50` 或 `winclip:vit-b16`（本機評分器只由識別決定，其他欄位為空）；三者共用同一個型別與同一張表。VLM 看到的每張圖都會影響分數，所以 `vlm` 範圍記錄檢核清單、模型、effort、參考圖策略，以及：
 
-**判讀快取**：批次、Prompt 訓練與線上複判的 VLM 呼叫一律經 `ObservationCache`。相同輸入直接取用快取，不呼叫模型、不佔 VLM 呼叫上限；呼叫失敗或無法解析的回答不寫快取。線上複判（harness）在該技能清單與目前模型有 `fixed` 參考圖策略的校正時改用 `calibrated` 判定，否則維持 `raw`。
+- `exemplar_sha256`：瑕疵範本影像的 SHA-256（通用清單沒有範本，用哨兵值 `none`）；
+- `prompt_version`：判讀提示詞版本（目前 `vc-1`）；
+- `reference_id`：`fixed` 是那張固定參考圖的 SHA-256（改 `sample_seed` 會換參考圖，也就換範圍）；`nearest` 是參考池全部影像雜湊與嵌入模型（DINOv2）合起來的摘要。
+
+所以兩個技能清單文字相同但範本不同、或固定參考圖不同時，不會共用門檻。這三個欄位之前的資料列由 `ensure_schema` 自動補上空欄（不刪資料），仍可在 `/api/calibrations` 與前端列出（`scope.legacy` 為 true，前端標示「舊範圍，需重新校正」），但新範圍不會命中它們，需重新校正。新增 `scorer` 欄位前的資料列，`ensure_schema` 會自動補上 `vlm`。批次查 VLM 校正時另以類別篩選（通用清單跨類別共用，一類的門檻不會套到另一類），所以 `calibrated` 批次需為單一類別；線上複判不分類別，與先前相同。
+
+**判讀快取**：批次、Prompt 訓練與線上複判的 VLM 呼叫一律經 `ObservationCache`。相同輸入直接取用快取，不呼叫模型、不佔 VLM 呼叫上限；呼叫失敗或無法解析的回答不寫快取。線上複判（harness）在該技能清單、目前模型、所示範本與所示參考圖（`fixed`）都相同的校正存在時改用 `calibrated` 判定，否則維持 `raw`。
 
 **校正（`good_max`）**：只對校正集良品跑 VLM（不需任何瑕疵標註），取最高的 `anomaly_score` 當門檻。dev 結果只用於設計，門檻只來自校正集。
 

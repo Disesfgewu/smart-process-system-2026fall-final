@@ -336,7 +336,16 @@ export class BatchView {
       tr.appendChild(el("td", "mono", created));
       tr.appendChild(el("td", "", cal.dataset + " / " + cal.category));
       tr.appendChild(el("td", "mono", scorerText(cal.scope)));
-      tr.appendChild(el("td", "", policy ? REFERENCE_POLICY_LABELS[policy] || policy : "-"));
+      const policyText = policy ? REFERENCE_POLICY_LABELS[policy] || policy : "-";
+      tr.appendChild(
+        el(
+          "td",
+          "",
+          cal.scope.legacy
+            ? policyText + "（舊範圍，未記錄範本與參考圖，需重新校正）"
+            : policyText + (cal.scope.reference_id ? " · " + shortId(cal.scope.reference_id) : "")
+        )
+      );
       tr.appendChild(el("td", "mono", shortId(cal.scope.checklist_sha256)));
       tr.appendChild(el("td", "mono", formatNum(cal.threshold, 4)));
       tr.appendChild(el("td", "mono", String((cal.sample_ids || []).length)));

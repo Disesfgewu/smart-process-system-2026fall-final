@@ -166,9 +166,7 @@ class CandidateScorer:
         )
         assert report.metrics is not None
         self._budget.dev_calls += report.metrics.vlm_calls
-        calibration = vlm_calibration(
-            report.items, capped, identity, reference_policy=self._budget.spec.reference_policy
-        )
+        calibration = vlm_calibration(report.items, capped, identity)
         stored = await asyncio.to_thread(self._repo.add_calibration, calibration)
         rule = CalibratedDecision(stored)
         self._rules[candidate_id] = rule
