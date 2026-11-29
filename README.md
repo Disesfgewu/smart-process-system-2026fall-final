@@ -13,7 +13,7 @@ EvoSkill-MCP 是一個面向智慧加工產線的異常檢驗與技能蒸餾原�
 FastAPI (src/api/app.py + src/api/routes/*.py)
    │  RunManager (src/services/inspection/runs.py) 呼叫 inspect / distill / ticket
    ▼
-Harness (src/services/inspection/harness.py) ──► Reasoner (src/services/llm/：RuleReasoner / LlmReasoner + CliLlmRouter)
+Harness (src/services/inspection/harness/) ──► Reasoner (src/services/llm/：RuleReasoner / LlmReasoner + CliLlmRouter)
    │  MCP streamable-HTTP (http://127.0.0.1:8790/mcp)
    │  含 L2 Elicitation 人工核准回呼
    ▼
@@ -39,9 +39,12 @@ src/
   schemas/           # 不落地的值物件與 API DTO：common.py、inspection.py、skill.py、api.py
   db/                # models/（10 張表的實體，每個聚合一檔；含包裝實體的 RagHit、SensorRagResult、InspectionAnswer、PublishResult）、mappers.py、repos.py（SQL 只在此）、schema.sql
   services/
-    inspection/      # harness.py（唯一 MCP client、decide_verdict）、runs.py（RunManager）
+    inspection/      # _mcp_client.py（MCP 連線、命中規則等共用函式）、runs.py（RunManager）
+      harness/       # 唯一 MCP client：core.py（Harness：inspect/distill/revise_skill/open_ticket）、client.py（MCP session、風險檢查的工具呼叫、L2 Elicitation）、nodes.py（技能圖展開與單一節點執行）、recheck.py（VLM 複判與判定規則）、verdict.py（decide_verdict 與結果彙總）、events.py（事件內容）、publish.py（distill 與 revise 共用的發佈步驟）
     skills/          # parser.py、graph.py、compaction.py、audit.py、factory.py
-    vision/ embedding/ llm/ seeding/
+    llm/             # providers.py、router.py（CliLlmRouter）、vlm_response.py（回應解析）、decision.py、observations.py（ObservationCache）
+      reasoner/      # base.py（Reasoner 協定、VisualCheckMeter）、wording.py（判定用語與證據敘述）、rule.py（RuleReasoner）、prompts.py（所有提示詞建構；快取鍵依賴其文字）、llm.py（LlmReasoner）、switchable.py（SwitchableReasoner、pin_reasoner）、factory.py（get_reasoner）
+    vision/ embedding/ seeding/
     safety.py sensors.py
     evaluation/      # demo.py、ablation.py、redteam.py、redteam_corpus.json、calibration.py、compare.py、intervals.py、references.py、batch_jobs.py（JobManager）、benchmarks/（base.py 樣板、vision.py、vlm.py）
       batch/         # 批次測試：resolve.py（規格解析）、scoring.py（評分策略註冊表）、local.py（本機評分器與分數快取）、vlm.py（VLM 階段與呼叫預算）、runner.py（BatchRunner）、metrics.py、reports.py（報告檔與終端摘要）、jobs.py（各工作共用的 id、報告與事件檔）
@@ -564,7 +567,7 @@ uv run evoskill ablation
 ```
 
 - **輸出位置**：`results/ablation.json`（可用 `--output <路徑>` 覆寫），同時於終端機印出彙整表。
-- **流程**：沿用 `evoskill demo` 的教學樣本蒸餾（自動核准、`router_backend=evoskill-demo-autoapprove:<reasoner>`）與保留集檢驗流程，記錄每個保留樣本的 `visual_hit`、條件數與 `conditions_hold`，再以唯一判定純函式 `src/services/inspection/harness.py` 的 `decide_verdict` 重算四種組態；同時記錄每個蒸餾 Skill 的 CP 精簡前後 token 數（`tokens_before` / `tokens_after`）與單次檢驗注入的 Skill token 總數。
+- **流程**：沿用 `evoskill demo` 的教學樣本蒸餾（自動核准、`router_backend=evoskill-demo-autoapprove:<reasoner>`）與保留集檢驗流程，記錄每個保留樣本的 `visual_hit`、條件數與 `conditions_hold`，再以唯一判定純函式 `src/services/inspection/harness/verdict.py` 的 `decide_verdict` 重算四種組態；同時記錄每個蒸餾 Skill 的 CP 精簡前後 token 數（`tokens_before` / `tokens_after`）與單次檢驗注入的 Skill token 總數。
 - **注意**：本指令會實際把蒸餾出的技能寫入資料庫，重跑相同基準前須重新執行 `uv run evoskill seed`。
 
 四種組態定義（陽性判定均為 `suspected` 或 `defect_confirmed`）：
