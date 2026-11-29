@@ -1,14 +1,16 @@
-"""DecisionRule (Strategy + Registry): how one VLM answer becomes a defect call.
+"""DecisionRule (Strategy + Registry): how one answer becomes a defect call.
 
-``raw`` keeps the model's own boolean (defect and confidence >= vlm_min_confidence);
+``raw`` keeps the scorer's own rule: for the VLM its boolean (defect and confidence >=
+vlm_min_confidence), for a local scorer its fixed threshold (score >= threshold).
 ``calibrated`` thresholds the anomaly score with a one-class ``good_max`` calibration
 (defect when ``anomaly_score > threshold``) and needs a calibration for its scope.
+The calibrators (threshold from good-only scores) live here too, the one threshold module.
 """
 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
@@ -16,7 +18,7 @@ from uuid import UUID
 from src.core.config import Settings
 from src.core.errors import ValidationError
 from src.db.models import CalibrationScope, ScoreCalibration
-from src.schemas.common import DecisionPolicy, ReferencePolicy
+from src.schemas.common import CalibrationMethod, DecisionPolicy, ReferencePolicy
 from src.schemas.inspection import VisualCheckResult
 from src.schemas.llm import ModelIdentity
 
@@ -31,6 +33,10 @@ class DecisionRule(Protocol):
     def calibration_id(self) -> UUID | None: ...
 
     def vlm_defect(self, check: VisualCheckResult) -> bool: ...
+
+    def score_defect(self, score: float) -> bool:
+        """A local scorer's anomaly score (PatchCore, WinCLIP) against this rule."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -49,6 +55,9 @@ class RawDecision:
     def vlm_defect(self, check: VisualCheckResult) -> bool:
         return check.defect and check.confidence >= self.min_confidence
 
+    def score_defect(self, score: float) -> bool:
+        return score >= self.min_confidence
+
 
 @dataclass(frozen=True)
 class CalibratedDecision:
@@ -64,7 +73,10 @@ class CalibratedDecision:
         return self.calibration.calibration_id
 
     def vlm_defect(self, check: VisualCheckResult) -> bool:
-        return check.anomaly_score > self.calibration.threshold
+        return self.score_defect(check.anomaly_score)
+
+    def score_defect(self, score: float) -> bool:
+        return score > self.calibration.threshold
 
 
 def _raw(settings: Settings, _calibration: ScoreCalibration | None) -> DecisionRule:
@@ -88,6 +100,21 @@ DECISION_RULES: dict[DecisionPolicy, DecisionRuleFactory] = {
 }
 
 
+# --- calibrators (Strategy + Registry) -----------------------------------------------------
+
+
+def good_max(good_scores: Sequence[float]) -> float:
+    """Highest anomaly score among good images: any image above it is called a defect."""
+    if not good_scores:
+        raise ValidationError("good_max needs at least one scored good image")
+    return max(good_scores)
+
+
+CALIBRATORS: dict[CalibrationMethod, Callable[[Sequence[float]], float]] = {
+    CalibrationMethod.GOOD_MAX: good_max,
+}
+
+
 def checklist_sha256(checklist: str) -> str:
     """Digest of the checklist text exactly as the VLM receives it (cache and scope key)."""
     return hashlib.sha256(checklist.encode("utf-8")).hexdigest()
@@ -96,11 +123,17 @@ def checklist_sha256(checklist: str) -> str:
 def calibration_scope(
     checklist: str, model: ModelIdentity, reference_policy: ReferencePolicy
 ) -> CalibrationScope:
+    """The scope of a VLM calibration (scorer ``vlm``)."""
     return CalibrationScope(
         checklist_sha256=checklist_sha256(checklist),
         model=model,
         reference_policy=reference_policy,
     )
+
+
+def local_calibration_scope(scorer_id: str) -> CalibrationScope:
+    """The scope of a local scorer's calibration, e.g. ``patchcore:wrn50``."""
+    return CalibrationScope(scorer=scorer_id)
 
 
 def make_decision_rule(
@@ -110,11 +143,14 @@ def make_decision_rule(
 
 
 __all__ = [
+    "CALIBRATORS",
     "DECISION_RULES",
     "CalibratedDecision",
     "DecisionRule",
     "RawDecision",
     "calibration_scope",
     "checklist_sha256",
+    "good_max",
+    "local_calibration_scope",
     "make_decision_rule",
 ]

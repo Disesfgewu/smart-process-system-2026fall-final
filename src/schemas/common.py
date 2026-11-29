@@ -104,6 +104,7 @@ class BatchStrategy(StrEnum):
     PATCHCORE = "patchcore"
     VLM = "vlm"
     PATCHCORE_VLM = "patchcore+vlm"
+    WINCLIP = "winclip"
 
 
 class TrainRole(StrEnum):
@@ -121,7 +122,12 @@ class ReferencePolicy(StrEnum):
 
 
 class DecisionPolicy(StrEnum):
-    """How a VLM answer becomes a defect call: its own boolean, or a calibrated threshold."""
+    """How an answer becomes a defect call: the raw rule, or a calibrated threshold.
+
+    For the VLM, raw is its own boolean (with the minimum confidence); for a local scorer
+    (PatchCore, WinCLIP), raw is its fixed threshold. Calibrated thresholds the anomaly score
+    with a one-class calibration on the calibration set.
+    """
 
     RAW = "raw"
     CALIBRATED = "calibrated"

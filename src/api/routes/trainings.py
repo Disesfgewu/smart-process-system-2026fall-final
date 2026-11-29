@@ -21,6 +21,7 @@ from src.services.datasets import DatasetCatalog
 from src.services.evaluation.batch_jobs import JobConflictError
 from src.services.evaluation.prompt_training import (
     checked_training_id,
+    resolve_training_calibration,
     resolve_training_split,
 )
 
@@ -41,6 +42,7 @@ def _validate_spec(
 ) -> None:
     """Resolve the dev subset (samples, references, skill exemplar); holdout is only counted."""
     resolve_training_split(spec, SampleSplit.DEV, catalog, repo, settings)
+    resolve_training_calibration(spec, catalog, repo, settings)
     holdout = [
         r
         for r in catalog.records(spec.dataset)

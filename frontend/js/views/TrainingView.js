@@ -1,5 +1,10 @@
 import { buildTable, byId, el, formatNum, setFeedback, svgEl } from "../dom.js";
-import { BATCH_STATUS_LABELS, STRATEGY_LABELS } from "./BatchView.js";
+import {
+  BATCH_STATUS_LABELS,
+  DECISION_LABELS,
+  REFERENCE_POLICY_LABELS,
+  STRATEGY_LABELS,
+} from "./BatchView.js";
 import { ANOMALY_LABELS } from "./DatasetBrowserView.js";
 import { computeLineDiff } from "./ReviewCardView.js";
 
@@ -14,8 +19,12 @@ const STOP_LABELS = Object.freeze({
   error: "發生錯誤",
 });
 
+// Calibration set size of a category with more than 40 train/good images (CALIBRATION_SIZE).
+const CALIBRATION_SET_SIZE = 20;
+
 const PHASE_LABELS = Object.freeze({
   patchcore: "PatchCore 評分",
+  calibration: "候選校正",
   dev: "dev 評分",
   holdout: "holdout 驗證",
 });
@@ -24,6 +33,14 @@ const CHART = Object.freeze({ width: 640, height: 220, left: 40, right: 12, top:
 
 function pct(val) {
   return val === null || val === undefined ? "-" : (Number(val) * 100).toFixed(1) + "%";
+}
+
+/** A rate in [0, 1] from a percent input (blank: no cap). */
+function rateOrNull(input) {
+  const raw = String(input.value || "").trim();
+  if (!raw) return null;
+  const val = Number(raw);
+  return Number.isFinite(val) ? Math.min(Math.max(val / 100, 0), 1) : null;
 }
 
 function intValue(input, fallback) {
@@ -46,7 +63,10 @@ function rewardKey(candidate) {
   return [m.balanced_accuracy, -(fa === null || fa === undefined ? 1 : fa)];
 }
 
+/** Mirrors prompt_training.beats: a candidate over the false-alarm cap never wins. */
 function better(a, b) {
+  if (a.excluded_reason) return false;
+  if (b && b.excluded_reason) return true;
   const ka = rewardKey(a);
   const kb = rewardKey(b);
   return ka[0] > kb[0] || (ka[0] === kb[0] && ka[1] > kb[1]);
@@ -71,6 +91,9 @@ export class TrainingView {
       category: byId("training-category"),
       skill: byId("training-skill"),
       strategy: byId("training-strategy"),
+      referencePolicy: byId("training-reference-policy"),
+      decision: byId("training-decision"),
+      maxFalseAlarm: byId("training-max-false-alarm"),
       devSize: byId("training-dev-size"),
       rounds: byId("training-rounds"),
       candidates: byId("training-candidates"),
@@ -96,6 +119,12 @@ export class TrainingView {
     };
     this.els.strategy.replaceChildren(
       ...TRAINING_STRATEGIES.map((s) => option(s, STRATEGY_LABELS[s] || s))
+    );
+    this.els.referencePolicy.replaceChildren(
+      ...Object.entries(REFERENCE_POLICY_LABELS).map(([v, t]) => option(v, t))
+    );
+    this.els.decision.replaceChildren(
+      ...Object.entries(DECISION_LABELS).map(([v, t]) => option(v, t))
     );
     this._bindEvents();
     this.store.subscribe(() => this.renderDatasetOptions(), "datasets");
@@ -137,16 +166,28 @@ export class TrainingView {
       max_vlm_calls: intValue(this.els.maxVlm, 240),
       holdout_size: intValue(this.els.holdoutSize, 40),
       sample_seed: intValue(this.els.seed, 42),
+      reference_policy: this.els.referencePolicy.value || "fixed",
+      decision: this.els.decision.value || "raw",
+      max_false_alarm_rate: rateOrNull(this.els.maxFalseAlarm),
     };
   }
 
   renderBudget() {
     const s = this.buildSpec();
-    const dev = s.dev_size * (1 + s.rounds * s.candidates_per_round);
+    const scored = 1 + s.rounds * s.candidates_per_round;
+    const dev = s.dev_size * scored;
+    const calibration = s.decision === "calibrated" ? CALIBRATION_SET_SIZE * scored : 0;
     const holdout = 2 * s.holdout_size;
     const trainingCap = s.max_vlm_calls - holdout;
     this.els.budgetNote.textContent =
-      "最多 dev " + dev + " ＋ holdout " + holdout + " 次；訓練可用 " + trainingCap + " 次";
+      "最多 dev " +
+      dev +
+      (calibration ? " ＋ 候選校正 " + calibration : "") +
+      " ＋ holdout " +
+      holdout +
+      " 次；訓練可用 " +
+      trainingCap +
+      " 次";
   }
 
   async _start() {
@@ -435,7 +476,7 @@ export class TrainingView {
       const cls = [
         "batch-history-row",
         c.candidate_id === bestId ? "training-row-best" : "",
-        c.rejected_reason ? "training-row-rejected" : "",
+        c.rejected_reason || c.excluded_reason ? "training-row-rejected" : "",
         c.candidate_id === selectedId ? "training-row-selected" : "",
       ].join(" ");
       const tr = el("tr", cls.trim());
@@ -447,7 +488,16 @@ export class TrainingView {
         tr.appendChild(el("td", "mono", c.metrics ? pct((c.metrics.recall_by_kind || {})[k]) : "-"));
       }
       tr.appendChild(el("td", "mono", c.metrics ? pct(c.metrics.good_false_alarm_rate) : "-"));
-      tr.appendChild(el("td", "", c.rejected_reason || "-"));
+      tr.appendChild(
+        el(
+          "td",
+          "mono",
+          c.decision_threshold === null || c.decision_threshold === undefined
+            ? "-"
+            : formatNum(c.decision_threshold, 4)
+        )
+      );
+      tr.appendChild(el("td", "", c.rejected_reason || c.excluded_reason || "-"));
       const open = () => this.store.selectTrainingCandidate(c.candidate_id);
       tr.addEventListener("click", open);
       tr.addEventListener("keydown", (evt) => {
@@ -463,7 +513,8 @@ export class TrainingView {
           "獎勵（平衡準確率）",
           ...kinds.map((k) => (ANOMALY_LABELS[k] || k) + "召回"),
           "良品誤報率",
-          "被拒原因",
+          "校正門檻",
+          "被拒／排除原因",
         ],
         rows
       )

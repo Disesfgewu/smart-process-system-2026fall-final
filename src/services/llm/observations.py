@@ -1,6 +1,7 @@
 """ObservationCache: Proxy over ``Reasoner.visual_check`` backed by the vlm_observations table.
 
-The key is the SHA-256 of the query, reference and exemplar files the model reads, the
+The key is the SHA-256 of the query, reference and exemplar files the model reads (the
+``none`` sentinel for an image it is not shown, e.g. no exemplar for the generic checklist), the
 checklist digest, the prompt version and the answering model (provider, model name, effort).
 A hit returns the stored answer without calling the model. Only parsed answers are stored:
 a failed call or an unparseable reply (both None) is never cached, so it is retried later.
@@ -61,21 +62,20 @@ class ObservationCache:
             digest = self._digests[memo] = sha256_file(path)
         return digest
 
+    def _optional_digest(self, path: Path | None) -> str:
+        """Digest of an image the VLM is shown, or the sentinel when it is shown none."""
+        return self._digest(path) if path is not None else NO_REFERENCE
+
     def key(self, request: VisualCheckRequest) -> ObservationKey | None:
         """The cache key of a request, or None when the answer must not be cached."""
         identity = self.identity
         if identity is None:
             return None
         try:
-            reference = (
-                self._digest(request.reference_path)
-                if request.reference_path is not None
-                else NO_REFERENCE
-            )
             return ObservationKey(
                 query_sha256=self._digest(request.query_path),
-                reference_sha256=reference,
-                exemplar_sha256=self._digest(request.exemplar_path),
+                reference_sha256=self._optional_digest(request.reference_path),
+                exemplar_sha256=self._optional_digest(request.exemplar_path),
                 checklist_sha256=checklist_sha256(request.checklist),
                 prompt_version=VISUAL_CHECK_PROMPT_VERSION,
                 model=identity,

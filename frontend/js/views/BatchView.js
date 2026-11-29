@@ -5,6 +5,7 @@ export const STRATEGY_LABELS = Object.freeze({
   patchcore: "PatchCore",
   vlm: "VLM＋檢核清單",
   "patchcore+vlm": "PatchCore＋VLM 複判",
+  winclip: "WinCLIP（零樣本）",
 });
 
 export const BATCH_STATUS_LABELS = Object.freeze({
@@ -29,8 +30,8 @@ export const REFERENCE_POLICY_LABELS = Object.freeze({
 });
 
 export const DECISION_LABELS = Object.freeze({
-  raw: "模型判定（信心門檻）",
-  calibrated: "校正門檻（良品最高分）",
+  raw: "原始判定（VLM 信心門檻／固定門檻）",
+  calibrated: "校正門檻（校正集良品最高分）",
 });
 
 const VLM_STRATEGIES = new Set(["vlm", "patchcore+vlm"]);
@@ -44,6 +45,29 @@ function badgeForStatus(status) {
 
 function pct(val) {
   return val === null || val === undefined ? "-" : (Number(val) * 100).toFixed(1) + "%";
+}
+
+/** Rate with its 95% bootstrap interval, e.g. "82.0%（95% 區間 70.1–91.3%）". */
+export function pctWithInterval(val, interval) {
+  if (!interval) return pct(val);
+  const low = (Number(interval.low) * 100).toFixed(1);
+  const high = (Number(interval.high) * 100).toFixed(1);
+  return pct(val) + "（95% 區間 " + low + "–" + high + "%）";
+}
+
+/** PatchCore or WinCLIP score of an item (a VLM-only item has none). */
+function localScore(item) {
+  if (item.patchcore_score !== null && item.patchcore_score !== undefined) {
+    return item.patchcore_score;
+  }
+  if (item.vlm_called) return null;
+  return item.anomaly_score ?? null;
+}
+
+function scorerText(scope) {
+  if (scope.scorer && scope.scorer !== "vlm") return scope.scorer;
+  const model = scope.model;
+  return model ? model.provider + " · " + model.model_name + " · " + model.effort : "-";
 }
 
 function predictionText(item) {
@@ -135,6 +159,7 @@ export class BatchView {
       strategy: byId("batch-strategy"),
       sourceSkill: byId("batch-source-skill"),
       sourceText: byId("batch-source-text"),
+      sourceGeneric: byId("batch-source-generic"),
       skill: byId("batch-skill"),
       checklist: byId("batch-checklist"),
       maxVlm: byId("batch-max-vlm"),
@@ -199,6 +224,7 @@ export class BatchView {
     this.els.strategy.addEventListener("change", () => this._syncChecklistFields());
     this.els.sourceSkill.addEventListener("change", () => this._syncChecklistFields());
     this.els.sourceText.addEventListener("change", () => this._syncChecklistFields());
+    this.els.sourceGeneric.addEventListener("change", () => this._syncChecklistFields());
     this.els.cancelBtn.addEventListener("click", () => this._cancel());
     this.els.historyRefresh.addEventListener("click", () => {
       if (this.onRefreshHistory) this.onRefreshHistory();
@@ -213,16 +239,17 @@ export class BatchView {
     const needsChecklist = VLM_STRATEGIES.has(this.els.strategy.value);
     this.els.checklistFields.hidden = !needsChecklist;
     const useText = this.els.sourceText.checked;
-    this.els.skill.disabled = !needsChecklist || useText;
+    const useSkill = this.els.sourceSkill.checked;
+    this.els.skill.disabled = !needsChecklist || !useSkill;
     this.els.checklist.disabled = !needsChecklist || !useText;
     this.els.maxVlm.disabled = !needsChecklist;
     this.els.concurrency.disabled = !needsChecklist;
     this.els.referencePolicy.disabled = !needsChecklist;
-    this.els.decision.disabled = !needsChecklist;
   }
 
   _checklistSource() {
     if (this.els.sourceText.checked) return { checklist_text: this.els.checklist.value };
+    if (this.els.sourceGeneric.checked) return { checklist_generic: true };
     return { checklist_skill: this.els.skill.value || null };
   }
 
@@ -236,13 +263,13 @@ export class BatchView {
       limit: intOrNull(this.els.limit),
       sample_seed: intOrNull(this.els.seed) ?? 42,
       strategy: this.els.strategy.value,
+      decision: this.els.decision.value || "raw",
     };
     if (VLM_STRATEGIES.has(spec.strategy)) {
       Object.assign(spec, this._checklistSource());
       spec.max_vlm_calls = intOrNull(this.els.maxVlm);
       spec.concurrency = intOrNull(this.els.concurrency) ?? 1;
       spec.reference_policy = this.els.referencePolicy.value || "fixed";
-      spec.decision = this.els.decision.value || "raw";
     }
     return spec;
   }
@@ -305,14 +332,11 @@ export class BatchView {
     const rows = this.store.calibrations.map((cal) => {
       const tr = el("tr");
       const created = String(cal.created_at || "").replace("T", " ").slice(0, 19);
-      const model = cal.scope.model;
       const policy = cal.scope.reference_policy;
       tr.appendChild(el("td", "mono", created));
       tr.appendChild(el("td", "", cal.dataset + " / " + cal.category));
-      tr.appendChild(
-        el("td", "mono", model.provider + " · " + model.model_name + " · " + model.effort)
-      );
-      tr.appendChild(el("td", "", REFERENCE_POLICY_LABELS[policy] || policy));
+      tr.appendChild(el("td", "mono", scorerText(cal.scope)));
+      tr.appendChild(el("td", "", policy ? REFERENCE_POLICY_LABELS[policy] || policy : "-"));
       tr.appendChild(el("td", "mono", shortId(cal.scope.checklist_sha256)));
       tr.appendChild(el("td", "mono", formatNum(cal.threshold, 4)));
       tr.appendChild(el("td", "mono", String((cal.sample_ids || []).length)));
@@ -328,7 +352,7 @@ export class BatchView {
         [
           "建立時間",
           "資料集／類別",
-          "供應商 · 模型 · effort",
+          "評分器（VLM：供應商 · 模型 · effort）",
           "參考圖",
           "清單雜湊",
           "門檻",
@@ -451,7 +475,7 @@ export class BatchView {
       tr.appendChild(el("td", "mono", item.sample_id));
       tr.appendChild(el("td", "", SAMPLE_LABELS[item.label] || item.label));
       tr.appendChild(el("td", "", predictionText(item)));
-      tr.appendChild(el("td", "mono", formatNum(item.patchcore_score, 3)));
+      tr.appendChild(el("td", "mono", formatNum(localScore(item), 3)));
       tr.appendChild(el("td", "", item.hit_by ? HIT_BY_LABELS[item.hit_by] : "-"));
       tr.appendChild(el("td", "mono", item.reference_id || "-"));
       tr.appendChild(el("td", "", item.cache_hit ? "命中" : "-"));
@@ -464,7 +488,7 @@ export class BatchView {
     }
     this.els.live.replaceChildren(
       buildTable(
-        ["樣本", "真值", "預測", "PatchCore", "命中來源", "參考圖", "快取", "耗時"],
+        ["樣本", "真值", "預測", "本機分數", "命中來源", "參考圖", "快取", "耗時"],
         rows
       )
     );
@@ -504,14 +528,15 @@ export class BatchView {
       this.els.errors.replaceChildren();
       return;
     }
+    const recallCi = m.recall_ci_by_kind || {};
     const boxes = [
       ["準確率", pct(m.accuracy)],
-      ["平衡準確率", pct(m.balanced_accuracy)],
+      ["平衡準確率", pctWithInterval(m.balanced_accuracy, m.balanced_accuracy_ci)],
       ...Object.entries(m.recall_by_kind).map(([kind, val]) => [
         (ANOMALY_LABELS[kind] || kind) + "召回",
-        pct(val),
+        pctWithInterval(val, recallCi[kind]),
       ]),
-      ["良品誤報率", pct(m.good_false_alarm_rate)],
+      ["良品誤報率", pctWithInterval(m.good_false_alarm_rate, m.good_false_alarm_rate_ci)],
       ["AUROC", formatNum(m.auroc, 3)],
       ["平均耗時", formatNum(m.mean_latency_s, 2) + "s"],
       ["評分／未評分／錯誤", m.n_evaluated + "／" + m.n_unscored + "／" + m.n_error],
@@ -585,6 +610,10 @@ export class BatchView {
       if (item.patchcore_score !== null && item.patchcore_score !== undefined) {
         card.appendChild(
           el("div", "panel-meta mono", "PatchCore " + formatNum(item.patchcore_score, 3))
+        );
+      } else if (!item.vlm_called && localScore(item) !== null) {
+        card.appendChild(
+          el("div", "panel-meta mono", "WinCLIP " + formatNum(localScore(item), 3))
         );
       }
       if (item.vlm) {

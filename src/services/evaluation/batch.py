@@ -1,7 +1,9 @@
-"""Batch test: score a catalog subset with a registered strategy, PatchCore first, then the VLM.
+"""Batch test: score a catalog subset with a registered strategy, local scorer first, then the VLM.
 
-Ordering matters: every PatchCore (torch) score is computed before the reasoner (whose LLM
-router loads faiss) is created, which avoids the macOS faiss+torch OpenMP crash. The VLM
+Ordering matters: every local (PatchCore / WinCLIP, torch) score is computed before the
+reasoner (whose LLM router loads faiss) is created, which avoids the macOS faiss+torch OpenMP
+crash. A local strategy with the calibrated decision first scores the category's calibration
+set (train/good only) with the same scorer and stores its ``good_max`` threshold. The VLM
 re-check always goes through ``Reasoner.visual_check`` (the online prompt and parser), and the
 patchcore+vlm hit rule is the harness rule (``decide_visual_hit``) under the spec's
 ``DecisionRule``. With an observation store every VLM answer goes through ``ObservationCache``:
@@ -27,8 +29,11 @@ from pydantic import BaseModel
 
 from src.core.config import Settings, storage_path, write_atomic
 from src.core.errors import BackendError, NotFoundError, ValidationError
+from src.db.models import ScoreCalibration
 from src.schemas.batch import (
     BATCH_ID_PATTERN,
+    GENERIC_CHECKLIST_NAME,
+    LOCAL_STRATEGIES,
     VLM_STRATEGIES,
     BatchEvent,
     BatchItemResult,
@@ -36,6 +41,7 @@ from src.schemas.batch import (
     BatchReport,
     BatchSpec,
     BatchSummary,
+    MetricInterval,
 )
 from src.schemas.common import (
     AnomalyKind,
@@ -43,6 +49,7 @@ from src.schemas.common import (
     BatchItemStatus,
     BatchStatus,
     BatchStrategy,
+    CalibrationMethod,
     DecisionPolicy,
     SampleLabel,
     TrainRole,
@@ -63,17 +70,27 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PATCHCORE_NUM_REFERENCES,
     PATCHCORE_THRESHOLD,
 )
+from src.services.evaluation.intervals import metric_intervals
 from src.services.evaluation.references import REFERENCE_SELECTORS
 from src.services.inspection._mcp_client import (
     VlmRecheckMode,
     decide_visual_hit,
     needs_visual_recheck,
 )
-from src.services.llm.decision import DecisionRule, calibration_scope, make_decision_rule
+from src.services.llm.decision import (
+    CALIBRATORS,
+    CalibratedDecision,
+    DecisionRule,
+    RawDecision,
+    calibration_scope,
+    local_calibration_scope,
+    make_decision_rule,
+)
 from src.services.llm.observations import ObservationCache, ObservationStore
 from src.services.llm.reasoner import VISUAL_CHECK_MAX_REQUESTS, metered_visual_check
 from src.services.skills import audit
 from src.services.vision.base import VisionBackend
+from src.services.vision.winclip import WINCLIP_THRESHOLD, WinClipScorer
 
 if TYPE_CHECKING:
     from src.db.models import Skill
@@ -83,6 +100,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 PHASE_PATCHCORE = "patchcore"
+PHASE_LOCAL_CALIBRATION = "calibration"
 PHASE_VLM = "vlm"
 BUDGET_EXHAUSTED = "VLM call budget exhausted"
 NOT_EVALUATED = "not evaluated (batch ended early)"
@@ -213,8 +231,10 @@ def _mean_latency(items: Sequence[BatchItemResult]) -> float | None:
 
 
 def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
-    """Confusion matrix and rates over SCORED/UNPARSED items via the shared benchmark tally."""
+    """Confusion matrix and rates over SCORED/UNPARSED items via the shared benchmark tally,
+    with 95% stratified bootstrap intervals (``intervals.metric_intervals``)."""
     evaluated = [i for i in items if i.status in _EVALUATED_STATUSES]
+    intervals = metric_intervals(evaluated)
     tally = tally_predictions(
         (
             item.label is SampleLabel.DEFECT,
@@ -245,6 +265,9 @@ def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
             for i in items
             if i.vlm_called and i.vlm is None and i.status is not BatchItemStatus.ERROR
         ),
+        balanced_accuracy_ci=intervals.balanced_accuracy,
+        recall_ci_by_kind=intervals.recall_by_kind,
+        good_false_alarm_rate_ci=intervals.good_false_alarm_rate,
     )
 
 
@@ -253,11 +276,14 @@ def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
 
 @dataclass(frozen=True)
 class ChecklistSource:
-    """Checklist text plus the skill whose exemplar crop is shown to the VLM."""
+    """Checklist text plus the skill whose exemplar crop is shown to the VLM.
+
+    The generic checklist has no skill and no exemplar (``exemplar_path`` None).
+    """
 
     skill_name: str
     checklist: str
-    exemplar_path: Path
+    exemplar_path: Path | None
 
 
 @dataclass(frozen=True)
@@ -266,6 +292,8 @@ class ResolvedBatch:
 
     ``vlm_references`` maps each sample to the good image the VLM compares it with (chosen
     by the spec's reference policy); ``decision`` turns the VLM answer into a call.
+    ``threshold`` is the local scorer's raw threshold; ``calibration_samples`` is the
+    calibration set a local strategy with the calibrated decision scores first.
     """
 
     spec: BatchSpec
@@ -275,6 +303,7 @@ class ResolvedBatch:
     threshold: float
     decision: DecisionRule
     vlm_references: Mapping[str, SampleRecord]
+    calibration_samples: tuple[SampleRecord, ...] = ()
 
 
 def select_samples(records: Sequence[SampleRecord], spec: BatchSpec) -> list[SampleRecord]:
@@ -369,6 +398,34 @@ def _checklist_from_text(
     return sources, None
 
 
+def load_generic_checklist(settings: Settings) -> str:
+    """The built-in generic checklist (config/generic_checklist.txt), audited like any text."""
+    path = settings.generic_checklist_file
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        raise ValidationError(f"Cannot read the generic checklist {path}: {exc}") from exc
+    if not text:
+        raise ValidationError(f"The generic checklist {path} is empty")
+    findings = audit(text)
+    if findings:
+        rules = sorted({f.rule for f in findings})
+        raise ValidationError(f"The generic checklist is rejected by the Skill audit: {rules}")
+    return text
+
+
+def _checklist_generic(
+    categories: Sequence[str], settings: Settings
+) -> tuple[dict[str, ChecklistSource], float | None]:
+    """The generic checklist for every category: no skill, no exemplar."""
+    source = ChecklistSource(
+        skill_name=GENERIC_CHECKLIST_NAME,
+        checklist=load_generic_checklist(settings),
+        exemplar_path=None,
+    )
+    return {cat: source for cat in categories}, None
+
+
 def _resolve_checklists(
     spec: BatchSpec,
     samples: Sequence[SampleRecord],
@@ -379,6 +436,8 @@ def _resolve_checklists(
     categories = sorted({r.category for r in samples})
     if spec.checklist_skill is not None:
         return _checklist_from_skill(spec.checklist_skill, categories, repo, settings)
+    if spec.checklist_generic:
+        return _checklist_generic(categories, settings)
     return _checklist_from_text(spec.checklist_text, categories, samples, catalog, repo, settings)
 
 
@@ -389,16 +448,48 @@ def _resolve_decision(
     settings: Settings,
     identity: ModelIdentity | None,
 ) -> DecisionRule:
-    """The spec's decision rule; ``calibrated`` needs the newest calibration of its scope."""
-    if spec.decision is DecisionPolicy.RAW:
+    """The VLM decision rule; ``calibrated`` needs the newest calibration of its scope made
+    on the batch's (single) category. A local strategy has no VLM answer: raw here."""
+    if spec.decision is DecisionPolicy.RAW or spec.strategy not in VLM_STRATEGIES:
         return make_decision_rule(DecisionPolicy.RAW, settings, None)
     if identity is None:
         raise ValidationError("decision 'calibrated' needs the LLM provider, model and effort")
     texts = {source.checklist for source in checklists.values()}
-    if len(texts) != 1:
-        raise ValidationError("decision 'calibrated' needs a single checklist for the batch")
+    if len(texts) != 1 or len(checklists) != 1:
+        raise ValidationError(
+            "decision 'calibrated' needs a single category and checklist for the batch"
+        )
     scope = calibration_scope(texts.pop(), identity, spec.reference_policy)
-    return make_decision_rule(spec.decision, settings, repo.latest_calibration(scope))
+    (category,) = checklists
+    return make_decision_rule(
+        spec.decision, settings, repo.latest_calibration(scope, category)
+    )
+
+
+def _local_calibration_set(
+    spec: BatchSpec, chosen: Sequence[SampleRecord], catalog: DatasetCatalog
+) -> tuple[SampleRecord, ...]:
+    """The calibration set a calibrated local strategy scores first (one category only)."""
+    if spec.decision is not DecisionPolicy.CALIBRATED or spec.strategy not in LOCAL_STRATEGIES:
+        return ()
+    categories = sorted({r.category for r in chosen})
+    if len(categories) != 1:
+        raise ValidationError("decision 'calibrated' needs a single category for the batch")
+    calibration = catalog.train_good(spec.dataset, categories[0], TrainRole.CALIBRATION)
+    if not calibration:
+        raise ValidationError(
+            f"Category {categories[0]!r} of {spec.dataset!r} has no calibration set "
+            "(it needs more than 40 train/good images)"
+        )
+    return calibration
+
+
+# Raw threshold of each strategy's local score (PatchCore's is overridden by a skill's).
+LOCAL_THRESHOLDS: dict[BatchStrategy, float] = {
+    BatchStrategy.PATCHCORE: PATCHCORE_THRESHOLD,
+    BatchStrategy.PATCHCORE_VLM: PATCHCORE_THRESHOLD,
+    BatchStrategy.WINCLIP: WINCLIP_THRESHOLD,
+}
 
 
 def resolve_batch(
@@ -442,7 +533,7 @@ def resolve_batch(
         references[cat] = refs
 
     checklists: dict[str, ChecklistSource] = {}
-    threshold: float | None = None
+    threshold: float | None = LOCAL_THRESHOLDS.get(spec.strategy)
     vlm_references: dict[str, SampleRecord] = {}
     if spec.strategy in VLM_STRATEGIES:
         checklists, threshold = _resolve_checklists(spec, chosen, catalog, repo, settings)
@@ -458,6 +549,7 @@ def resolve_batch(
         threshold=threshold if threshold is not None else PATCHCORE_THRESHOLD,
         decision=_resolve_decision(spec, checklists, repo, settings, identity),
         vlm_references=vlm_references,
+        calibration_samples=_local_calibration_set(spec, chosen, catalog),
     )
 
 
@@ -472,10 +564,13 @@ class Decision:
 
 
 class ScoringStrategy(Protocol):
-    """How one sample becomes a prediction from PatchCore and/or the VLM re-check."""
+    """How one sample becomes a prediction from a local score and/or the VLM re-check.
+
+    ``local_scorer`` names the entry of ``LOCAL_SCORERS`` scored first (None: VLM only).
+    """
 
     name: BatchStrategy
-    uses_patchcore: bool
+    local_scorer: str | None
 
     def needs_vlm(self, locate_matched: bool) -> bool: ...
 
@@ -488,9 +583,12 @@ class ScoringStrategy(Protocol):
     ) -> Decision: ...
 
 
-class PatchCoreScoring:
-    name = BatchStrategy.PATCHCORE
-    uses_patchcore = True
+class LocalScoring:
+    """A local scorer alone (PatchCore, WinCLIP): its thresholded score is the call."""
+
+    def __init__(self, name: BatchStrategy, local_scorer: str) -> None:
+        self.name = name
+        self.local_scorer: str | None = local_scorer
 
     def needs_vlm(self, locate_matched: bool) -> bool:
         del locate_matched
@@ -513,7 +611,7 @@ class VlmScoring:
     """VLM + checklist alone: an unparsed answer is kept and counted as an error."""
 
     name = BatchStrategy.VLM
-    uses_patchcore = False
+    local_scorer: str | None = None
 
     def needs_vlm(self, locate_matched: bool) -> bool:
         del locate_matched
@@ -537,7 +635,7 @@ class PatchCoreVlmScoring:
     """PatchCore then the VLM re-check, with the harness re-check mode and hit rule."""
 
     name = BatchStrategy.PATCHCORE_VLM
-    uses_patchcore = True
+    local_scorer: str | None = "patchcore"
 
     def __init__(self, mode: VlmRecheckMode) -> None:
         self._mode: VlmRecheckMode = mode
@@ -562,13 +660,49 @@ def _recheck_mode(settings: Settings) -> VlmRecheckMode:
 
 
 SCORING_STRATEGIES: dict[BatchStrategy, Callable[[Settings], ScoringStrategy]] = {
-    BatchStrategy.PATCHCORE: lambda _settings: PatchCoreScoring(),
+    BatchStrategy.PATCHCORE: lambda _settings: LocalScoring(BatchStrategy.PATCHCORE, "patchcore"),
+    BatchStrategy.WINCLIP: lambda _settings: LocalScoring(BatchStrategy.WINCLIP, "winclip"),
     BatchStrategy.VLM: lambda _settings: VlmScoring(),
     BatchStrategy.PATCHCORE_VLM: lambda settings: PatchCoreVlmScoring(_recheck_mode(settings)),
 }
 
 
-# --- PatchCore observations (computed once per sample) --------------------------------------
+# --- local scorers (Strategy + Adapter) -----------------------------------------------------
+
+
+class LocalScorer(Protocol):
+    """An image anomaly score in [0, 1] computed on this machine (no VLM).
+
+    ``scorer_id`` names the model in a calibration scope, e.g. ``patchcore:wrn50``.
+    """
+
+    scorer_id: str
+
+    def score(self, query: Path, category: str, references: Sequence[Path]) -> float: ...
+
+
+PATCHCORE_SCORER_ID = "patchcore:wrn50"
+
+
+class PatchCoreScorer:
+    """Adapter: a PatchCore VisionBackend scored against the category's good references."""
+
+    scorer_id = PATCHCORE_SCORER_ID
+
+    def __init__(self, backend: VisionBackend) -> None:
+        self._backend = backend
+
+    def score(self, query: Path, category: str, references: Sequence[Path]) -> float:
+        del category
+        refs = list(references)
+        _bbox, score, _elapsed = observe_patchcore(self._backend, query, refs[0], refs)
+        return score
+
+
+LocalScorerFactory = Callable[[], LocalScorer]
+
+
+# --- local observations (computed once per sample) -------------------------------------
 
 
 @dataclass
@@ -579,58 +713,57 @@ class _Located:
 
 
 @dataclass(frozen=True)
-class PatchCoreObservation:
-    """One sample's PatchCore score (or failure); independent of checklist and threshold."""
+class LocalObservation:
+    """One sample's local score (or failure); independent of checklist and threshold."""
 
     score: float | None
     elapsed: float
     error: str | None = None
 
 
-class PatchCoreCache:
+class LocalScoreCache:
     """Scores each sample at most once, so every checklist evaluated on it reuses the score.
 
-    The backend is created lazily on the first miss (torch is imported only then).
+    The scorer is created lazily on the first miss (torch is imported only then).
     """
 
-    def __init__(
-        self,
-        catalog: DatasetCatalog,
-        backend_factory: Callable[[], VisionBackend],
-    ) -> None:
+    def __init__(self, catalog: DatasetCatalog, scorer_factory: LocalScorerFactory) -> None:
         self._catalog = catalog
-        self._factory = backend_factory
-        self._backend: VisionBackend | None = None
-        self._observations: dict[str, PatchCoreObservation] = {}
+        self._factory = scorer_factory
+        self._scorer: LocalScorer | None = None
+        self._observations: dict[str, LocalObservation] = {}
 
     def _image(self, record: SampleRecord) -> Path:
         return self._catalog.image_path(record.dataset, record.sample_id, ImageVariant.THUMB)
 
-    def get(self, sample_id: str) -> PatchCoreObservation | None:
+    @property
+    def scorer(self) -> LocalScorer:
+        if self._scorer is None:
+            self._scorer = self._factory()
+        return self._scorer
+
+    def get(self, sample_id: str) -> LocalObservation | None:
         return self._observations.get(sample_id)
 
     async def observe(
         self, record: SampleRecord, references: Sequence[SampleRecord]
-    ) -> PatchCoreObservation:
+    ) -> LocalObservation:
         cached = self._observations.get(record.sample_id)
         if cached is not None:
             return cached
-        if self._backend is None:
-            self._backend = self._factory()
+        scorer = self.scorer
         refs = [self._image(r) for r in references]
         t0 = time.perf_counter()
         try:
-            _bbox, score, elapsed = await asyncio.to_thread(
-                observe_patchcore, self._backend, self._image(record), refs[0], refs
+            score = await asyncio.to_thread(
+                scorer.score, self._image(record), record.category, refs
             )
         except Exception as exc:
-            logger.warning("PatchCore failed on %s: %s", record.sample_id, exc)
+            logger.warning("%s failed on %s: %s", scorer.scorer_id, record.sample_id, exc)
             message = str(exc) or type(exc).__name__
-            obs = PatchCoreObservation(
-                score=None, elapsed=time.perf_counter() - t0, error=message
-            )
+            obs = LocalObservation(score=None, elapsed=time.perf_counter() - t0, error=message)
         else:
-            obs = PatchCoreObservation(score=score, elapsed=elapsed)
+            obs = LocalObservation(score=float(score), elapsed=time.perf_counter() - t0)
         self._observations[record.sample_id] = obs
         return obs
 
@@ -647,20 +780,20 @@ class PatchCoreCache:
 
 
 def planned_vlm_calls(
-    resolved: ResolvedBatch, strategy: ScoringStrategy, cache: PatchCoreCache
+    resolved: ResolvedBatch, strategy: ScoringStrategy, cache: LocalScoreCache
 ) -> int:
     """Samples a run over ``resolved`` sends to the VLM once ``cache`` holds every sample.
 
     It is the minimum request count: each such sample sends one request, plus one more when
     the reply needs the format re-ask.
     """
-    if not strategy.uses_patchcore:
+    if strategy.local_scorer is None:
         return len(resolved.samples)
     total = 0
     for record in resolved.samples:
         obs = cache.get(record.sample_id)
         if obs is None:
-            raise ValidationError(f"PatchCore score missing for {record.sample_id}")
+            raise ValidationError(f"Local score missing for {record.sample_id}")
         if obs.score is not None and strategy.needs_vlm(obs.score >= resolved.threshold):
             total += 1
     return total
@@ -707,8 +840,31 @@ class _RequestLedger:
             self._changed.notify_all()
 
 
+class CalibrationStore(Protocol):
+    def add_calibration(self, calibration: ScoreCalibration) -> ScoreCalibration: ...
+
+
+def local_scorer_factories(
+    patchcore_factory: Callable[[], VisionBackend],
+    winclip_factory: LocalScorerFactory | None = None,
+) -> dict[str, LocalScorerFactory]:
+    """Registry: local scorer name (``ScoringStrategy.local_scorer``) -> lazy factory."""
+    return {
+        "patchcore": lambda: PatchCoreScorer(patchcore_factory()),
+        "winclip": winclip_factory if winclip_factory is not None else WinClipScorer,
+    }
+
+
+def _unused_scorer() -> LocalScorer:
+    raise ValidationError("This strategy has no local scorer")
+
+
 class BatchRunner:
-    """Scores a resolved batch: PatchCore over every sample, then lazily the VLM phase."""
+    """Scores a resolved batch: the local scorer over every sample, then lazily the VLM.
+
+    ``calibrations`` stores the ``good_max`` threshold a calibrated local strategy computes
+    on the calibration set at run time (scope: the scorer id).
+    """
 
     def __init__(
         self,
@@ -718,23 +874,30 @@ class BatchRunner:
         *,
         patchcore_factory: Callable[[], VisionBackend],
         reasoner_factory: Callable[[], Reasoner],
+        winclip_factory: LocalScorerFactory | None = None,
         batch_id: str | None = None,
         emit: EmitEvent | None = None,
         report_path: Path | None = None,
-        patchcore_cache: PatchCoreCache | None = None,
+        local_cache: LocalScoreCache | None = None,
         persist: bool = True,
         observations: ObservationStore | None = None,
+        calibrations: CalibrationStore | None = None,
     ) -> None:
         self._settings = settings
         self._catalog = catalog
         self._resolved = resolved
         self._spec = resolved.spec
         self._strategy = SCORING_STRATEGIES[self._spec.strategy](settings)
-        self._patchcore = (
-            patchcore_cache
-            if patchcore_cache is not None
-            else PatchCoreCache(catalog, patchcore_factory)
+        scorer_factory = (
+            local_scorer_factories(patchcore_factory, winclip_factory)[self._strategy.local_scorer]
+            if self._strategy.local_scorer is not None
+            else _unused_scorer
         )
+        self._local = (
+            local_cache if local_cache is not None else LocalScoreCache(catalog, scorer_factory)
+        )
+        self._local_rule: DecisionRule = RawDecision(resolved.threshold)
+        self._calibrations = calibrations
         self._persist = persist
         self._reasoner_factory = reasoner_factory
         self._observations = observations
@@ -794,7 +957,11 @@ class BatchRunner:
             status=status,
             predicted_defect=predicted if status is BatchItemStatus.SCORED else None,
             anomaly_score=anomaly_score,
-            patchcore_score=located.score if located is not None else None,
+            patchcore_score=(
+                located.score
+                if located is not None and self._strategy.local_scorer == "patchcore"
+                else None
+            ),
             vlm=check,
             vlm_called=vlm_called,
             vlm_requests=vlm_requests,
@@ -842,11 +1009,40 @@ class BatchRunner:
             cache_hit=cache_hit,
         )
 
-    async def _patchcore_phase(self) -> dict[str, _Located]:
+    async def _calibrate_local(self) -> None:
+        """Score the calibration set with the local scorer and keep its good_max threshold."""
+        samples = self._resolved.calibration_samples
+        scores: list[tuple[str, float]] = []
+        for done, record in enumerate(samples, start=1):
+            observed = await self._local.observe(record, self._resolved.references[record.category])
+            if observed.score is not None:
+                scores.append((record.sample_id, observed.score))
+            await self._emit(
+                BatchEventType.PROGRESS,
+                {"phase": PHASE_LOCAL_CALIBRATION, "done": done, "total": len(samples)},
+            )
+        method = CalibrationMethod.GOOD_MAX
+        calibration = ScoreCalibration(
+            calibration_id=uuid4(),
+            scope=local_calibration_scope(self._local.scorer.scorer_id),
+            method=method,
+            threshold=CALIBRATORS[method]([score for _sid, score in scores]),
+            dataset=self._spec.dataset,
+            category=samples[0].category,
+            sample_ids=[sid for sid, _score in scores],
+            created_at=datetime.now(UTC),
+        )
+        if self._calibrations is not None:
+            calibration = await asyncio.to_thread(self._calibrations.add_calibration, calibration)
+        self._local_rule = CalibratedDecision(calibration)
+
+    async def _local_phase(self) -> dict[str, _Located]:
+        if self._resolved.calibration_samples:
+            await self._calibrate_local()
         located: dict[str, _Located] = {}
         samples = self._resolved.samples
         for done, record in enumerate(samples, start=1):
-            observed = await self._patchcore.observe(
+            observed = await self._local.observe(
                 record, self._resolved.references[record.category]
             )
             if observed.score is None:
@@ -854,10 +1050,10 @@ class BatchRunner:
                     record,
                     BatchItemStatus.ERROR,
                     latency_s=observed.elapsed,
-                    error=observed.error or "PatchCore failed",
+                    error=observed.error or "local scorer failed",
                 )
             else:
-                matched = observed.score >= self._resolved.threshold
+                matched = self._local_rule.score_defect(observed.score)
                 obs = _Located(score=observed.score, matched=matched, elapsed=observed.elapsed)
                 located[record.sample_id] = obs
                 if not self._strategy.needs_vlm(obs.matched):
@@ -1015,6 +1211,13 @@ class BatchRunner:
             error=BUDGET_EXHAUSTED,
         )
 
+    @property
+    def _final_rule(self) -> DecisionRule:
+        """The rule of the final call: the VLM's when the strategy calls it, else the local."""
+        if self._spec.strategy in VLM_STRATEGIES:
+            return self._resolved.decision
+        return self._local_rule
+
     def _report(self, status: BatchStatus, error: str | None = None) -> BatchReport:
         items = [
             self._results.get(r.sample_id)
@@ -1036,18 +1239,18 @@ class BatchRunner:
             status=status,
             started_at=self._started_at,
             finished_at=None if running else datetime.now(UTC),
-            patchcore_threshold=self._resolved.threshold if self._strategy.uses_patchcore else None,
+            patchcore_threshold=(
+                self._local_rule.threshold
+                if self._strategy.local_scorer == "patchcore"
+                else None
+            ),
             vlm_min_confidence=(
                 self._settings.vlm_min_confidence
                 if self._spec.strategy in VLM_STRATEGIES
                 else None
             ),
-            decision_threshold=(
-                self._resolved.decision.threshold
-                if self._spec.strategy in VLM_STRATEGIES
-                else None
-            ),
-            calibration_id=self._resolved.decision.calibration_id,
+            decision_threshold=self._final_rule.threshold,
+            calibration_id=self._final_rule.calibration_id,
             references=[
                 r.sample_id for refs in self._resolved.references.values() for r in refs
             ],
@@ -1082,7 +1285,7 @@ class BatchRunner:
         status = BatchStatus.COMPLETED
         error: str | None = None
         try:
-            located = await self._patchcore_phase() if self._strategy.uses_patchcore else {}
+            located = await self._local_phase() if self._strategy.local_scorer is not None else {}
             await self._vlm_phase(located)
         except asyncio.CancelledError:
             if not self._persist:
@@ -1114,6 +1317,12 @@ def _fmt(value: float | None, digits: int = 4) -> str:
     return f"{value:.{digits}f}" if value is not None else "N/A"
 
 
+def _ci(value: float | None, interval: MetricInterval | None) -> str:
+    if interval is None:
+        return _fmt(value)
+    return f"{_fmt(value)} [{interval.low:.4f}, {interval.high:.4f}]"
+
+
 def format_batch_summary(report: BatchReport, report_path: Path | None = None) -> str:
     m = report.metrics
     lines = [
@@ -1134,9 +1343,15 @@ def format_batch_summary(report: BatchReport, report_path: Path | None = None) -
              f"{m.n_total}/{m.n_evaluated}/{m.n_unscored}/{m.n_error}"),
             ("TP/FP/TN/FN", f"{m.tp}/{m.fp}/{m.tn}/{m.fn}"),
             ("accuracy", _fmt(m.accuracy)),
-            ("balanced_accuracy", _fmt(m.balanced_accuracy)),
-            *((f"recall[{kind}]", _fmt(val)) for kind, val in m.recall_by_kind.items()),
-            ("good_false_alarm_rate", _fmt(m.good_false_alarm_rate)),
+            ("balanced_accuracy [95% CI]", _ci(m.balanced_accuracy, m.balanced_accuracy_ci)),
+            *(
+                (f"recall[{kind}] [95% CI]", _ci(val, m.recall_ci_by_kind.get(kind)))
+                for kind, val in m.recall_by_kind.items()
+            ),
+            (
+                "good_false_alarm_rate [95% CI]",
+                _ci(m.good_false_alarm_rate, m.good_false_alarm_rate_ci),
+            ),
             ("auroc", _fmt(m.auroc)),
             ("mean_latency_s", _fmt(m.mean_latency_s, 3)),
             ("vlm_calls / unparsed", f"{m.vlm_calls} / {m.unparsed}"),
@@ -1155,9 +1370,14 @@ __all__ = [
     "ChecklistSource",
     "Decision",
     "JsonlEventWriter",
-    "PatchCoreCache",
-    "PatchCoreObservation",
-    "PatchCoreScoring",
+    "PATCHCORE_SCORER_ID",
+    "LOCAL_THRESHOLDS",
+    "CalibrationStore",
+    "LocalObservation",
+    "LocalScoreCache",
+    "LocalScorer",
+    "LocalScoring",
+    "PatchCoreScorer",
     "PatchCoreVlmScoring",
     "ResolvedBatch",
     "ScoringStrategy",
@@ -1169,6 +1389,8 @@ __all__ = [
     "compute_batch_metrics",
     "format_batch_summary",
     "list_reports",
+    "load_generic_checklist",
+    "local_scorer_factories",
     "new_batch_id",
     "new_job_id",
     "planned_vlm_calls",

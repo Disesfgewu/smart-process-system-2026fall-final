@@ -32,7 +32,7 @@ Repositories (src/db/repos.py) ──► PostgreSQL 16 + pgvector (localhost:543
 
 ```text
 src/
-  main.py            # 唯一進入點：Command 樣式子命令登錄表（seed, mcp, api, demo, ablation, redteam, index-images, batch, calibrate, train-prompt, bench-vision, bench-vlm）
+  main.py            # 唯一進入點：Command 樣式子命令登錄表（seed, mcp, api, demo, ablation, redteam, fetch-dataset, index-images, batch, calibrate, train-prompt, compare, bench-vision, bench-vlm）
   container.py       # 組裝層：Container 延遲組裝 repos、embedder、reasoner、vision registry（只被 main.py 匯入）
   core/              # config.py（Settings，EVOSKILL_ 前綴）、errors.py、logging.py（setup_logging）、version.py
   schemas/           # 不落地的值物件與 API DTO：common.py、inspection.py、skill.py、api.py
@@ -137,7 +137,7 @@ uv run evoskill demo
 
 ### 資料集分頁
 
-頁首的分頁切換「檢驗」（上述畫面）與「資料集」。「資料集」列出本機 `storage/datasets/mvtec-loco-full/<category>/{train,test}/<label>/` 的全部樣本（目前 651 張：splicing_connectors 372、pushpins 279；TL-Caxton 不納入）：
+頁首的分頁切換「檢驗」（上述畫面）與「資料集」。「資料集」列出本機 `storage/datasets/mvtec-loco-full/<category>/{train,test}/<label>/` 的全部樣本（目前 1777 張：breakfast_box 335、juice_bottle 390、pushpins 279、screw_bag 401、splicing_connectors 372；TL-Caxton 不納入）：
 
 - 上方摘要：總數、各類別、各切分（含良品／瑕疵）、各異常類型，以及已在 seed 切片中的張數。
 - 篩選列：類別、切分（train／dev／holdout）、標籤（良品／瑕疵）、異常類型（無／邏輯／結構）；縮圖每頁 48 張，以「上一頁／下一頁」翻頁（縮圖優先使用 `resized_512/` 的縮小版）。
@@ -146,25 +146,37 @@ uv run evoskill demo
 
 API：`GET /api/datasets`（摘要）、`GET /api/datasets/{name}/samples`（`limit` ≤ 200、`offset`，可篩選 `category`／`split`／`label`／`anomaly_kind`）、`GET /api/datasets/{name}/samples/{sample_id}/image?variant=original|thumb`（只提供資料集根目錄內、副檔名為影像的檔案）、`POST /api/datasets/{name}/samples/{sample_id}/import`。`sample_id` 由路徑組成，例如 `splicing_connectors-test-logical_anomalies-000`，重掃也不變。
 
-**dev／holdout 切分**：LOCO 的 train 只有良品，保持為 `train`；test 依「類別＋標籤＋異常類型」分層，各層以固定種子 42 洗牌後一半（無條件捨去）分到 `dev`、其餘為 `holdout`。已抽進 seed 切片的影像（與 seed 下載快取 `storage/datasets/mvtec-loco/` 的 SHA-256 相同者，且 `slice_manifest.json` 有 `mvtec-loco` 紀錄）標為 `in_seed_slice`，一律放 `holdout`，不會進 `dev`。dev 用來訓練提示詞，holdout 只用於最後報成績。切分結果寫入 `results/splits/mvtec-loco.json`（位置可用 `EVOSKILL_DATASET_SPLITS_DIR` 調整），內容不含時間戳，同樣的檔案重跑得到逐位元相同的結果。目前為 train 120、dev 264（良品 128／瑕疵 136）、holdout 267（良品 129／瑕疵 138），其中 24 張在 seed 切片內。
+**dev／holdout 切分**：LOCO 的 train 只有良品，保持為 `train`；test 依「類別＋標籤＋異常類型」分層，各層以固定種子 42 洗牌後一半（無條件捨去）分到 `dev`、其餘為 `holdout`。已抽進 seed 切片的影像（與 seed 下載快取 `storage/datasets/mvtec-loco/` 的 SHA-256 相同者，且 `slice_manifest.json` 有 `mvtec-loco` 紀錄）標為 `in_seed_slice`，一律放 `holdout`，不會進 `dev`。dev 用來訓練提示詞，holdout 只用於最後報成績。切分結果寫入 `results/splits/mvtec-loco.json`（位置可用 `EVOSKILL_DATASET_SPLITS_DIR` 調整），內容不含時間戳，資料不變時重跑會寫出逐位元相同的檔案。目前為 train 300、dev 736（良品 287／瑕疵 449）、holdout 741（良品 288／瑕疵 453），其中 24 張在 seed 切片內；五類的 train/good 都是 60 張（校正集 20、參考池 40）。
+
+**下載其他 LOCO 類別（`evoskill fetch-dataset`）**：HF 鏡像 `Rafa612/mvtec_loco` 有 `breakfast_box`、`juice_bottle`、`pushpins`、`screw_bag`、`splicing_connectors` 五類。
+
+```bash
+uv run --no-sync evoskill fetch-dataset --dataset mvtec-loco --category breakfast_box juice_bottle screw_bag
+uv run --no-sync evoskill index-images --dataset mvtec-loco --category breakfast_box
+```
+
+下載邏輯只有一份（`src/services/datasets/download.py`，`bench-vision` 也用它）：train/good 等距取 60 張、test 的良品與兩種異常全部下載、每種異常另取一部分 ground-truth 遮罩；已存在且非空的檔案不重抓，每個檔案最多重試 3 次，總量上限 1.8 GB；下載後產生目錄頁使用的 `resized_512/` 縮圖。完成後印出各類 train/good（校正集／參考池）、dev、holdout 張數，並更新切分檔。切分依「類別＋標籤＋異常類型」分層、train 角色依類別各自洗牌，所以加入新類別**不會改變既有類別任何一張的切分或角色**。
 
 ### 批次測試
 
-對資料集的任意子集逐張評分，看混淆矩陣、各類召回與錯例。三種策略：
+對資料集的任意子集逐張評分，看混淆矩陣、各類召回與錯例。四種策略：
 
 | 策略 | 做法 |
 |---|---|
 | `patchcore` | PatchCore 分數 ≥ 門檻（預設 0.6；指定技能時用技能的 `threshold`）即判瑕疵 |
+| `winclip` | WinCLIP 零樣本分數 ≥ 0.5 即判瑕疵（CLIP ViT-B/16，CPU，不用良品參考、不呼叫 VLM；見下方「WinCLIP 基準」） |
 | `vlm` | 只用 VLM＋檢核清單（`Reasoner.visual_check`，與線上複判同一個提示詞與解析器）；VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE` 才算命中 |
 | `patchcore+vlm` | 先 PatchCore，再依 `EVOSKILL_VLM_RECHECK`（`on_miss`／`always`；設為 `off` 時批次改用 `on_miss`）呼叫 VLM 複判，命中規則與線上 harness 共用同一個函式 |
 
+`patchcore` 與 `winclip` 也可以選 `decision=calibrated`：批次開始前先用同一個評分器在 CPU 上對該類別的校正集良品即時評分，取最高分為門檻（`good_max`），寫入 `score_calibrations`（範圍是評分器識別 `patchcore:wrn50`／`winclip:vit-b16`），之後以「分數 > 門檻」判定；校正需要單一類別，且該類別要有校正集。`patchcore+vlm` 的 `calibrated` 只作用在 VLM 的判定，PatchCore 仍用原門檻。
+
 - PatchCore 的良品參考取該類別 `train/good` 的**參考池**（扣除本批次樣本；校正集不當參考），以抽樣種子固定抽 16 張，作法與 `bench-vlm` 相同。VLM 的良品參考圖由 `reference_policy` 決定：`fixed`（預設）是其中第一張，`nearest` 是參考池中 DINOv2 向量最接近待測圖的一張。VLM 判讀一律經判讀快取，判定規則由 `decision` 決定（`raw` 預設、`calibrated`），見下方「資料庫強化 VLM 判定」。
-- 檢核清單來源二擇一：**技能**（用技能描述當檢核清單，並附上該技能的瑕疵範本）或**自訂文字**（送出前先過技能稽核規則，命中任何 L3 規則直接拒絕；瑕疵範本取同製程最新、含範本的視覺技能，沒有就拒絕）。
+- 檢核清單來源三擇一：**技能**（用技能描述當檢核清單，並附上該技能的瑕疵範本）、**自訂文字**（送出前先過技能稽核規則，命中任何 L3 規則直接拒絕；瑕疵範本取同製程最新、含範本的視覺技能，沒有就拒絕）或**通用**（`checklist_generic: true`，CLI `--generic`）：內建於 `config/generic_checklist.txt` 的英文通用清單，只要求與良品參考圖比較、找出任何結構或邏輯異常；不需要技能，也不附瑕疵範本，所以沒有工程師技能的新類別也能跑 `vlm` 策略與校正。無範本時提示詞完全不提範本（圖片編號依序遞補），判讀快取鍵的範本欄位改用哨兵值 `none`，有範本的提示詞與既有快取都不變（提示詞版本仍為 `vc-1`）。
 - 執行順序固定為「全部樣本先跑完 PatchCore，再載入 LLM 跑 VLM」，避免 macOS 上 faiss 與 torch 同時載入而當掉。VLM 可並行（`concurrency` ≤ 8），超過 `max_vlm_calls` 的樣本標為「未評分」，不計入混淆矩陣（不是算錯）；VLM 無法解析的回答在 `vlm` 策略中保留並算錯（良品算誤報、瑕疵算漏檢），在 `patchcore+vlm` 中視為「沒有意見」、沿用定位結果。「無法解析」只指模型有回應但解析不出 JSON；VLM 呼叫本身失敗（CLI 非 0 結束、逾時、`BackendError`、供應商不可用）一律記為「錯誤」並保留錯誤訊息摘要，不計入混淆矩陣。
 - 快速預檢：VLM 階段先送前 3 個樣本，若 3 次呼叫都是同一個錯誤（例如模型名稱與 effort 不相容），批次立即以「失敗」結束、把錯誤訊息寫進報告，其餘樣本標為未評分，不再耗用預算。
-- 指標：TP／FP／TN／FN、準確率、平衡準確率（瑕疵召回與良品特異度的平均）、各異常類型召回、良品誤報率、AUROC、平均耗時、VLM 呼叫數、無法解析數與快取命中數；每筆結果記錄所用參考圖 `reference_id` 與是否命中快取 `cache_hit`，報告記錄所用門檻 `decision_threshold` 與校正 id `calibration_id`。報告寫到 `results/batches/<batch_id>.json`（`EVOSKILL_BATCHES_DIR` 可調整），逐筆事件寫到同目錄的 `<batch_id>.events.jsonl`；這些都是執行產物，已列入 `.gitignore`。
+- 指標：TP／FP／TN／FN、準確率、平衡準確率（瑕疵召回與良品特異度的平均）、各異常類型召回、良品誤報率、AUROC、平均耗時、VLM 呼叫數、無法解析數與快取命中數；平衡準確率、各類召回與良品誤報率另附 **95% bootstrap 區間**（`*_ci` 欄位：依標籤分層重抽 2000 次，良品只從良品抽、瑕疵只從瑕疵抽，固定種子 42，取 2.5／97.5 百分位；舊報告沒有這些欄位時讀成空值）；每筆結果記錄所用參考圖 `reference_id` 與是否命中快取 `cache_hit`，報告記錄所用門檻 `decision_threshold` 與校正 id `calibration_id`。報告寫到 `results/batches/<batch_id>.json`（`EVOSKILL_BATCHES_DIR` 可調整），逐筆事件寫到同目錄的 `<batch_id>.events.jsonl`；這些都是執行產物，已列入 `.gitignore`。
 
-**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限、並行數、參考圖（固定／最近鄰）與判定（模型判定／校正門檻），按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡（含快取命中、參考圖策略、判定與門檻）、混淆矩陣與錯例（縮圖、所用參考圖縮圖、真值、預測、錯誤訊息、PatchCore 分數、VLM 理由）。「分數校正」區塊列出已存的校正，並可按「執行校正」對所選類別的校正集跑 VLM。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次或 Prompt 訓練。
+**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略（含 WinCLIP）、判定（原始判定／校正門檻，四種策略都可選）、檢核清單來源（技能／自訂文字／通用）、VLM 呼叫上限、並行數與參考圖（固定／最近鄰），按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡（平衡準確率、各類召回與良品誤報率附 95% 區間，另含快取命中、參考圖策略、判定與門檻）、混淆矩陣與錯例（縮圖、所用參考圖縮圖、真值、預測、錯誤訊息、PatchCore 分數、VLM 理由）。「分數校正」區塊列出已存的校正，並可按「執行校正」對所選類別的校正集跑 VLM。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次或 Prompt 訓練。
 
 API 行程不做任何評分（也不載入 torch），而是以子行程執行 `python -m src.main batch --spec-file … --events-file … --batch-id …`（不經 shell、獨立 process group），讀事件檔轉成 SSE；取消會終止整個 process group。端點：`POST /api/batches`（回 `batch_id`；規格錯誤 422、已有批次在跑 409）、`GET /api/batches`（歷史）、`GET /api/batches/{id}`（報告）、`GET /api/batches/{id}/events`（SSE）、`POST /api/batches/{id}/cancel`。
 
@@ -182,7 +194,24 @@ uv run evoskill batch --category splicing_connectors --split dev --strategy patc
 uv run evoskill batch --spec-file my_batch.json --events-file my_batch.events.jsonl
 ```
 
-結束時印出摘要表與報告路徑；結束碼：完成 0、失敗 1、取消（SIGTERM／Ctrl-C，報告標為 `cancelled`）130。`uv run evoskill batch --help` 列出全部參數（含 `--reference-policy fixed|nearest`、`--decision raw|calibrated`）。VLM 策略一律使用 LLM 推理器（`config/models.*.json`，見下方「改用 LLM 推理」），會消耗模型額度。
+結束時印出摘要表（含 95% 區間）與報告路徑；結束碼：完成 0、失敗 1、取消（SIGTERM／Ctrl-C，報告標為 `cancelled`）130。`uv run evoskill batch --help` 列出全部參數（含 `--generic`、`--reference-policy fixed|nearest`、`--decision raw|calibrated`）。
+
+```bash
+# WinCLIP 與 PatchCore 在同一批 dev 樣本上（不呼叫 VLM）
+uv run --no-sync evoskill batch --category splicing_connectors --split dev --limit 20 --strategy winclip
+uv run --no-sync evoskill batch --category splicing_connectors --split dev --limit 20 --strategy patchcore \
+  --decision calibrated
+
+# 通用清單（無技能、無範本），新類別也能跑
+uv run --no-sync evoskill batch --category breakfast_box --split dev --limit 4 --strategy vlm --generic \
+  --reference-policy nearest
+```
+
+**批次比較（`evoskill compare`）**：對兩個以上的批次報告，只取「每個批次都有評分」的共同樣本，依同一個樣本順序重算各批次的指標與 95% 區間；重抽只取決於標籤順序與種子，所以各批次共用同一組 2000 次重抽；每一對批次的平衡準確率差（前者減後者）以這組配對重抽逐次相減，再取 2.5／97.5 百分位當區間。`--json` 改印 JSON（`BatchComparison`：共同樣本、各批次指標、每對批次的差與區間）。
+
+```bash
+uv run --no-sync evoskill compare --batch <batch_id_A> --batch <batch_id_B> [--batch …] [--json]
+```VLM 策略一律使用 LLM 推理器（`config/models.*.json`，見下方「改用 LLM 推理」），會消耗模型額度。
 
 ### Prompt 訓練
 
@@ -195,15 +224,16 @@ uv run evoskill batch --spec-file my_batch.json --events-file my_batch.events.js
 1. 從該類別的 **dev** 切分依（標籤、異常類型）分層抽 `dev_size` 張（預設 16），只抽一次，所有候選共用同一批樣本。
 2. 以技能目前的檢核清單在 dev 上評分（與批次測試同一個 `BatchRunner`、同一套評分策略與指標）；PatchCore 分數每張只算一次並快取，之後每個候選只重跑 VLM。
 3. 每回合取目前最佳清單在 dev 上的錯例（真值、異常類型、預測、VLM 理由）與指標，請複雜任務模型（tier 3）提出 `candidates_per_round` 份改寫（`Reasoner.propose_checklists`，只回 JSON 字串陣列，解析失敗重問一次）。錯例與 VLM 理由都放在隨機邊界的資料區塊內並標為不可信資料。
-4. 每份候選先過技能稽核規則（提示詞注入、網址、shell 指令等）與 1200 字元上限，不合格者標為「被拒」、**不評分**；其餘在同一批 dev 上評分。獎勵＝平衡準確率，同分取良品誤報率較低者，保留最佳。
+4. 每份候選先過技能稽核規則（提示詞注入、網址、shell 指令等）與 1200 字元上限，不合格者標為「被拒」、**不評分**；其餘在同一批 dev 上評分。獎勵＝平衡準確率，同分取良品誤報率較低者，保留最佳。設了 `max_false_alarm_rate`（誤報上限）時，dev 良品誤報率超過上限的候選照常評分，但標為「排除」並寫明原因，**不能成為最佳**；初始清單若超過上限，第一個未超過上限的候選就會取代它。
+   - `decision=calibrated` 時，每份候選（含初始清單）先在該類別的校正集良品上跑 VLM 校正（`good_max`，寫入 `score_calibrations`），再以**該候選自己的門檻**在 dev 上評分；訓練結束後 holdout 也用初始與最佳清單各自的門檻。校正失敗的改寫候選標為被拒。`reference_policy`（`fixed`／`nearest`）同時用於校正、dev 與 holdout。
 5. 停止條件：回合數用完、VLM 預算不足、連續 `patience` 回合無改善，或 dev 已無錯例。
 6. 訓練結束後才解析 **holdout** 切分（分層抽 `holdout_size` 張，預設 40），初始清單與最佳清單各評一次並列出前後對照；訓練過程完全不讀取 holdout，holdout 成績也從不用來挑選候選。
 
 報告寫到 `results/trainings/<training_id>.json`（`EVOSKILL_TRAININGS_DIR` 可調整），每個候選評完就更新一次；逐筆事件寫到同目錄的 `<training_id>.events.jsonl`。這些都是執行產物，已列入 `.gitignore`。
 
-**預算估算**：`max_vlm_calls`（預設 240）是整次訓練的 VLM 呼叫上限，**含 holdout**。其中 `2 × holdout_size` 保留給 holdout，訓練階段最多用 `max_vlm_calls − 2 × holdout_size` 次；每個候選最多 `dev_size` 次（`patchcore+vlm` 只對 PatchCore 未命中的樣本呼叫，次數在 PatchCore 算完後就確定），預算不夠評下一個候選時就停止。另外每回合有 1 次（解析失敗時 2 次）提出改寫的 LLM 呼叫，不計入 VLM 上限。上限必須 ≥ `dev_size + 2 × holdout_size`，否則規格驗證失敗。以預設值估算：初評 16＋最多 9 個候選 ×16＝160 次 dev，加 holdout 最多 80 次，共 240 次；以 Claude Code CLI（sonnet、effort low）實測每次 VLM 呼叫約 6 秒，約 25 分鐘。
+**預算估算**：`max_vlm_calls`（預設 240）是整次訓練的 VLM 呼叫上限，**含 holdout**。其中 `2 × holdout_size` 保留給 holdout，訓練階段最多用 `max_vlm_calls − 2 × holdout_size` 次；`calibrated` 時每個候選另需校正集張數（目前各類 20）次校正呼叫，也從訓練階段的額度扣（快取命中不計），上限至少要 `校正集張數 ＋ dev_size ＋ 2 × holdout_size`；每個候選最多 `dev_size` 次（`patchcore+vlm` 只對 PatchCore 未命中的樣本呼叫，次數在 PatchCore 算完後就確定），預算不夠評下一個候選時就停止。另外每回合有 1 次（解析失敗時 2 次）提出改寫的 LLM 呼叫，不計入 VLM 上限。上限必須 ≥ `dev_size + 2 × holdout_size`，否則規格驗證失敗。以預設值估算：初評 16＋最多 9 個候選 ×16＝160 次 dev，加 holdout 最多 80 次，共 240 次；以 Claude Code CLI（sonnet、effort low）實測每次 VLM 呼叫約 6 秒，約 25 分鐘。
 
-**前端**：「Prompt 訓練」分頁設定類別、起始技能、策略、dev 張數、回合數、每回合候選數、無改善容忍回合、VLM 呼叫上限、holdout 張數，即時顯示預估呼叫數；開始後顯示進度與獎勵曲線（每個候選一個點、藍線是目前最佳，紅叉是被拒的候選）、候選表（回合、獎勵、各類召回、誤報、被拒原因），點選候選顯示清單全文與相對初始清單的逐行差異。完成後顯示 holdout 前後對照卡；最佳清單不是初始清單時可按「送審核」，會切到「檢驗」分頁並在既有位置跳出 L2 審核卡（與重新蒸餾同名技能相同，顯示新舊 SKILL.md 差異，摘要列出 dev 與 holdout 成績），核准後才發佈新版本（沿用原技能的範本、製程、相依與門檻）。
+**前端**：「Prompt 訓練」分頁設定類別、起始技能、策略、參考圖、判定（原始判定／校正門檻）、dev 良品誤報率上限、dev 張數、回合數、每回合候選數、無改善容忍回合、VLM 呼叫上限、holdout 張數，即時顯示預估呼叫數（校正門檻時含候選校正次數）；候選表另列各候選的校正門檻與「被拒／排除原因」；開始後顯示進度與獎勵曲線（每個候選一個點、藍線是目前最佳，紅叉是被拒的候選）、候選表（回合、獎勵、各類召回、誤報、被拒原因），點選候選顯示清單全文與相對初始清單的逐行差異。完成後顯示 holdout 前後對照卡；最佳清單不是初始清單時可按「送審核」，會切到「檢驗」分頁並在既有位置跳出 L2 審核卡（與重新蒸餾同名技能相同，顯示新舊 SKILL.md 差異，摘要列出 dev 與 holdout 成績），核准後才發佈新版本（沿用原技能的範本、製程、相依與門檻）。
 
 API：`POST /api/prompt-trainings`（回 `training_id`；規格錯誤 422、已有工作在跑 409）、`GET /api/prompt-trainings`、`GET /api/prompt-trainings/{id}`、`GET /api/prompt-trainings/{id}/events`（SSE）、`POST /api/prompt-trainings/{id}/cancel`、`POST /api/prompt-trainings/{id}/promote`（回 `run_id`，以 `/api/runs/{run_id}/events` 追蹤；訓練未完成或最佳即初始時 409）。訓練與批次測試由同一個工作管理器以子行程執行（`python -m src.main train-prompt …`，不經 shell），**同一時間只會有一個批次或訓練在跑**，子行程沿用前端目前選擇的 LLM 供應商。
 
@@ -220,7 +250,7 @@ EVOSKILL_LLM_EFFORT=low uv run evoskill train-prompt --dataset mvtec-loco \
 uv run evoskill train-prompt --spec-file my_training.json --events-file my_training.events.jsonl
 ```
 
-執行中印出每個候選的獎勵與每回合的最佳獎勵，結束時印出各回合最佳、holdout 前後對照與報告路徑；結束碼同 `batch`。核准發佈仍須在前端人工操作。`uv run evoskill train-prompt --help` 列出全部參數。
+執行中印出每個候選的獎勵（校正門檻時含門檻、被排除時含原因）與每回合的最佳獎勵，結束時印出各回合最佳、holdout 前後對照與報告路徑；結束碼同 `batch`。新參數：`--reference-policy fixed|nearest`、`--decision raw|calibrated`、`--max-false-alarm-rate 0.10`；舊規格檔不帶這些欄位時行為不變（fixed、raw、不設上限）。核准發佈仍須在前端人工操作。`uv run evoskill train-prompt --help` 列出全部參數。
 
 ### 資料庫強化 VLM 判定（最近鄰參考圖、判讀快取、良品校正門檻）
 
@@ -232,14 +262,16 @@ uv run evoskill train-prompt --spec-file my_training.json --events-file my_train
 |---|---|---|
 | `image_embeddings` | 資料集影像的 DINOv2-base CLS 向量（`vector(768)`，HNSW cosine 索引） | `UNIQUE (dataset, sample_id, model_id)` |
 | `vlm_observations` | VLM 判讀快取：defect、confidence、anomaly_score、reason | 待測、參考、範本影像的 SHA-256＋檢核清單 SHA-256＋提示詞版本＋供應商＋實際模型名稱＋effort |
-| `score_calibrations` | 門檻校正紀錄（方法 `good_max`），保留歷史 | 範圍鍵（檢核清單 SHA-256、供應商、實際模型名稱、effort、參考圖策略）＋建立時間，最新一筆生效 |
+| `score_calibrations` | 門檻校正紀錄（方法 `good_max`），保留歷史 | 範圍鍵（評分器 `scorer`；VLM 另含檢核清單 SHA-256、供應商、實際模型名稱、effort、參考圖策略）＋建立時間，最新一筆生效 |
 
 **train/good 角色切分**：每個類別的 train/good 以固定種子 42 洗牌，切出**校正集** `min(20, n−40)` 張與**參考池**（其餘），兩者不相交、重跑結果相同；splicing_connectors 的 60 張即為校正集 20、參考池 40（不足 41 張的類別沒有校正集，全部當參考池）。PatchCore 參考與最近鄰參考都只取自參考池；dev／holdout 不變。
 
 **兩個策略**（Strategy＋Registry）：
 
 - `ReferenceSelector`：`fixed`（參考池抽樣的第一張，與先前相同）｜`nearest`（pgvector 在參考池中取與待測圖 CLS 向量最接近的良品，絕不選到待測圖本身或參考池以外；待測圖未建索引時 422）。
-- `DecisionRule`：`raw`（VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE`，與先前相同）｜`calibrated`（`anomaly_score > 門檻`；需有同範圍的校正，否則 422）。
+- `DecisionRule`：`raw`（VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE`，與先前相同；本機評分器為分數 ≥ 固定門檻）｜`calibrated`（`anomaly_score > 門檻`；VLM 需有同範圍、同類別的校正，否則 422）。
+
+**校正範圍含評分器**：`CalibrationScope.scorer` 標示是誰的分數——`vlm`（同時記錄檢核清單、模型、effort、參考圖策略）、`patchcore:wrn50` 或 `winclip:vit-b16`（本機評分器只由識別決定，其他欄位為空）；三者共用同一個型別與同一張表。新增 `scorer` 欄位前的資料列，`ensure_schema` 會自動補上 `vlm`，舊的 VLM 校正照常可用。批次查 VLM 校正時另以類別篩選（通用清單跨類別共用，一類的門檻不會套到另一類），所以 `calibrated` 批次需為單一類別；線上複判不分類別，與先前相同。
 
 **判讀快取**：批次、Prompt 訓練與線上複判的 VLM 呼叫一律經 `ObservationCache`。相同輸入直接取用快取，不呼叫模型、不佔 VLM 呼叫上限；呼叫失敗或無法解析的回答不寫快取。線上複判（harness）在該技能清單與目前模型有 `fixed` 參考圖策略的校正時改用 `calibrated` 判定，否則維持 `raw`。
 
@@ -261,9 +293,26 @@ uv run evoskill batch --category splicing_connectors --split dev --limit 6 --str
   --skill error-detection --reference-policy nearest --decision calibrated
 ```
 
-`index-images` 需要 `transformers`（與 `bench-vision` 的 DINOv2 方法相同，先讀本機 Hugging Face 快取 `facebook/dinov2-base`）。校正報告寫到 `results/calibrations/<job_id>.json`（`EVOSKILL_CALIBRATIONS_DIR` 可調整）。
+`index-images` 需要 `transformers`（與 `bench-vision` 的 DINOv2 方法相同，先讀本機 Hugging Face 快取 `facebook/dinov2-base`）。`calibrate` 也接受 `--generic`（通用清單）。校正報告寫到 `results/calibrations/<job_id>.json`（`EVOSKILL_CALIBRATIONS_DIR` 可調整）。
 
 **API**：`POST /api/calibrations`（規格同 `CalibrationSpec`；以既有工作管理器的子行程執行 `python -m src.main calibrate …`，與批次、訓練共用「同一時間只跑一個工作」；回 `job_id`，規格錯誤 422、已有工作在跑 409）、`GET /api/calibrations`（已存校正，最新在前）、`GET /api/calibrations/jobs/{id}`、`GET /api/calibrations/jobs/{id}/events`（SSE）。`POST /api/batches` 的 `decision: "calibrated"` 若找不到對應範圍的校正回 422。
+
+### WinCLIP 基準（`winclip` 策略）
+
+零樣本基準，不用良品參考、不呼叫 VLM，實作在 `src/services/vision/winclip.py`（CLIP ViT-B/16 `openai/clip-vit-base-patch16`，經 `transformers`、CPU；先讀本機 Hugging Face 快取，沒有才下載約 600 MB）：
+
+1. **組合式提示詞**：狀態詞（良品 7 個，如 `flawless {}`、`{} without defect`；異常 4 個，如 `damaged {}`、`{} with flaw`）× 22 個提示詞樣板（如 `a cropped photo of the {}.`、`a photo of a {} for anomaly detection.`），物件名取類別名把底線換成空格（`screw_bag` → `screw bag`）；每類提示詞的正規化文字向量取平均再正規化，得到「良品」與「異常」兩個向量。
+2. **分數**：影像或視窗向量與兩個文字向量的餘弦相似度除以溫度 0.07 後做 softmax，取「異常」的機率。
+3. **多尺度視窗**：在 14×14 的 patch 格上取 2×2 與 3×3 視窗（步距 1），每個視窗只把該視窗的 patch token（含位置嵌入）與 class token 送進 ViT 得到視窗向量；各尺度的視窗分數以調和平均分攤到每個 patch，再與整張影像分數做逐 patch 調和平均，得到多尺度異常圖。
+4. **影像分數**＝（整張影像分數＋多尺度異常圖最大值）／2；原始判定門檻 0.5，也可用 `calibrated`（校正集良品的最高分）。
+
+**與原論文（Jeong et al., CVPR 2023）的差異**：
+
+- 模型用 OpenAI 的 ViT-B/16（輸入 224、14×14 格），不是論文的 OpenCLIP ViT-B/16+（LAION-400M、輸入 240、15×15 格）；溫度 0.07 沿用 anomalib 的實作。
+- 影像直接縮放為 224×224（不裁切、不保留長寬比），使用目錄的 512px 縮圖為輸入，與論文的前處理不同。
+- 論文的零樣本分類只報整張影像分數，多尺度視窗主要用於分割；這裡依工單把多尺度異常圖的最大值併入影像分數。
+- 只做零樣本，沒有 few-shot 的 WinCLIP+（良品參考記憶庫），也不輸出畫素級異常圖。
+- 狀態詞與 22 個樣板依論文附錄（anomalib 的樣板清單有一個重複項，這裡未沿用）；物件名一律取類別名，未針對每個類別手寫名稱。
 
 ## 設定
 

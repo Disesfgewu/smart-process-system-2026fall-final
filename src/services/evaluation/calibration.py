@@ -28,6 +28,7 @@ from src.schemas.common import (
     BatchStatus,
     BatchStrategy,
     CalibrationMethod,
+    ReferencePolicy,
     SampleLabel,
     SampleSplit,
     TrainRole,
@@ -42,7 +43,7 @@ from src.services.evaluation.batch import (
     new_job_id,
     resolve_batch,
 )
-from src.services.llm.decision import calibration_scope
+from src.services.llm.decision import CALIBRATORS, calibration_scope, good_max
 from src.services.llm.reasoner import reasoner_identity
 
 if TYPE_CHECKING:
@@ -50,21 +51,6 @@ if TYPE_CHECKING:
     from src.services.llm.reasoner import Reasoner
 
 logger = logging.getLogger(__name__)
-
-
-# --- calibrators (Strategy + Registry) -----------------------------------------------------
-
-
-def good_max(good_scores: Sequence[float]) -> float:
-    """Highest anomaly score among good images: any image above it is called a defect."""
-    if not good_scores:
-        raise ValidationError("good_max needs at least one scored good image")
-    return max(good_scores)
-
-
-CALIBRATORS: dict[CalibrationMethod, Callable[[Sequence[float]], float]] = {
-    CalibrationMethod.GOOD_MAX: good_max,
-}
 
 
 def calibration_scores(items: Sequence[BatchItemResult]) -> list[tuple[str, float]]:
@@ -76,6 +62,30 @@ def calibration_scores(items: Sequence[BatchItemResult]) -> list[tuple[str, floa
         and item.label is SampleLabel.GOOD
         and item.vlm is not None
     ]
+
+
+def vlm_calibration(
+    items: Sequence[BatchItemResult],
+    resolved: ResolvedBatch,
+    identity: ModelIdentity,
+    *,
+    method: CalibrationMethod = CalibrationMethod.GOOD_MAX,
+    reference_policy: ReferencePolicy,
+) -> ScoreCalibration:
+    """The calibration row of a scored calibration set (not stored yet)."""
+    scored = calibration_scores(items)
+    source = next(iter(resolved.checklists.values()))
+    record = resolved.samples[0]
+    return ScoreCalibration(
+        calibration_id=uuid4(),
+        scope=calibration_scope(source.checklist, identity, reference_policy),
+        method=method,
+        threshold=CALIBRATORS[method]([score for _sid, score in scored]),
+        dataset=record.dataset,
+        category=record.category,
+        sample_ids=[sid for sid, _score in scored],
+        created_at=datetime.now(UTC),
+    )
 
 
 # --- files ---------------------------------------------------------------------------------
@@ -127,6 +137,7 @@ def resolve_calibration(
         strategy=BatchStrategy.VLM,
         checklist_skill=spec.checklist_skill,
         checklist_text=spec.checklist_text,
+        checklist_generic=spec.checklist_generic,
         reference_policy=spec.reference_policy,
         sample_seed=spec.sample_seed,
         max_vlm_calls=spec.max_vlm_calls,
@@ -231,19 +242,13 @@ class CalibrationRunner:
         )
 
     def _store(self, items: Sequence[BatchItemResult]) -> ScoreCalibration:
-        scored = calibration_scores(items)
-        threshold = CALIBRATORS[self._spec.method]([score for _sid, score in scored])
-        checklist = next(iter(self._resolved.checklists.values())).checklist
         return self._repo.add_calibration(
-            ScoreCalibration(
-                calibration_id=uuid4(),
-                scope=calibration_scope(checklist, self._identity, self._spec.reference_policy),
+            vlm_calibration(
+                items,
+                self._resolved,
+                self._identity,
                 method=self._spec.method,
-                threshold=threshold,
-                dataset=self._spec.dataset,
-                category=self._spec.category,
-                sample_ids=[sid for sid, _score in scored],
-                created_at=datetime.now(UTC),
+                reference_policy=self._spec.reference_policy,
             )
         )
 
@@ -327,5 +332,6 @@ __all__ = [
     "list_calibration_reports",
     "read_calibration_report",
     "resolve_calibration",
+    "vlm_calibration",
     "write_calibration_report",
 ]

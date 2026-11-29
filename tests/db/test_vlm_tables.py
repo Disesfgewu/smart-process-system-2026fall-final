@@ -182,3 +182,70 @@ def test_latest_calibration_of_a_scope_wins_and_history_is_kept(
     vlm_repo.reset()
     vlm_repo.ensure_schema()
     assert vlm_repo.latest_calibration(scope) == new
+
+
+def test_local_scorer_scopes_share_the_table_with_vlm_scopes(vlm_repo: Repositories) -> None:
+    t0 = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
+    patchcore = CalibrationScope(scorer="patchcore:wrn50")
+    winclip = CalibrationScope(scorer="winclip:vit-b16")
+    vlm = CalibrationScope(
+        checklist_sha256="5" * 64, model=IDENTITY, reference_policy=ReferencePolicy.FIXED
+    )
+    pc = vlm_repo.add_calibration(_calibration(patchcore, 0.42, t0))
+    wc = vlm_repo.add_calibration(_calibration(winclip, 0.51, t0))
+    vl = vlm_repo.add_calibration(_calibration(vlm, 0.2, t0))
+    assert vlm_repo.latest_calibration(patchcore) == pc
+    assert pc.scope.model is None and pc.scope.reference_policy is None
+    assert vlm_repo.latest_calibration(winclip) == wc
+    assert vlm_repo.latest_calibration(vlm) == vl
+    # The category filter: rows are stored for "cat" only.
+    assert vlm_repo.latest_calibration(patchcore, "cat") == pc
+    assert vlm_repo.latest_calibration(patchcore, "other") is None
+
+
+def test_ensure_schema_migrates_a_pre_scorer_table_and_old_rows_still_match(
+    vlm_repo: Repositories, test_database_url: str
+) -> None:
+    """A score_calibrations table from before the scorer column keeps its VLM rows usable."""
+    row_id = uuid4()
+    with psycopg.connect(test_database_url, autocommit=True) as conn:
+        conn.execute("DROP TABLE score_calibrations")
+        conn.execute(
+            """
+            CREATE TABLE score_calibrations (
+                calibration_id uuid PRIMARY KEY,
+                checklist_sha256 text NOT NULL,
+                provider text NOT NULL,
+                model_name text NOT NULL,
+                effort text NOT NULL,
+                reference_policy text NOT NULL CHECK (reference_policy IN ('fixed', 'nearest')),
+                method text NOT NULL CHECK (method IN ('good_max')),
+                threshold double precision NOT NULL CHECK (threshold >= 0 AND threshold <= 1),
+                dataset text NOT NULL,
+                category text NOT NULL,
+                sample_ids text[] NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT now()
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO score_calibrations VALUES "
+            "(%s, %s, 'claude', 'haiku', 'low', 'nearest', 'good_max', 0.15, 'ds', 'cat', "
+            "ARRAY['a'], now())",
+            (row_id, "6" * 64),
+        )
+    try:
+        vlm_repo.ensure_schema()
+        old_scope = CalibrationScope(
+            checklist_sha256="6" * 64, model=IDENTITY, reference_policy=ReferencePolicy.NEAREST
+        )
+        old = vlm_repo.latest_calibration(old_scope)
+        assert old is not None and old.calibration_id == row_id and old.scope.scorer == "vlm"
+        local = vlm_repo.add_calibration(
+            _calibration(CalibrationScope(scorer="patchcore:wrn50"), 0.3, datetime.now(UTC))
+        )
+        assert vlm_repo.latest_calibration(CalibrationScope(scorer="patchcore:wrn50")) == local
+    finally:
+        with psycopg.connect(test_database_url, autocommit=True) as conn:
+            conn.execute("DROP TABLE score_calibrations")
+        vlm_repo.ensure_schema()

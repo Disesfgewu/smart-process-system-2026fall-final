@@ -14,6 +14,12 @@ has stopped, once for the initial and once for the best checklist. It never pick
 Ordering: the dev PatchCore scores (torch) are computed before the reasoner (faiss) exists;
 each sample's PatchCore score is computed once and cached across candidates. VLM answers go
 through the shared ObservationCache (vlm_observations), as in batches and the online re-check.
+
+Calibrated decision: every candidate is first scored on the category's calibration set (train
+good only, its VLM calls count toward the training budget), its ``good_max`` threshold is stored
+in score_calibrations, and the candidate is scored on dev, and later on holdout, with that
+threshold. A false-alarm cap keeps a candidate whose dev good false-alarm rate exceeds it from
+becoming the best; such a candidate is scored and listed with the reason.
 """
 
 from __future__ import annotations
@@ -30,10 +36,12 @@ from typing import TYPE_CHECKING, Any
 from src.core.config import Settings, write_atomic
 from src.core.errors import NotFoundError, ValidationError
 from src.schemas.batch import BatchEvent, BatchItemResult, BatchMetrics, BatchSpec
+from src.schemas.calibration import CalibrationSpec
 from src.schemas.common import (
     BatchEventType,
     BatchItemStatus,
     BatchStatus,
+    DecisionPolicy,
     SampleLabel,
     SampleSplit,
     TrainingEventType,
@@ -53,7 +61,8 @@ from src.services.datasets import DatasetCatalog
 from src.services.evaluation.batch import (
     SCORING_STRATEGIES,
     BatchRunner,
-    PatchCoreCache,
+    LocalScoreCache,
+    PatchCoreScorer,
     ResolvedBatch,
     checked_job_id,
     new_job_id,
@@ -61,6 +70,9 @@ from src.services.evaluation.batch import (
     resolve_batch,
 )
 from src.services.evaluation.benchmarks.base import stratified_sample
+from src.services.evaluation.calibration import resolve_calibration, vlm_calibration
+from src.services.llm.decision import CalibratedDecision, DecisionRule
+from src.services.llm.reasoner import reasoner_identity
 from src.services.skills import audit
 from src.services.vision.base import VisionBackend
 
@@ -71,6 +83,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 PHASE_PATCHCORE = "patchcore"
+PHASE_CALIBRATION = "calibration"
 PHASE_DEV = "dev"
 PHASE_HOLDOUT = "holdout"
 
@@ -84,6 +97,7 @@ STOP_ERROR = "error"
 REJECT_EMPTY = "空白"
 REJECT_DUPLICATE = "與先前的清單重複"
 REJECT_BUDGET = "VLM 呼叫預算不足，未評分"
+REJECT_CALIBRATION = "校正失敗，未評分"
 
 EmitTraining = Callable[[TrainingEvent], Awaitable[None]]
 
@@ -179,6 +193,7 @@ def resolve_training_split(
         checklist_skill=spec.skill,
         sample_seed=spec.sample_seed,
         concurrency=spec.concurrency,
+        reference_policy=spec.reference_policy,
     )
     resolved = resolve_batch(batch_spec, catalog, repo, settings)
     size = spec.dev_size if split is SampleSplit.DEV else spec.holdout_size
@@ -189,6 +204,60 @@ def resolve_training_split(
         key=f"train-prompt:{spec.dataset}:{spec.category}:{split.value}",
     )
     return replace(resolved, samples=tuple(samples))
+
+
+def resolve_training_calibration(
+    spec: TrainingSpec,
+    catalog: DatasetCatalog,
+    repo: Repositories,
+    settings: Settings,
+) -> ResolvedBatch | None:
+    """The calibration set every candidate is calibrated on (None for the raw decision).
+
+    The training budget must cover at least the initial checklist's calibration and dev run.
+    """
+    if spec.decision is not DecisionPolicy.CALIBRATED:
+        return None
+    resolved = resolve_calibration(
+        CalibrationSpec(
+            dataset=spec.dataset,
+            category=spec.category,
+            checklist_skill=spec.skill,
+            reference_policy=spec.reference_policy,
+            sample_seed=spec.sample_seed,
+            concurrency=spec.concurrency,
+        ),
+        catalog,
+        repo,
+        settings,
+    )
+    floor = len(resolved.samples) + spec.dev_size
+    if spec.training_vlm_budget < floor:
+        raise ValidationError(
+            f"decision 'calibrated' needs max_vlm_calls >= calibration set "
+            f"({len(resolved.samples)}) + dev_size + 2 * holdout_size = "
+            f"{floor + 2 * spec.holdout_size}"
+        )
+    return resolved
+
+
+def false_alarm_excess(metrics: BatchMetrics | None, cap: float | None) -> str | None:
+    """Why a scored candidate may not become the best (its dev false alarms exceed the cap)."""
+    if cap is None or metrics is None or metrics.good_false_alarm_rate is None:
+        return None
+    rate = metrics.good_false_alarm_rate
+    if rate <= cap:
+        return None
+    return f"dev 良品誤報率 {rate:.3f} 超過上限 {cap:.3f}，不能成為最佳"
+
+
+def beats(candidate: CandidateResult, best: CandidateResult) -> bool:
+    """An eligible candidate beats an ineligible best, or one with a lower reward key."""
+    if candidate.excluded_reason is not None:
+        return False
+    if best.excluded_reason is not None:
+        return True
+    return reward_key(candidate.metrics) > reward_key(best.metrics)
 
 
 def with_checklist(resolved: ResolvedBatch, checklist: str) -> ResolvedBatch:
@@ -270,6 +339,11 @@ def collect_mistakes(items: Iterable[BatchItemResult]) -> list[ChecklistMistake]
 # --- trainer --------------------------------------------------------------------------------
 
 
+def _no_local_scorer() -> Any:
+    raise ValidationError("A calibration run never scores PatchCore")
+
+
+
 class PromptTrainer:
     """Runs the dev search loop, then one holdout check of the initial and best checklists."""
 
@@ -283,6 +357,7 @@ class PromptTrainer:
         patchcore_factory: Callable[[], VisionBackend],
         reasoner_factory: Callable[[], Reasoner],
         dev: ResolvedBatch | None = None,
+        calibration_set: ResolvedBatch | None = None,
         training_id: str | None = None,
         emit: EmitTraining | None = None,
         report_path: Path | None = None,
@@ -299,6 +374,11 @@ class PromptTrainer:
             if dev is not None
             else resolve_training_split(spec, SampleSplit.DEV, catalog, repo, settings)
         )
+        self._calibration_set = (
+            calibration_set
+            if calibration_set is not None
+            else resolve_training_calibration(spec, catalog, repo, settings)
+        )
         source = next(iter(self._dev.checklists.values()))
         self._skill_name = source.skill_name
         self._initial_text = source.checklist
@@ -314,8 +394,9 @@ class PromptTrainer:
         self._seq = 0
         self._started_at = datetime.now(UTC)
         self._reasoner: Reasoner | None = None
-        self._dev_cache = PatchCoreCache(catalog, patchcore_factory)
+        self._dev_cache = self._local_cache()
         self._dev_need = 0
+        self._rules: dict[int, DecisionRule] = {}
         self._dev_calls = 0
         self._holdout_calls = 0
         self._proposal_calls = 0
@@ -332,6 +413,16 @@ class PromptTrainer:
     @property
     def report_path(self) -> Path:
         return self._report_path
+
+    def _local_cache(self) -> LocalScoreCache:
+        """Per-split cache of the strategy's PatchCore scores (patchcore+vlm only)."""
+        patchcore = self._patchcore_factory
+        return LocalScoreCache(self._catalog, lambda: PatchCoreScorer(patchcore()))
+
+    @property
+    def _calibration_need(self) -> int:
+        """VLM calls a candidate's calibration needs at least (0 for the raw decision)."""
+        return len(self._calibration_set.samples) if self._calibration_set is not None else 0
 
     # --- events and report -------------------------------------------------------------
 
@@ -394,19 +485,24 @@ class PromptTrainer:
     async def _score(
         self,
         resolved: ResolvedBatch,
-        cache: PatchCoreCache,
+        cache: LocalScoreCache,
         checklist: str,
         *,
         phase: str,
         candidate_id: int,
         max_vlm_calls: int,
     ) -> tuple[BatchMetrics, list[BatchItemResult]]:
-        """Score one checklist; the run sends at most ``max_vlm_calls`` VLM requests."""
+        """Score one checklist (with its own calibrated rule, if any); the run sends at most
+        ``max_vlm_calls`` VLM requests."""
         assert self._reasoner is not None
         reasoner = self._reasoner
-        capped = replace(
-            resolved, spec=resolved.spec.model_copy(update={"max_vlm_calls": max_vlm_calls})
-        )
+        update: dict[str, Any] = {"max_vlm_calls": max_vlm_calls}
+        rule = self._rules.get(candidate_id)
+        if rule is not None:
+            update["decision"] = rule.policy
+        capped = replace(resolved, spec=resolved.spec.model_copy(update=update))
+        if rule is not None:
+            capped = replace(capped, decision=rule)
         runner = BatchRunner(
             self._settings,
             self._catalog,
@@ -415,7 +511,7 @@ class PromptTrainer:
             reasoner_factory=lambda: reasoner,
             batch_id=f"{self.training_id}-{phase}-{candidate_id}",
             emit=self._forwarder(phase, candidate_id),
-            patchcore_cache=cache,
+            local_cache=cache,
             persist=False,
             observations=self._repo,
         )
@@ -428,11 +524,59 @@ class PromptTrainer:
             self._candidates.append(candidate)
         self._checkpoint()
 
+    async def _calibrate(self, candidate_id: int, checklist: str) -> DecisionRule:
+        """Calibrate one candidate on the calibration set; store and keep its threshold."""
+        assert self._calibration_set is not None and self._reasoner is not None
+        identity = reasoner_identity(self._reasoner)
+        if identity is None:
+            raise ValidationError("decision 'calibrated' needs a reasoner with a model identity")
+        cal_budget = self._spec.training_vlm_budget - self._dev_calls - self._dev_need
+        resolved = with_checklist(self._calibration_set, checklist)
+        capped = replace(
+            resolved, spec=resolved.spec.model_copy(update={"max_vlm_calls": cal_budget})
+        )
+        reasoner = self._reasoner
+        runner = BatchRunner(
+            self._settings,
+            self._catalog,
+            capped,
+            patchcore_factory=_no_local_scorer,
+            reasoner_factory=lambda: reasoner,
+            batch_id=f"{self.training_id}-{PHASE_CALIBRATION}-{candidate_id}",
+            emit=self._forwarder(PHASE_CALIBRATION, candidate_id),
+            persist=False,
+            observations=self._repo,
+        )
+        report = await runner.run()
+        assert report.metrics is not None
+        self._dev_calls += report.metrics.vlm_calls
+        calibration = vlm_calibration(
+            report.items, capped, identity, reference_policy=self._spec.reference_policy
+        )
+        stored = await asyncio.to_thread(self._repo.add_calibration, calibration)
+        rule = CalibratedDecision(stored)
+        self._rules[candidate_id] = rule
+        return rule
+
     async def _evaluate(
         self, round_no: int, checklist: str, parent: int | None
-    ) -> tuple[CandidateResult, list[BatchItemResult]]:
+    ) -> tuple[CandidateResult, list[BatchItemResult]] | None:
+        """Score one checklist on dev (calibrating it first when calibrated); None when a
+        proposal's calibration failed (it is then listed as rejected)."""
         candidate_id = self._next_id
         self._next_id += 1
+        rule: DecisionRule | None = None
+        if self._calibration_set is not None:
+            try:
+                rule = await self._calibrate(candidate_id, checklist)
+            except ValidationError as exc:
+                if round_no == 0:
+                    raise
+                await self._reject(
+                    round_no, checklist, parent or 0, f"{REJECT_CALIBRATION}：{exc}",
+                    candidate_id=candidate_id,
+                )
+                return None
         metrics, items = await self._score(
             self._dev,
             self._dev_cache,
@@ -449,6 +593,9 @@ class PromptTrainer:
             reward=metrics.balanced_accuracy,
             metrics=metrics,
             parent=parent,
+            excluded_reason=false_alarm_excess(metrics, self._spec.max_false_alarm_rate),
+            decision_threshold=rule.threshold if rule is not None else None,
+            calibration_id=rule.calibration_id if rule is not None else None,
         )
         self._record(candidate)
         await self._emit(
@@ -457,15 +604,26 @@ class PromptTrainer:
         )
         return candidate, items
 
-    async def _reject(self, round_no: int, checklist: str, parent: int, reason: str) -> None:
+    async def _reject(
+        self,
+        round_no: int,
+        checklist: str,
+        parent: int,
+        reason: str,
+        *,
+        candidate_id: int | None = None,
+    ) -> None:
+        """List an unscored candidate; ``candidate_id`` is given when its id is taken."""
+        if candidate_id is None:
+            candidate_id = self._next_id
+            self._next_id += 1
         candidate = CandidateResult(
-            candidate_id=self._next_id,
+            candidate_id=candidate_id,
             round=round_no,
             checklist=checklist,
             parent=parent,
             rejected_reason=reason,
         )
-        self._next_id += 1
         self._record(candidate)
         await self._emit(
             TrainingEventType.CANDIDATE,
@@ -473,8 +631,10 @@ class PromptTrainer:
         )
 
     def _can_afford(self) -> bool:
-        """Room for one more candidate's minimum need (its runner is capped at the rest)."""
-        return self._dev_calls + self._dev_need <= self._spec.training_vlm_budget
+        """Room for one more candidate's minimum need (calibration set plus dev; its runners
+        are capped at the rest)."""
+        need = self._calibration_need + self._dev_need
+        return self._dev_calls + need <= self._spec.training_vlm_budget
 
     def _remaining_calls(self) -> int:
         return self._spec.max_vlm_calls - self._dev_calls - self._holdout_calls
@@ -482,7 +642,7 @@ class PromptTrainer:
     # --- phases ------------------------------------------------------------------------
 
     async def _prepare_dev(self) -> None:
-        if self._strategy.uses_patchcore:
+        if self._strategy.local_scorer is not None:
 
             async def _progress(done: int, total: int) -> None:
                 await self._emit(
@@ -496,7 +656,9 @@ class PromptTrainer:
 
     async def _train(self) -> None:
         await self._prepare_dev()
-        initial, items = await self._evaluate(0, self._initial_text, None)
+        evaluated = await self._evaluate(0, self._initial_text, None)
+        assert evaluated is not None  # the initial calibration raises instead
+        initial, items = evaluated
         self._initial = self._best = initial
         self._best_items = items
         seen = [self._initial_text]
@@ -529,8 +691,11 @@ class PromptTrainer:
                     await self._reject(round_no, text, best.candidate_id, reason)
                     continue
                 seen.append(text)
-                candidate, cand_items = await self._evaluate(round_no, text, best.candidate_id)
-                if reward_key(candidate.metrics) > reward_key(self._best.metrics):
+                evaluated = await self._evaluate(round_no, text, best.candidate_id)
+                if evaluated is None:
+                    continue
+                candidate, cand_items = evaluated
+                if beats(candidate, self._best):
                     self._best, self._best_items, improved = candidate, cand_items, True
             stale = 0 if improved else stale + 1
             await self._emit(
@@ -565,8 +730,8 @@ class PromptTrainer:
             self._settings,
         )
         self._holdout_samples = [r.sample_id for r in holdout.samples]
-        cache = PatchCoreCache(self._catalog, self._patchcore_factory)
-        if self._strategy.uses_patchcore:
+        cache = self._local_cache()
+        if self._strategy.local_scorer is not None:
 
             async def _progress(done: int, total: int) -> None:
                 await self._emit(
@@ -668,10 +833,16 @@ def format_candidate_line(candidate: CandidateResult) -> str:
         )
     m = candidate.metrics
     fa = m.good_false_alarm_rate if m is not None else None
+    threshold = (
+        f" threshold={candidate.decision_threshold:.4f}"
+        if candidate.decision_threshold is not None
+        else ""
+    )
+    excluded = f" excluded ({candidate.excluded_reason})" if candidate.excluded_reason else ""
     return (
         f"  round {candidate.round} candidate #{candidate.candidate_id}: "
         f"reward={_fmt(candidate.reward)} false_alarm={_fmt(fa)} "
-        f"vlm_calls={m.vlm_calls if m is not None else 0}"
+        f"vlm_calls={m.vlm_calls if m is not None else 0}{threshold}{excluded}"
     )
 
 
@@ -747,6 +918,9 @@ __all__ = [
     "list_training_reports",
     "new_training_id",
     "read_training_report",
+    "beats",
+    "false_alarm_excess",
+    "resolve_training_calibration",
     "resolve_training_split",
     "reward_key",
     "summarize_training",

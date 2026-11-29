@@ -243,6 +243,7 @@ _BATCH_SPEC_FLAGS: tuple[str, ...] = (
     "strategy",
     "checklist_skill",
     "checklist_text",
+    "checklist_generic",
     "max_vlm_calls",
     "concurrency",
     "reference_policy",
@@ -279,6 +280,54 @@ async def _run_cancellable[T](job: Callable[[], Awaitable[T]], *closers: Contain
             loop.remove_signal_handler(sig)
         for closer in closers:
             await closer.aclose()
+
+
+@register
+class FetchDatasetCommand(Command):
+    name = "fetch-dataset"
+    help = "Download MVTec LOCO categories from the Hugging Face mirror (idempotent)."
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        from src.services.datasets.download import MVTEC_LOCO_CATEGORIES
+
+        parser.add_argument(
+            "--dataset", default="mvtec-loco", choices=["mvtec-loco"],
+            help="Catalog dataset (only mvtec-loco is downloadable).",
+        )
+        parser.add_argument(
+            "--category", "--categories", dest="categories", nargs="+", required=True,
+            choices=MVTEC_LOCO_CATEGORIES, metavar="CATEGORY",
+            help=f"Categories to fetch: {', '.join(MVTEC_LOCO_CATEGORIES)}.",
+        )
+
+    def run(self, args: argparse.Namespace, container: Container) -> int:
+        from src.schemas.common import SampleSplit, TrainRole
+        from src.services.datasets import DatasetCatalog
+        from src.services.datasets.download import fetch_mvtec_loco_category
+
+        datasets_dir = container.settings.storage_dir / "datasets"
+        budget = {"bytes": 0}
+        for category in args.categories:
+            summary = fetch_mvtec_loco_category(
+                datasets_dir, category, budget_tracker=budget, on_progress=print
+            )
+            print(f"Fetched {category} into {summary.directory} ({summary.thumbnails} thumbnails)")
+        catalog = DatasetCatalog(container.settings)
+        records = catalog.records(args.dataset)
+        print(f"Split file: {catalog.split_file(args.dataset)}")
+        for category in args.categories:
+            mine = [r for r in records if r.category == category]
+            counts = {
+                split: sum(1 for r in mine if r.split is split) for split in SampleSplit
+            }
+            n_cal = len(catalog.train_good(args.dataset, category, TrainRole.CALIBRATION))
+            n_ref = len(catalog.train_good(args.dataset, category, TrainRole.REFERENCE))
+            print(
+                f"  {category}: train/good {counts[SampleSplit.TRAIN]} "
+                f"(calibration {n_cal}, reference pool {n_ref}), "
+                f"dev {counts[SampleSplit.DEV]}, holdout {counts[SampleSplit.HOLDOUT]}"
+            )
+        return 0
 
 
 @register
@@ -329,7 +378,9 @@ class IndexImagesCommand(Command):
 @register
 class BatchCommand(Command):
     name = "batch"
-    help = "Batch-test a dataset subset: PatchCore, VLM + checklist, or PatchCore + VLM."
+    help = (
+        "Batch-test a dataset subset: PatchCore, WinCLIP, VLM + checklist, or PatchCore + VLM."
+    )
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         from src.schemas.common import (
@@ -374,6 +425,10 @@ class BatchCommand(Command):
         checklist.add_argument(
             "--checklist", dest="checklist_text", help="Custom checklist text (audited first)."
         )
+        checklist.add_argument(
+            "--generic", dest="checklist_generic", action="store_const", const=True,
+            help="Built-in generic checklist: no skill, no defect exemplar.",
+        )
         parser.add_argument(
             "--max-vlm-calls", type=int, help="VLM call budget; the rest stay unscored."
         )
@@ -384,7 +439,10 @@ class BatchCommand(Command):
         )
         parser.add_argument(
             "--decision", choices=[v.value for v in DecisionPolicy],
-            help="VLM answer -> call: raw or calibrated (default: raw).",
+            help=(
+                "Answer -> call: raw or calibrated (default: raw). A calibrated patchcore or "
+                "winclip batch first scores the calibration set and stores its threshold."
+            ),
         )
         parser.add_argument(
             "--spec-file", type=Path, help="BatchSpec JSON; explicit flags override its fields."
@@ -421,9 +479,10 @@ class BatchCommand(Command):
         # The VLM phase always uses the LLM reasoner (Reasoner.visual_check, the online path).
         vlm = _vlm_container(container)
         uses_vlm = spec.strategy in VLM_STRATEGIES
-        if uses_vlm:
+        calibrated = spec.decision is DecisionPolicy.CALIBRATED
+        if uses_vlm or calibrated:
             container.repo.ensure_schema()
-        identity = _vlm_identity(vlm) if spec.decision is DecisionPolicy.CALIBRATED else None
+        identity = _vlm_identity(vlm) if calibrated and uses_vlm else None
         resolved = resolve_batch(spec, catalog, container.repo, settings, identity)
         runner = BatchRunner(
             settings,
@@ -434,6 +493,7 @@ class BatchCommand(Command):
             batch_id=args.batch_id,
             emit=JsonlEventWriter(args.events_file) if args.events_file else None,
             observations=container.repo if uses_vlm else None,
+            calibrations=container.repo if calibrated else None,
         )
         report: BatchReport = asyncio.run(_run_cancellable(runner.run, vlm, container))
         print(format_batch_summary(report, runner.report_path))
@@ -446,6 +506,7 @@ _CALIBRATION_SPEC_FLAGS: tuple[str, ...] = (
     "category",
     "checklist_skill",
     "checklist_text",
+    "checklist_generic",
     "reference_policy",
     "sample_seed",
     "max_vlm_calls",
@@ -472,6 +533,10 @@ class CalibrateCommand(Command):
         )
         checklist.add_argument(
             "--checklist-file", type=Path, help="UTF-8 file holding the checklist text."
+        )
+        checklist.add_argument(
+            "--generic", dest="checklist_generic", action="store_const", const=True,
+            help="Built-in generic checklist: no skill, no defect exemplar.",
         )
         parser.add_argument(
             "--reference-policy", choices=[v.value for v in ReferencePolicy],
@@ -583,6 +648,9 @@ _TRAINING_SPEC_FLAGS: tuple[str, ...] = (
     "holdout_size",
     "sample_seed",
     "concurrency",
+    "reference_policy",
+    "decision",
+    "max_false_alarm_rate",
 )
 
 
@@ -596,9 +664,25 @@ class TrainPromptCommand(Command):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         from src.schemas.batch import VLM_STRATEGIES
+        from src.schemas.common import DecisionPolicy, ReferencePolicy
 
         parser.add_argument("--dataset", help="Catalog dataset name (default: mvtec-loco).")
         parser.add_argument("--category", help="Dataset category to train on (required).")
+        parser.add_argument(
+            "--reference-policy", choices=[v.value for v in ReferencePolicy],
+            help="Good image shown to the VLM: fixed or nearest (default: fixed).",
+        )
+        parser.add_argument(
+            "--decision", choices=[v.value for v in DecisionPolicy],
+            help=(
+                "raw, or calibrated: each candidate is first calibrated on the calibration set "
+                "and scored with its own threshold (default: raw)."
+            ),
+        )
+        parser.add_argument(
+            "--max-false-alarm-rate", type=float,
+            help="Candidates whose dev good false-alarm rate exceeds this cannot be best.",
+        )
         parser.add_argument(
             "--skill", help="Published visual skill: initial checklist and exemplar (required)."
         )
@@ -698,13 +782,45 @@ class TrainPromptCommand(Command):
 
         print(
             f"Prompt training {trainer.training_id}: dev {len(dev.samples)} samples, "
-            f"skill {spec.skill}, strategy {spec.strategy.value}",
+            f"skill {spec.skill}, strategy {spec.strategy.value}, "
+            f"reference {spec.reference_policy.value}, decision {spec.decision.value}, "
+            f"false-alarm cap {spec.max_false_alarm_rate}",
             flush=True,
         )
         report: TrainingReport = asyncio.run(_run_cancellable(trainer.run, vlm, container))
         print(format_training_summary(report, trainer.report_path))
         exit_codes = {BatchStatus.COMPLETED: 0, BatchStatus.CANCELLED: 130}
         return exit_codes.get(report.status, 1)
+
+
+@register
+class CompareCommand(Command):
+    name = "compare"
+    help = (
+        "Compare batch reports on their common samples: metrics with 95%% bootstrap intervals "
+        "and paired balanced-accuracy differences."
+    )
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--batch", dest="batches", action="append", required=True, metavar="BATCH_ID",
+            help="A batch id (repeat, at least twice).",
+        )
+        parser.add_argument(
+            "--json", action="store_true", help="Print the comparison as JSON instead."
+        )
+
+    def run(self, args: argparse.Namespace, container: Container) -> int:
+        from src.services.evaluation.batch import batch_report_path, read_report
+        from src.services.evaluation.compare import compare_reports, format_comparison
+
+        reports = [
+            read_report(batch_report_path(container.settings, batch_id))
+            for batch_id in args.batches
+        ]
+        comparison = compare_reports(reports)
+        print(comparison.model_dump_json(indent=2) if args.json else format_comparison(comparison))
+        return 0
 
 
 class _BenchmarkCommand(Command):

@@ -11,12 +11,15 @@ from uuid import uuid4
 import pytest
 
 from src.core.config import Settings
+from src.core.errors import ValidationError
 from src.db.models import Exemplar
 from src.schemas.common import (
     AnomalyKind,
     BatchStatus,
     BatchStrategy,
     BBox,
+    DecisionPolicy,
+    ReferencePolicy,
     RiskLevel,
     SampleLabel,
     SampleSplit,
@@ -24,6 +27,7 @@ from src.schemas.common import (
 )
 from src.schemas.dataset import SampleRecord
 from src.schemas.inspection import VisualCheckRequest, VisualCheckResult
+from src.schemas.llm import ModelIdentity
 from src.schemas.skill import SkillSpec
 from src.schemas.training import (
     TRAINING_CHECKLIST_MAX_CHARS,
@@ -44,6 +48,7 @@ from src.services.evaluation.prompt_training import (
 )
 from src.services.llm import LlmReasoner
 from src.services.skills import make_skill
+from tests import helpers
 from tests.fakes import InMemoryRepository, ReaskRouter
 from tests.helpers import build_fake_mvtec_loco, make_settings
 
@@ -125,6 +130,10 @@ class FakeReasoner:
 
 @pytest.fixture
 def env(tmp_path: Path) -> tuple[Settings, DatasetCatalog, InMemoryRepository]:
+    return _setup(tmp_path)
+
+
+def _setup(tmp_path: Path) -> tuple[Settings, DatasetCatalog, InMemoryRepository]:
     settings = make_settings(tmp_path)
     build_fake_mvtec_loco(settings.storage_dir)
     repo = InMemoryRepository()
@@ -456,3 +465,178 @@ async def test_reasks_are_charged_and_the_run_cap_holds(
     assert report.initial.metrics.vlm_calls == 8 and report.initial.metrics.n_unscored == 4
     assert report.holdout_initial is not None and report.holdout_initial.vlm_calls == 8
     assert report.vlm_calls == len(router.prompts) == 16 <= spec.max_vlm_calls
+
+
+# --- WO-036: false-alarm cap and the calibrated decision -------------------------------------
+
+
+class SomeAlarmReasoner(FakeReasoner):
+    """``SOME`` flags the first good sample each checklist sees (one false alarm in four)."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._flagged: set[str] = set()
+
+    async def visual_check(self, request: VisualCheckRequest) -> VisualCheckResult | None:
+        result = await super().visual_check(request)
+        record = self._records[request.query_path]
+        text = request.checklist
+        if "SOME" in text and record.label is SampleLabel.GOOD and text not in self._flagged:
+            self._flagged.add(text)
+            return VisualCheckResult(defect=True, confidence=0.9, reason="假", backend="fake")
+        return result
+
+
+class IdentifiedReasoner(FakeReasoner):
+    """A FakeReasoner with a model identity, as the calibrated decision needs."""
+
+    identity = ModelIdentity(provider="claude", model_name="haiku", effort="low")
+
+
+def _custom_trainer(
+    env: tuple[Settings, DatasetCatalog, InMemoryRepository],
+    reasoner_cls: type[FakeReasoner],
+    script: Sequence[Sequence[str]],
+    **overrides: Any,
+) -> tuple[PromptTrainer, FakeReasoner]:
+    settings, catalog, repo = env
+    log = Log()
+    records = _paths(catalog)
+    vision = FakeVision({p: r.sample_id for p, r in records.items()}, log)
+    reasoner = reasoner_cls(records, script, log)
+    params: dict[str, Any] = {
+        "category": CATEGORY,
+        "skill": SKILL,
+        "strategy": BatchStrategy.VLM,
+        "dev_size": 8,
+        "rounds": 1,
+        "candidates_per_round": 2,
+        "holdout_size": 4,
+        "max_vlm_calls": 200,
+    }
+    params.update(overrides)
+    trainer = PromptTrainer(
+        settings,
+        catalog,
+        repo,
+        TrainingSpec(**params),
+        patchcore_factory=lambda: vision,
+        reasoner_factory=lambda: reasoner,
+    )
+    return trainer, reasoner
+
+
+@pytest.mark.asyncio
+async def test_false_alarm_cap_keeps_an_over_the_cap_candidate_from_being_best(
+    env: tuple[Settings, DatasetCatalog, InMemoryRepository],
+) -> None:
+    script = [["檢查 SOME LOGIC STRUCT。", "檢查 LOGIC。"]]
+    uncapped, _ = _custom_trainer(env, SomeAlarmReasoner, script)
+    free = await uncapped.run()
+    assert free.best is not None and free.best.checklist == "檢查 SOME LOGIC STRUCT。"
+    assert all(c.excluded_reason is None for c in free.candidates)
+
+    capped, _ = _custom_trainer(env, SomeAlarmReasoner, script, max_false_alarm_rate=0.1)
+    report = await capped.run()
+    noisy, quiet = report.candidates
+    assert noisy.metrics is not None and noisy.metrics.good_false_alarm_rate > 0.1
+    assert noisy.reward is not None and quiet.reward is not None and noisy.reward > quiet.reward
+    assert noisy.excluded_reason is not None and "超過上限" in noisy.excluded_reason
+    assert quiet.excluded_reason is None
+    assert report.best is not None and report.best.candidate_id == quiet.candidate_id
+    assert "excluded" in format_training_summary(report)
+    with pytest.raises(ValueError):
+        TrainingSpec(category=CATEGORY, skill=SKILL, max_false_alarm_rate=1.5)
+
+
+@pytest.mark.asyncio
+async def test_an_ineligible_initial_checklist_yields_to_an_eligible_candidate(
+    env: tuple[Settings, DatasetCatalog, InMemoryRepository],
+) -> None:
+    _settings, _catalog, repo = env
+    current = repo.get_skill(SKILL).spec
+    # The initial checklist raises one false alarm, over a cap of zero.
+    noisy = current.model_copy(update={"version": "1.0.1", "description": "檢查 SOME。"})
+    repo.publish_skill(make_skill(noisy, "# check"), [])
+    trainer, _ = _custom_trainer(
+        env,
+        SomeAlarmReasoner,
+        [["檢查 STRICT LOGIC STRUCT。", "檢查 STRUCT。"]],
+        max_false_alarm_rate=0.0,
+    )
+    report = await trainer.run()
+    assert report.initial is not None and report.initial.excluded_reason is not None
+    strict, struct = report.candidates
+    assert strict.excluded_reason is not None and struct.excluded_reason is None
+    assert report.best is not None and report.best.candidate_id == struct.candidate_id
+
+
+@pytest.fixture
+def env60(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Settings, DatasetCatalog, InMemoryRepository]:
+    """splicing_connectors with 60 train/good images: a 20-image calibration set."""
+    monkeypatch.setitem(helpers.FAKE_LOCO_LAYOUT[CATEGORY], "train", {"good": 60})
+    return _setup(tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_calibrated_training_scores_each_candidate_with_its_own_threshold(
+    env60: tuple[Settings, DatasetCatalog, InMemoryRepository],
+) -> None:
+    _settings, _catalog, repo = env60
+    trainer, reasoner = _custom_trainer(
+        env60,
+        IdentifiedReasoner,
+        [["檢查 STRICT LOGIC STRUCT。", "檢查 LOGIC 與 STRUCT。"]],
+        decision=DecisionPolicy.CALIBRATED,
+        reference_policy=ReferencePolicy.FIXED,
+    )
+    report = await trainer.run()
+    assert report.status is BatchStatus.COMPLETED
+    initial = report.initial
+    strict, both = report.candidates
+    assert initial is not None and initial.decision_threshold == pytest.approx(0.1)
+    # STRICT calls every calibration good a defect (anomaly 0.9): its own threshold is 0.9,
+    # so on dev nothing is above it; the other candidate keeps 0.1 and catches every defect.
+    assert strict.decision_threshold == pytest.approx(0.9)
+    assert strict.reward == 0.5
+    assert both.decision_threshold == pytest.approx(0.1) and both.reward == 1.0
+    assert report.best is not None and report.best.candidate_id == both.candidate_id
+    # One stored calibration per scored candidate (holdout reuses them), all of this category.
+    assert [c.calibration_id for c in repo.calibrations] == [
+        initial.calibration_id,
+        strict.calibration_id,
+        both.calibration_id,
+    ]
+    assert all(len(c.sample_ids) == 20 and c.category == CATEGORY for c in repo.calibrations)
+    # Calibration calls count toward the budget: 3 x (20 calibration + 8 dev) + holdout.
+    assert report.vlm_calls == 3 * (20 + 8) + 2 * 4
+    assert report.holdout_best is not None and report.holdout_best.balanced_accuracy == 1.0
+    assert report.holdout_initial is not None
+    assert report.holdout_initial.balanced_accuracy == 0.5
+    assert len(reasoner.checklists) == report.vlm_calls
+
+
+def test_calibrated_training_budget_counts_the_calibration_set(
+    env60: tuple[Settings, DatasetCatalog, InMemoryRepository],
+) -> None:
+    with pytest.raises(ValidationError, match="calibration set"):
+        _custom_trainer(
+            env60,
+            IdentifiedReasoner,
+            [],
+            decision=DecisionPolicy.CALIBRATED,
+            max_vlm_calls=8 + 2 * 4 + 19,
+        )
+    trainer, _ = _custom_trainer(
+        env60, IdentifiedReasoner, [], decision=DecisionPolicy.CALIBRATED, max_vlm_calls=36
+    )
+    assert trainer is not None
+
+
+def test_old_training_specs_default_to_raw_fixed_without_a_cap() -> None:
+    spec = TrainingSpec.model_validate({"category": CATEGORY, "skill": SKILL})
+    assert spec.decision is DecisionPolicy.RAW
+    assert spec.reference_policy is ReferencePolicy.FIXED
+    assert spec.max_false_alarm_rate is None

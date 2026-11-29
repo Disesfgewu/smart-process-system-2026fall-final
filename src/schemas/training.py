@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -23,6 +24,8 @@ from src.schemas.common import (
     AnomalyKind,
     BatchStatus,
     BatchStrategy,
+    DecisionPolicy,
+    ReferencePolicy,
     SampleLabel,
     TrainingEventType,
     _FrozenModel,
@@ -39,7 +42,12 @@ class TrainingSpec(_FrozenModel):
     """What to train on and the search budget.
 
     ``max_vlm_calls`` caps every visual check of the run, holdout included: the training phase
-    may spend at most ``max_vlm_calls - 2 * holdout_size`` (the holdout reserve).
+    may spend at most ``max_vlm_calls - 2 * holdout_size`` (the holdout reserve). With
+    ``decision`` calibrated every candidate is first calibrated on the category's calibration
+    set (those VLM calls come out of the training budget) and is scored, on dev and on holdout,
+    with its own threshold. ``max_false_alarm_rate`` (optional) keeps a candidate whose dev
+    good false-alarm rate exceeds it from becoming the best. Defaults (fixed, raw, no cap)
+    are the behaviour of specs written before these fields existed.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -56,6 +64,9 @@ class TrainingSpec(_FrozenModel):
     holdout_size: int = Field(default=40, ge=1, le=MAX_BATCH_LIMIT)
     sample_seed: int = 42
     concurrency: int = Field(default=1, ge=1, le=MAX_BATCH_CONCURRENCY)
+    reference_policy: ReferencePolicy = ReferencePolicy.FIXED
+    decision: DecisionPolicy = DecisionPolicy.RAW
+    max_false_alarm_rate: float | None = Field(default=None, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def _validate(self) -> TrainingSpec:
@@ -101,7 +112,11 @@ class ChecklistProposalRequest(_FrozenModel):
 
 
 class CandidateResult(_FrozenModel):
-    """One checklist scored on dev (round 0 is the initial checklist) or rejected unscored."""
+    """One checklist scored on dev (round 0 is the initial checklist) or rejected unscored.
+
+    ``excluded_reason``: scored, but barred from becoming the best (the false-alarm cap).
+    ``decision_threshold``/``calibration_id``: the candidate's own calibrated threshold.
+    """
 
     candidate_id: int = Field(ge=0)
     round: int = Field(ge=0)
@@ -110,6 +125,9 @@ class CandidateResult(_FrozenModel):
     metrics: BatchMetrics | None = None
     parent: int | None = None
     rejected_reason: str | None = None
+    excluded_reason: str | None = None
+    decision_threshold: float | None = None
+    calibration_id: UUID | None = None
 
 
 class TrainingReport(_FrozenModel):

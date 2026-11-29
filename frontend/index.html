@@ -363,11 +363,16 @@
         <label for="batch-strategy">策略</label>
         <select id="batch-strategy" name="strategy"></select>
       </div>
+      <div class="field">
+        <label for="batch-decision">判定</label>
+        <select id="batch-decision" name="decision"></select>
+      </div>
       <div id="batch-checklist-fields" class="batch-checklist field full">
-        <span class="field-label">檢核清單來源（二擇一）</span>
+        <span class="field-label">檢核清單來源（三擇一）</span>
         <div class="batch-checks">
           <label class="batch-check"><input id="batch-source-skill" type="radio" name="checklist-source" value="skill" checked><span>技能</span></label>
           <label class="batch-check"><input id="batch-source-text" type="radio" name="checklist-source" value="text"><span>自訂文字（送出前先過技能稽核）</span></label>
+          <label class="batch-check"><input id="batch-source-generic" type="radio" name="checklist-source" value="generic"><span>通用（無技能、無瑕疵範本）</span></label>
         </div>
         <select id="batch-skill" aria-label="檢核清單技能"></select>
         <textarea id="batch-checklist" rows="4" maxlength="4000" aria-label="自訂檢核清單" placeholder="例如：左右連接器腳位數必須相同，導線顏色須與腳位數相符。"></textarea>
@@ -386,10 +391,6 @@
             <label for="batch-reference-policy">參考圖</label>
             <select id="batch-reference-policy" name="reference_policy"></select>
           </div>
-          <div class="field">
-            <label for="batch-decision">判定</label>
-            <select id="batch-decision" name="decision"></select>
-          </div>
         </div>
       </div>
       <div class="form-actions field full">
@@ -403,7 +404,7 @@
   <div class="panel">
     <div class="panel-head">
       <h2>分數校正</h2>
-      <span class="panel-meta">只用校正集良品（train/good 的 20 張）跑 VLM，取良品最高異常分數為門檻；「判定：校正門檻」使用同一檢核清單、模型、effort 與參考圖策略的最新一筆</span>
+      <span class="panel-meta">只用校正集良品（train/good 的 20 張）跑 VLM，取良品最高異常分數為門檻；VLM 策略的「判定：校正門檻」使用同一類別、檢核清單、模型、effort 與參考圖策略的最新一筆；PatchCore 與 WinCLIP 選「校正門檻」時，批次開始前會在本機即時計算校正集分數並寫入紀錄</span>
     </div>
     <div class="batch-form">
       <div class="field">
@@ -470,6 +471,18 @@
       <div class="field">
         <label for="training-strategy">策略</label>
         <select id="training-strategy" name="strategy"></select>
+      </div>
+      <div class="field">
+        <label for="training-reference-policy">參考圖</label>
+        <select id="training-reference-policy" name="reference_policy"></select>
+      </div>
+      <div class="field">
+        <label for="training-decision">判定（校正門檻：每份候選先在校正集良品上校正）</label>
+        <select id="training-decision" name="decision"></select>
+      </div>
+      <div class="field">
+        <label for="training-max-false-alarm">dev 良品誤報率上限 %（空白＝不限）</label>
+        <input id="training-max-false-alarm" type="number" min="0" max="100" step="1" placeholder="不限">
       </div>
       <div class="field">
         <label for="training-dev-size">dev 張數</label>

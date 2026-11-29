@@ -13,7 +13,7 @@ from src.api.deps import RepoDep, SettingsDep
 from src.api.routes.datasets import CatalogDep
 from src.api.routes.llm import job_identity
 from src.core.errors import ValidationError
-from src.schemas.batch import BatchReport, BatchSpec, BatchSummary
+from src.schemas.batch import VLM_STRATEGIES, BatchReport, BatchSpec, BatchSummary
 from src.schemas.common import DecisionPolicy
 from src.services.evaluation.batch import checked_batch_id, resolve_batch
 from src.services.evaluation.batch_jobs import JobConflictError, JobManager
@@ -59,7 +59,7 @@ async def create_batch(
     ensure_idle(manager)
     identity = (
         await asyncio.to_thread(job_identity, request, settings)
-        if spec.decision is DecisionPolicy.CALIBRATED
+        if spec.decision is DecisionPolicy.CALIBRATED and spec.strategy in VLM_STRATEGIES
         else None
     )
     await asyncio.to_thread(resolve_batch, spec, catalog, repo, settings, identity)

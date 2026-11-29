@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     reasoner: Literal["rule", "llm"] = "rule"
     providers_config: Path = Path("config/providers.json")
     llm_selection_file: Path = Path("config/llm_selection.json")
+    # Built-in generic VLM checklist (no skill, no exemplar): batch/calibration source "generic".
+    generic_checklist_file: Path = Path("config/generic_checklist.txt")
     # Optional startup overrides of the stored/default LLM selection (also how batch
     # subprocesses receive the API's current selection).
     llm_provider: str | None = None

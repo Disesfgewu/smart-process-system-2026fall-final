@@ -278,18 +278,20 @@ ON CONFLICT ({_OBSERVATION_KEY_COLUMNS}) DO NOTHING
 """
 
 _CALIBRATION_COLUMNS = (
-    "calibration_id, checklist_sha256, provider, model_name, effort, reference_policy, "
+    "calibration_id, scorer, checklist_sha256, provider, model_name, effort, reference_policy, "
     "method, threshold, dataset, category, sample_ids, created_at"
 )
 _SQL_INSERT_CALIBRATION = f"""
 INSERT INTO score_calibrations ({_CALIBRATION_COLUMNS})
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 RETURNING {_CALIBRATION_COLUMNS}
 """
 _SQL_LATEST_CALIBRATION = f"""
 SELECT {_CALIBRATION_COLUMNS} FROM score_calibrations
-WHERE checklist_sha256 = %s AND provider = %s AND model_name = %s AND effort = %s
-  AND reference_policy = %s
+WHERE scorer = %s AND checklist_sha256 IS NOT DISTINCT FROM %s
+  AND provider IS NOT DISTINCT FROM %s AND model_name IS NOT DISTINCT FROM %s
+  AND effort IS NOT DISTINCT FROM %s AND reference_policy IS NOT DISTINCT FROM %s
+  AND (%s::text IS NULL OR category = %s)
 ORDER BY created_at DESC, calibration_id DESC LIMIT 1
 """
 _SQL_LIST_CALIBRATIONS = f"""
@@ -742,20 +744,28 @@ class ObservationRepository(BaseRepository):
         return _row_to_observation(row)
 
 
+def _scope_params(scope: CalibrationScope) -> tuple[object, ...]:
+    """(scorer, checklist, provider, model, effort, reference policy); NULL for local scorers."""
+    model = scope.model
+    return (
+        scope.scorer,
+        scope.checklist_sha256,
+        model.provider if model is not None else None,
+        model.model_name if model is not None else None,
+        model.effort if model is not None else None,
+        scope.reference_policy.value if scope.reference_policy is not None else None,
+    )
+
+
 class CalibrationRepository(BaseRepository):
     """Repository for `score_calibrations` aggregate (history kept; newest per scope wins)."""
 
     def add(self, calibration: ScoreCalibration) -> ScoreCalibration:
-        scope = calibration.scope
         return self._insert_returning(
             _SQL_INSERT_CALIBRATION,
             (
                 calibration.calibration_id,
-                scope.checklist_sha256,
-                scope.model.provider,
-                scope.model.model_name,
-                scope.model.effort,
-                scope.reference_policy.value,
+                *_scope_params(calibration.scope),
                 calibration.method.value,
                 calibration.threshold,
                 calibration.dataset,
@@ -766,16 +776,13 @@ class CalibrationRepository(BaseRepository):
             _row_to_calibration,
         )
 
-    def latest(self, scope: CalibrationScope) -> ScoreCalibration | None:
+    def latest(
+        self, scope: CalibrationScope, category: str | None = None
+    ) -> ScoreCalibration | None:
+        """Newest calibration of the scope (only of ``category`` when one is given)."""
         return self._fetch_optional(
             _SQL_LATEST_CALIBRATION,
-            (
-                scope.checklist_sha256,
-                scope.model.provider,
-                scope.model.model_name,
-                scope.model.effort,
-                scope.reference_policy.value,
-            ),
+            (*_scope_params(scope), category, category),
             _row_to_calibration,
         )
 
@@ -905,8 +912,10 @@ class Repositories(BaseRepository):
     def add_calibration(self, calibration: ScoreCalibration) -> ScoreCalibration:
         return self.calibrations.add(calibration)
 
-    def latest_calibration(self, scope: CalibrationScope) -> ScoreCalibration | None:
-        return self.calibrations.latest(scope)
+    def latest_calibration(
+        self, scope: CalibrationScope, category: str | None = None
+    ) -> ScoreCalibration | None:
+        return self.calibrations.latest(scope, category)
 
     def list_calibrations(self, limit: int = 100) -> list[ScoreCalibration]:
         return self.calibrations.list(limit=limit)

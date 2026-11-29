@@ -206,8 +206,14 @@ class InMemoryRepository:
         self.calibrations.append(calibration)
         return calibration
 
-    def latest_calibration(self, scope: CalibrationScope) -> ScoreCalibration | None:
-        matches = [c for c in self.calibrations if c.scope == scope]
+    def latest_calibration(
+        self, scope: CalibrationScope, category: str | None = None
+    ) -> ScoreCalibration | None:
+        matches = [
+            c
+            for c in self.calibrations
+            if c.scope == scope and (category is None or c.category == category)
+        ]
         return max(matches, key=lambda c: c.created_at) if matches else None
 
     def list_calibrations(self, limit: int = 100) -> list[ScoreCalibration]:

@@ -156,9 +156,14 @@ def _row_to_calibration(row: dict[str, Any]) -> ScoreCalibration:
     return ScoreCalibration(
         calibration_id=row["calibration_id"],
         scope=CalibrationScope(
+            scorer=row["scorer"],
             checklist_sha256=row["checklist_sha256"],
-            model=_model_identity(row),
-            reference_policy=ReferencePolicy(row["reference_policy"]),
+            model=_model_identity(row) if row["provider"] is not None else None,
+            reference_policy=(
+                ReferencePolicy(row["reference_policy"])
+                if row["reference_policy"] is not None
+                else None
+            ),
         ),
         method=CalibrationMethod(row["method"]),
         threshold=float(row["threshold"]),

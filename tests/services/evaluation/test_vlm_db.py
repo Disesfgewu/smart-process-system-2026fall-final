@@ -421,8 +421,16 @@ def test_calibrated_without_a_calibration_is_rejected(env) -> None:
         resolve_batch(spec, catalog, repo, settings, IDENTITY)
     with pytest.raises(ValidationError, match="model and effort"):
         resolve_batch(spec, catalog, repo, settings, None)
-    with pytest.raises(ValueError, match="calibrated"):
-        BatchSpec(decision=DecisionPolicy.CALIBRATED)  # PatchCore alone has no VLM answer
+    # WO-036: a local strategy (PatchCore) may be calibrated too; its calibration set is
+    # scored at run time, so resolving needs neither a model identity nor a stored row.
+    local = resolve_batch(
+        BatchSpec(categories=[CATEGORY], decision=DecisionPolicy.CALIBRATED),
+        catalog,
+        repo,
+        settings,
+        None,
+    )
+    assert len(local.calibration_samples) == CALIBRATION_SIZE
 
 
 def test_calibration_run_stores_good_max_and_feeds_the_calibrated_batch(env) -> None:

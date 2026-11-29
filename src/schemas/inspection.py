@@ -42,10 +42,14 @@ VLM_REASON_MAX_CHARS = 500
 
 
 class VisualCheckRequest(_FrozenModel):
-    """Inputs for a multimodal re-check of one visual skill node (harness side only)."""
+    """Inputs for a multimodal check of one image against a checklist.
+
+    ``exemplar_path`` is the engineer's defect crop; None for the generic checklist (no
+    skill, no exemplar), whose prompt then never mentions an exemplar.
+    """
 
     query_path: Path
-    exemplar_path: Path
+    exemplar_path: Path | None = None
     reference_path: Path | None = None
     skill_name: str
     checklist: str

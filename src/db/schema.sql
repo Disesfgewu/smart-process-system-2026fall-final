@@ -129,13 +129,16 @@ CREATE TABLE IF NOT EXISTS vlm_observations (
     )
 );
 
+-- scorer: 'vlm' (checklist, model and reference policy set) or a local scorer such as
+-- 'patchcore:wrn50' / 'winclip:vit-b16' (those four columns NULL).
 CREATE TABLE IF NOT EXISTS score_calibrations (
     calibration_id uuid PRIMARY KEY,
-    checklist_sha256 text NOT NULL,
-    provider text NOT NULL,
-    model_name text NOT NULL,
-    effort text NOT NULL,
-    reference_policy text NOT NULL CHECK (reference_policy IN ('fixed', 'nearest')),
+    scorer text NOT NULL DEFAULT 'vlm',
+    checklist_sha256 text,
+    provider text,
+    model_name text,
+    effort text,
+    reference_policy text CHECK (reference_policy IN ('fixed', 'nearest')),
     method text NOT NULL CHECK (method IN ('good_max')),
     threshold double precision NOT NULL CHECK (threshold >= 0 AND threshold <= 1),
     dataset text NOT NULL,
@@ -143,6 +146,14 @@ CREATE TABLE IF NOT EXISTS score_calibrations (
     sample_ids text[] NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Tables created before the scorer column: add it (existing rows are VLM calibrations).
+ALTER TABLE score_calibrations ADD COLUMN IF NOT EXISTS scorer text NOT NULL DEFAULT 'vlm';
+ALTER TABLE score_calibrations ALTER COLUMN checklist_sha256 DROP NOT NULL;
+ALTER TABLE score_calibrations ALTER COLUMN provider DROP NOT NULL;
+ALTER TABLE score_calibrations ALTER COLUMN model_name DROP NOT NULL;
+ALTER TABLE score_calibrations ALTER COLUMN effort DROP NOT NULL;
+ALTER TABLE score_calibrations ALTER COLUMN reference_policy DROP NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_score_calibrations_scope
     ON score_calibrations (
