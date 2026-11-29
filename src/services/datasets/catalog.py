@@ -10,11 +10,16 @@ from pathlib import Path
 
 from src.core.config import Settings
 from src.core.errors import NotFoundError
-from src.schemas.common import AnomalyKind, SampleLabel, SampleSplit
+from src.schemas.common import AnomalyKind, SampleLabel, SampleSplit, TrainRole
 from src.schemas.dataset import DatasetSummary, SampleRecord
 from src.services.datasets.base import DatasetAdapter, ImageVariant
 from src.services.datasets.mvtec_loco import MvtecLocoAdapter
-from src.services.datasets.splits import assign_splits, render_split_file, write_split_file
+from src.services.datasets.splits import (
+    assign_splits,
+    assign_train_roles,
+    render_split_file,
+    write_split_file,
+)
 
 AdapterFactory = Callable[[Settings], DatasetAdapter]
 
@@ -28,6 +33,7 @@ ADAPTER_FACTORIES: dict[str, AdapterFactory] = {
 class _Loaded:
     records: tuple[SampleRecord, ...]
     by_id: Mapping[str, SampleRecord]
+    train_roles: Mapping[str, TrainRole]
 
 
 class DatasetCatalog:
@@ -87,7 +93,11 @@ class DatasetCatalog:
             )
             if records and self._record_splits:
                 write_split_file(self.split_file(name), render_split_file(name, records))
-            loaded = _Loaded(records=records, by_id={r.sample_id: r for r in records})
+            loaded = _Loaded(
+                records=records,
+                by_id={r.sample_id: r for r in records},
+                train_roles=assign_train_roles(records),
+            )
             self._cache[name] = loaded
             return loaded
 
@@ -107,6 +117,19 @@ class DatasetCatalog:
         if record is None:
             raise NotFoundError(f"Sample not found in {name!r}: {sample_id!r}")
         return record
+
+    def train_good(self, name: str, category: str, role: TrainRole) -> tuple[SampleRecord, ...]:
+        """The category's train/good images in one role (calibration set or reference pool).
+
+        PatchCore and nearest-neighbour references come only from the reference pool; the
+        calibration set is scored only to calibrate the VLM threshold.
+        """
+        loaded = self._load(name)
+        return tuple(
+            r
+            for r in loaded.records
+            if r.category == category and loaded.train_roles.get(r.sample_id) is role
+        )
 
     def filter(
         self,

@@ -1,12 +1,13 @@
 """JobManager: runs `python -m src.main <job command> ...` subprocesses and streams their events.
 
-One manager supervises every job kind (batch tests and prompt trainings). A ``JobKind``
-(Strategy, looked up in the ``JOB_KINDS`` registry) describes the subcommand, its reports
-directory, and its report/event types. The API process never scores anything itself (and so
-never imports torch): it spawns the job command without a shell in its own process group,
-tails the JSONL events file it writes, and replays the events to SSE subscribers. Only one
-job of any kind runs at a time; cancel terminates the whole process group (SIGTERM, then
-SIGKILL after a grace period). Children inherit the API's current LLM selection.
+One manager supervises every job kind (batch tests, prompt trainings, score calibrations).
+A ``JobKind`` (Strategy, looked up in the ``JOB_KINDS`` registry) describes the subcommand,
+its reports directory, and its report/event types. The API process never scores anything
+itself (and so never imports torch): it spawns the job command without a shell in its own
+process group, tails the JSONL events file it writes, and replays the events to SSE
+subscribers. Only one job of any kind runs at a time; cancel terminates the whole process
+group (SIGTERM, then SIGKILL after a grace period). Children inherit the API's current LLM
+selection.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from pydantic import BaseModel
 from src.core.config import Settings, write_atomic
 from src.core.errors import NotFoundError, ValidationError
 from src.schemas.batch import BatchEvent, BatchItemResult, BatchReport, BatchSpec, BatchSummary
+from src.schemas.calibration import CalibrationReport, CalibrationSpec
 from src.schemas.common import BatchEventType, BatchItemStatus, BatchStatus
 from src.schemas.llm import LlmSelection
 from src.schemas.training import TrainingEvent, TrainingReport, TrainingSpec, TrainingSummary
@@ -41,6 +43,14 @@ from src.services.evaluation.batch import (
     new_job_id,
     read_report,
     write_report,
+)
+from src.services.evaluation.calibration import (
+    calibration_events_path,
+    calibration_finished_payload,
+    calibration_report_path,
+    list_calibration_reports,
+    read_calibration_report,
+    write_calibration_report,
 )
 from src.services.evaluation.prompt_training import (
     list_training_reports,
@@ -230,6 +240,8 @@ class BatchJobKind(JobKind):
             finished_at=datetime.now(UTC),
             patchcore_threshold=previous.patchcore_threshold if previous is not None else None,
             vlm_min_confidence=previous.vlm_min_confidence if previous is not None else None,
+            decision_threshold=previous.decision_threshold if previous is not None else None,
+            calibration_id=previous.calibration_id if previous is not None else None,
             references=previous.references if previous is not None else [],
             items=items,
             metrics=compute_batch_metrics(items),
@@ -298,7 +310,57 @@ class TrainingJobKind(JobKind):
         return training_finished_payload(report)
 
 
-JOB_KINDS: dict[str, JobKind] = {kind.name: kind for kind in (BatchJobKind(), TrainingJobKind())}
+class CalibrationJobKind(JobKind):
+    name = "calibration"
+    command = "calibrate"
+    id_flag = "--job-id"
+    spec_type = CalibrationSpec
+    event_type = BatchEvent
+    id_field = "batch_id"
+
+    def reports_dir(self, settings: Settings) -> Path:
+        return settings.calibrations_dir
+
+    def report_path(self, settings: Settings, job_id: str) -> Path:
+        return calibration_report_path(settings, job_id)
+
+    def events_path(self, settings: Settings, job_id: str) -> Path:
+        return calibration_events_path(settings, job_id)
+
+    def read_report(self, path: Path) -> CalibrationReport:
+        return read_calibration_report(path)
+
+    def write_report(self, path: Path, report: Any) -> None:
+        write_calibration_report(path, report)
+
+    def list_reports(self, settings: Settings) -> list[CalibrationReport]:
+        return list_calibration_reports(settings.calibrations_dir)
+
+    def running_report(
+        self, job_id: str, spec: BaseModel, started_at: datetime
+    ) -> CalibrationReport:
+        assert isinstance(spec, CalibrationSpec)
+        return CalibrationReport(
+            job_id=job_id, spec=spec, status=BatchStatus.RUNNING, started_at=started_at
+        )
+
+    def terminal_report(
+        self, job: _Job, previous: Any | None, status: BatchStatus, error: str | None
+    ) -> CalibrationReport:
+        base = previous if previous is not None else self.running_report(
+            job.job_id, job.spec, job.started_at
+        )
+        return base.model_copy(
+            update={"status": status, "error": error, "finished_at": datetime.now(UTC)}
+        )
+
+    def finished_payload(self, report: Any) -> dict[str, Any]:
+        return calibration_finished_payload(report)
+
+
+JOB_KINDS: dict[str, JobKind] = {
+    kind.name: kind for kind in (BatchJobKind(), TrainingJobKind(), CalibrationJobKind())
+}
 
 
 # --- manager --------------------------------------------------------------------------------
@@ -569,6 +631,7 @@ def default_batch_command(batch_id: str, spec_file: Path, events_file: Path) -> 
 __all__ = [
     "JOB_KINDS",
     "BatchJobKind",
+    "CalibrationJobKind",
     "CommandFactory",
     "JobConflictError",
     "JobKind",

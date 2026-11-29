@@ -26,7 +26,6 @@ from src.services.evaluation.benchmarks.vision_datasets import (
 )
 from src.services.evaluation.benchmarks.vision_methods import (
     ALL_METHODS,
-    DINOV2_MODEL_ID,
     IMAGENET_MEAN,
     IMAGENET_STD,
     NEURAL_INPUT_SIZE,
@@ -40,6 +39,7 @@ from src.services.evaluation.benchmarks.vision_methods import (
     build_methods,
 )
 from src.services.seeding._io import DEFAULT_HTTP_TIMEOUT
+from src.services.vision.dinov2 import DINOV2_MODEL_ID
 
 logger = logging.getLogger(__name__)
 

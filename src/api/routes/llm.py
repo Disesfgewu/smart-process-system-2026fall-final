@@ -10,11 +10,12 @@ from fastapi import APIRouter, HTTPException, Request
 from src.api.deps import SettingsDep
 from src.core.config import Settings
 from src.core.errors import ValidationError
-from src.schemas.llm import LlmOptions, LlmSelection
+from src.schemas.llm import LlmOptions, LlmSelection, ModelIdentity
 from src.services.llm.providers import (
     LlmSelectionStore,
     ProviderRegistry,
     ProviderUnavailableError,
+    startup_selection,
 )
 from src.services.llm.reasoner import SwitchableReasoner
 
@@ -39,6 +40,18 @@ def _registry(request: Request, settings: Settings) -> ProviderRegistry | None:
 def _switchable(request: Request) -> SwitchableReasoner | None:
     reasoner = request.app.state.reasoner
     return reasoner if isinstance(reasoner, SwitchableReasoner) else None
+
+
+def job_identity(request: Request, settings: Settings) -> ModelIdentity:
+    """The model a VLM job started now answers as (job subprocesses inherit the selection)."""
+    registry = _registry(request, settings)
+    if registry is None:
+        raise ValidationError("The LLM providers registry is unavailable")
+    switchable = _switchable(request)
+    selection = (
+        switchable.selection if switchable is not None else startup_selection(settings, registry)
+    )
+    return registry.identity(selection)
 
 
 def _options(request: Request, settings: Settings) -> LlmOptions:

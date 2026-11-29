@@ -90,3 +90,61 @@ CREATE TABLE IF NOT EXISTS action_audit_logs (
     tool_trace_jsonb jsonb NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Derived tables (DINOv2 vectors, VLM answer cache, score calibrations). They hold no seed data:
+-- `seed` keeps them, and `Repositories.ensure_schema` (api, mcp, seed) creates them if missing.
+
+CREATE TABLE IF NOT EXISTS image_embeddings (
+    dataset text NOT NULL,
+    sample_id text NOT NULL,
+    model_id text NOT NULL,
+    sha256 text NOT NULL,
+    embedding vector(768) NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (dataset, sample_id, model_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_image_embeddings_embedding
+    ON image_embeddings USING hnsw (embedding vector_cosine_ops);
+
+CREATE TABLE IF NOT EXISTS vlm_observations (
+    observation_id uuid PRIMARY KEY,
+    query_sha256 text NOT NULL,
+    reference_sha256 text NOT NULL,
+    exemplar_sha256 text NOT NULL,
+    checklist_sha256 text NOT NULL,
+    prompt_version text NOT NULL,
+    provider text NOT NULL,
+    model_name text NOT NULL,
+    effort text NOT NULL,
+    defect boolean NOT NULL,
+    confidence double precision NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+    anomaly_score double precision NOT NULL CHECK (anomaly_score >= 0 AND anomaly_score <= 1),
+    reason text NOT NULL,
+    backend text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (
+        query_sha256, reference_sha256, exemplar_sha256, checklist_sha256,
+        prompt_version, provider, model_name, effort
+    )
+);
+
+CREATE TABLE IF NOT EXISTS score_calibrations (
+    calibration_id uuid PRIMARY KEY,
+    checklist_sha256 text NOT NULL,
+    provider text NOT NULL,
+    model_name text NOT NULL,
+    effort text NOT NULL,
+    reference_policy text NOT NULL CHECK (reference_policy IN ('fixed', 'nearest')),
+    method text NOT NULL CHECK (method IN ('good_max')),
+    threshold double precision NOT NULL CHECK (threshold >= 0 AND threshold <= 1),
+    dataset text NOT NULL,
+    category text NOT NULL,
+    sample_ids text[] NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_score_calibrations_scope
+    ON score_calibrations (
+        checklist_sha256, provider, model_name, effort, reference_policy, created_at DESC
+    );

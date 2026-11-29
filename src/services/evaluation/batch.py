@@ -3,7 +3,9 @@
 Ordering matters: every PatchCore (torch) score is computed before the reasoner (whose LLM
 router loads faiss) is created, which avoids the macOS faiss+torch OpenMP crash. The VLM
 re-check always goes through ``Reasoner.visual_check`` (the online prompt and parser), and the
-patchcore+vlm hit rule is the harness rule (``decide_visual_hit``).
+patchcore+vlm hit rule is the harness rule (``decide_visual_hit``) under the spec's
+``DecisionRule``. With an observation store every VLM answer goes through ``ObservationCache``:
+a cached answer is used without a request and without spending the VLM budget.
 """
 
 from __future__ import annotations
@@ -41,12 +43,14 @@ from src.schemas.common import (
     BatchItemStatus,
     BatchStatus,
     BatchStrategy,
+    DecisionPolicy,
     SampleLabel,
-    SampleSplit,
+    TrainRole,
     VisualHitSource,
 )
 from src.schemas.dataset import SampleRecord
 from src.schemas.inspection import VisualCheckRequest, VisualCheckResult
+from src.schemas.llm import ModelIdentity
 from src.services.datasets import DatasetCatalog, ImageVariant
 from src.services.evaluation.benchmarks.base import (
     compute_auroc,
@@ -59,11 +63,14 @@ from src.services.evaluation.benchmarks.vlm_prompts import (
     PATCHCORE_NUM_REFERENCES,
     PATCHCORE_THRESHOLD,
 )
+from src.services.evaluation.references import REFERENCE_SELECTORS
 from src.services.inspection._mcp_client import (
     VlmRecheckMode,
     decide_visual_hit,
     needs_visual_recheck,
 )
+from src.services.llm.decision import DecisionRule, calibration_scope, make_decision_rule
+from src.services.llm.observations import ObservationCache, ObservationStore
 from src.services.llm.reasoner import VISUAL_CHECK_MAX_REQUESTS, metered_visual_check
 from src.services.skills import audit
 from src.services.vision.base import VisionBackend
@@ -232,6 +239,7 @@ def compute_batch_metrics(items: Sequence[BatchItemResult]) -> BatchMetrics:
         auroc=_batch_auroc(evaluated),
         mean_latency_s=_mean_latency(items),
         vlm_calls=sum(i.vlm_requests for i in items),
+        cache_hits=sum(1 for i in items if i.cache_hit),
         unparsed=sum(
             1
             for i in items
@@ -254,11 +262,19 @@ class ChecklistSource:
 
 @dataclass(frozen=True)
 class ResolvedBatch:
+    """A validated spec: samples, PatchCore references per category, and what the VLM sees.
+
+    ``vlm_references`` maps each sample to the good image the VLM compares it with (chosen
+    by the spec's reference policy); ``decision`` turns the VLM answer into a call.
+    """
+
     spec: BatchSpec
     samples: tuple[SampleRecord, ...]
     references: Mapping[str, tuple[SampleRecord, ...]]
     checklists: Mapping[str, ChecklistSource]
     threshold: float
+    decision: DecisionRule
+    vlm_references: Mapping[str, SampleRecord]
 
 
 def select_samples(records: Sequence[SampleRecord], spec: BatchSpec) -> list[SampleRecord]:
@@ -366,51 +382,82 @@ def _resolve_checklists(
     return _checklist_from_text(spec.checklist_text, categories, samples, catalog, repo, settings)
 
 
+def _resolve_decision(
+    spec: BatchSpec,
+    checklists: Mapping[str, ChecklistSource],
+    repo: Repositories,
+    settings: Settings,
+    identity: ModelIdentity | None,
+) -> DecisionRule:
+    """The spec's decision rule; ``calibrated`` needs the newest calibration of its scope."""
+    if spec.decision is DecisionPolicy.RAW:
+        return make_decision_rule(DecisionPolicy.RAW, settings, None)
+    if identity is None:
+        raise ValidationError("decision 'calibrated' needs the LLM provider, model and effort")
+    texts = {source.checklist for source in checklists.values()}
+    if len(texts) != 1:
+        raise ValidationError("decision 'calibrated' needs a single checklist for the batch")
+    scope = calibration_scope(texts.pop(), identity, spec.reference_policy)
+    return make_decision_rule(spec.decision, settings, repo.latest_calibration(scope))
+
+
 def resolve_batch(
     spec: BatchSpec,
     catalog: DatasetCatalog,
     repo: Repositories,
     settings: Settings,
+    identity: ModelIdentity | None = None,
+    *,
+    samples: Sequence[SampleRecord] | None = None,
 ) -> ResolvedBatch:
-    """Validate a spec against the catalog and registry (no torch, no LLM)."""
+    """Validate a spec against the catalog and registry (no torch, no LLM).
+
+    ``samples`` replaces the spec's filters (the calibration run scores its calibration set);
+    ``identity`` is the model that will answer, needed only by the calibrated decision.
+    """
     try:
         records = catalog.records(spec.dataset)
     except NotFoundError as exc:
         raise ValidationError(str(exc)) from exc
-    samples = select_samples(records, spec)
-    if not samples:
+    chosen = list(samples) if samples is not None else select_samples(records, spec)
+    if not chosen:
         raise ValidationError("No samples match the batch filters")
 
-    sample_ids = {r.sample_id for r in samples}
+    sample_ids = {r.sample_id for r in chosen}
+    pools: dict[str, tuple[SampleRecord, ...]] = {}
     references: dict[str, tuple[SampleRecord, ...]] = {}
-    for cat in sorted({r.category for r in samples}):
-        pool = [
+    for cat in sorted({r.category for r in chosen}):
+        pools[cat] = tuple(
             r
-            for r in records
-            if r.category == cat
-            and r.split is SampleSplit.TRAIN
-            and r.label is SampleLabel.GOOD
-            and r.sample_id not in sample_ids
-        ]
+            for r in catalog.train_good(spec.dataset, cat, TrainRole.REFERENCE)
+            if r.sample_id not in sample_ids
+        )
         refs = select_patchcore_references(
-            pool, cat, seed=spec.sample_seed, n_refs=PATCHCORE_NUM_REFERENCES
+            pools[cat], cat, seed=spec.sample_seed, n_refs=PATCHCORE_NUM_REFERENCES
         )
         if len(refs) < 2:
             raise ValidationError(
-                f"Category {cat!r} needs at least 2 train/good references outside the batch"
+                f"Category {cat!r} needs at least 2 reference-pool images outside the batch"
             )
         references[cat] = refs
 
     checklists: dict[str, ChecklistSource] = {}
     threshold: float | None = None
+    vlm_references: dict[str, SampleRecord] = {}
     if spec.strategy in VLM_STRATEGIES:
-        checklists, threshold = _resolve_checklists(spec, samples, catalog, repo, settings)
+        checklists, threshold = _resolve_checklists(spec, chosen, catalog, repo, settings)
+        selector = REFERENCE_SELECTORS[spec.reference_policy](repo)
+        vlm_references = selector.select(
+            chosen, pools, {cat: refs[0] for cat, refs in references.items()}
+        )
     return ResolvedBatch(
         spec=spec,
-        samples=tuple(samples),
+        samples=tuple(chosen),
         references=references,
         checklists=checklists,
         threshold=threshold if threshold is not None else PATCHCORE_THRESHOLD,
+        decision=_resolve_decision(spec, checklists, repo, settings, identity),
+        vlm_references=vlm_references,
     )
 
 
@@ -437,7 +484,7 @@ class ScoringStrategy(Protocol):
         locate_matched: bool,
         check: VisualCheckResult | None,
         *,
-        min_confidence: float,
+        rule: DecisionRule,
     ) -> Decision: ...
 
 
@@ -454,9 +501,9 @@ class PatchCoreScoring:
         locate_matched: bool,
         check: VisualCheckResult | None,
         *,
-        min_confidence: float,
+        rule: DecisionRule,
     ) -> Decision:
-        del check, min_confidence
+        del check, rule
         return Decision(
             BatchItemStatus.SCORED, locate_matched, "locate" if locate_matched else None
         )
@@ -477,12 +524,12 @@ class VlmScoring:
         locate_matched: bool,
         check: VisualCheckResult | None,
         *,
-        min_confidence: float,
+        rule: DecisionRule,
     ) -> Decision:
         del locate_matched
         if check is None:
             return Decision(BatchItemStatus.UNPARSED, None, None)
-        visual = decide_visual_hit(False, check, min_confidence=min_confidence)
+        visual = decide_visual_hit(False, check, rule=rule)
         return Decision(BatchItemStatus.SCORED, visual.hit, visual.hit_by)
 
 
@@ -503,9 +550,9 @@ class PatchCoreVlmScoring:
         locate_matched: bool,
         check: VisualCheckResult | None,
         *,
-        min_confidence: float,
+        rule: DecisionRule,
     ) -> Decision:
-        visual = decide_visual_hit(locate_matched, check, min_confidence=min_confidence)
+        visual = decide_visual_hit(locate_matched, check, rule=rule)
         return Decision(BatchItemStatus.SCORED, visual.hit, visual.hit_by)
 
 
@@ -676,6 +723,7 @@ class BatchRunner:
         report_path: Path | None = None,
         patchcore_cache: PatchCoreCache | None = None,
         persist: bool = True,
+        observations: ObservationStore | None = None,
     ) -> None:
         self._settings = settings
         self._catalog = catalog
@@ -689,6 +737,7 @@ class BatchRunner:
         )
         self._persist = persist
         self._reasoner_factory = reasoner_factory
+        self._observations = observations
         self.batch_id = checked_batch_id(batch_id) if batch_id else new_batch_id()
         self._emit_sink = emit
         self._report_path = (
@@ -733,7 +782,9 @@ class BatchRunner:
         hit_by: VisualHitSource | None = None,
         latency_s: float = 0.0,
         error: str | None = None,
+        cache_hit: bool = False,
     ) -> None:
+        reference = self._resolved.vlm_references.get(record.sample_id) if vlm_called else None
         item = BatchItemResult(
             sample_id=record.sample_id,
             category=record.category,
@@ -750,6 +801,8 @@ class BatchRunner:
             hit_by=hit_by,
             latency_s=round(latency_s, 6),
             error=error,
+            reference_id=reference.sample_id if reference is not None else None,
+            cache_hit=cache_hit,
         )
         self._results[record.sample_id] = item
         await self._emit(
@@ -769,12 +822,11 @@ class BatchRunner:
         *,
         vlm_requests: int | None,
         latency_s: float,
+        cache_hit: bool = False,
     ) -> None:
         """Decide and record one sample; ``vlm_requests`` is None when the VLM was not run."""
         matched = located.matched if located is not None else False
-        decision = self._strategy.decide(
-            matched, check, min_confidence=self._settings.vlm_min_confidence
-        )
+        decision = self._strategy.decide(matched, check, rule=self._resolved.decision)
         score = located.score if located is not None else vlm_anomaly_score(check)
         await self._finish(
             record,
@@ -787,6 +839,7 @@ class BatchRunner:
             vlm_requests=vlm_requests or 0,
             hit_by=decision.hit_by,
             latency_s=latency_s,
+            cache_hit=cache_hit,
         )
 
     async def _patchcore_phase(self) -> dict[str, _Located]:
@@ -820,7 +873,7 @@ class BatchRunner:
         return VisualCheckRequest(
             query_path=self._image(record),
             exemplar_path=source.exemplar_path,
-            reference_path=self._image(self._resolved.references[record.category][0]),
+            reference_path=self._image(self._resolved.vlm_references[record.sample_id]),
             skill_name=source.skill_name,
             checklist=source.checklist,
         )
@@ -830,21 +883,47 @@ class BatchRunner:
         if not pending:
             return
         budget = self._spec.max_vlm_calls
-        # Every checked sample sends at least one request, so at most ``budget`` can run.
-        allowed = pending if budget is None else pending[:budget]
-        for record in pending[len(allowed) :]:
-            await self._unscored(record, located.get(record.sample_id))
+        # With a cache the reasoner is needed first: its model identity is part of the key.
+        reasoner = self._reasoner_factory() if self._observations is not None else None
+        cache = (
+            ObservationCache(reasoner, self._observations)
+            if reasoner is not None and self._observations is not None
+            else None
+        )
+        allowed = await self._within_budget(pending, budget, cache)
+        kept = {r.sample_id for r in allowed}
+        for record in pending:
+            if record.sample_id not in kept:
+                await self._unscored(record, located.get(record.sample_id))
         if not allowed:
             return
-
-        reasoner = self._reasoner_factory()  # created only now: after every PatchCore score
+        if reasoner is None:
+            reasoner = self._reasoner_factory()  # created only now: after every PatchCore score
         semaphore = asyncio.Semaphore(self._spec.concurrency)
         ledger = _RequestLedger(budget)
         done = 0
 
-        async def _check(record: SampleRecord) -> None:
+        async def _progress() -> None:
             nonlocal done
+            done += 1
+            await self._emit(
+                BatchEventType.PROGRESS,
+                {"phase": PHASE_VLM, "done": done, "total": len(allowed)},
+            )
+
+        async def _check(record: SampleRecord) -> None:
             obs = located.get(record.sample_id)
+            request = self._visual_request(record)
+            if cache is not None:
+                t0 = time.perf_counter()
+                cached = await cache.lookup(request)
+                if cached is not None:  # no request sent, no budget spent
+                    latency = time.perf_counter() - t0 + (obs.elapsed if obs is not None else 0.0)
+                    await self._decide(
+                        record, obs, cached, vlm_requests=0, latency_s=latency, cache_hit=True
+                    )
+                    await _progress()
+                    return
             async with semaphore:
                 grant = await ledger.reserve()
                 if grant == 0:
@@ -855,7 +934,11 @@ class BatchRunner:
                 try:
                     with metered_visual_check(grant) as meter:
                         try:
-                            check = await reasoner.visual_check(self._visual_request(record))
+                            check = await (
+                                cache.observe(request)
+                                if cache is not None
+                                else reasoner.visual_check(request)
+                            )
                         except asyncio.CancelledError:
                             raise
                         except Exception as exc:  # visual_check should never raise
@@ -882,16 +965,34 @@ class BatchRunner:
                 )
             else:
                 await self._decide(record, obs, check, vlm_requests=sent, latency_s=latency)
-            done += 1
-            await self._emit(
-                BatchEventType.PROGRESS,
-                {"phase": PHASE_VLM, "done": done, "total": len(allowed)},
-            )
+            await _progress()
 
         probe, rest = allowed[:PREFLIGHT_CALLS], allowed[PREFLIGHT_CALLS:]
         await asyncio.gather(*(_check(r) for r in probe))
         self._check_preflight(probe)
         await asyncio.gather(*(_check(r) for r in rest))
+
+    async def _within_budget(
+        self,
+        pending: Sequence[SampleRecord],
+        budget: int | None,
+        cache: ObservationCache | None,
+    ) -> list[SampleRecord]:
+        """Samples that may run: each uncached one sends at least one request, so at most
+        ``budget`` of them run; a cached one sends none and always runs (order kept)."""
+        if budget is None:
+            return list(pending)
+        if cache is None:
+            return list(pending[:budget])
+        allowed: list[SampleRecord] = []
+        uncached = 0
+        for record in pending:
+            if await cache.lookup(self._visual_request(record)) is not None:
+                allowed.append(record)
+            elif uncached < budget:
+                uncached += 1
+                allowed.append(record)
+        return allowed
 
     def _check_preflight(self, probe: Sequence[SampleRecord]) -> None:
         """Fail the batch when every preflight call failed with one and the same error."""
@@ -941,6 +1042,12 @@ class BatchRunner:
                 if self._spec.strategy in VLM_STRATEGIES
                 else None
             ),
+            decision_threshold=(
+                self._resolved.decision.threshold
+                if self._spec.strategy in VLM_STRATEGIES
+                else None
+            ),
+            calibration_id=self._resolved.decision.calibration_id,
             references=[
                 r.sample_id for refs in self._resolved.references.values() for r in refs
             ],
@@ -1011,8 +1118,14 @@ def format_batch_summary(report: BatchReport, report_path: Path | None = None) -
     m = report.metrics
     lines = [
         f"Batch {report.batch_id} [{report.status.value}] strategy={report.spec.strategy.value} "
-        f"dataset={report.spec.dataset}",
+        f"dataset={report.spec.dataset} reference={report.spec.reference_policy.value} "
+        f"decision={report.spec.decision.value}",
     ]
+    if report.decision_threshold is not None:
+        lines.append(
+            f"Decision threshold: {report.decision_threshold:.4f}"
+            + (f" (calibration {report.calibration_id})" if report.calibration_id else "")
+        )
     if report.error:
         lines.append(f"Error: {report.error}")
     if m is not None:
@@ -1027,6 +1140,7 @@ def format_batch_summary(report: BatchReport, report_path: Path | None = None) -
             ("auroc", _fmt(m.auroc)),
             ("mean_latency_s", _fmt(m.mean_latency_s, 3)),
             ("vlm_calls / unparsed", f"{m.vlm_calls} / {m.unparsed}"),
+            ("cache_hits", str(m.cache_hits)),
         ]
         width = max(len(k) for k, _ in rows)
         lines.extend(f"  {k.ljust(width)} : {v}" for k, v in rows)

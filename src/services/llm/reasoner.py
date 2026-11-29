@@ -25,7 +25,7 @@ from src.schemas.inspection import (
     VisualCheckRequest,
     VisualCheckResult,
 )
-from src.schemas.llm import LlmSelection
+from src.schemas.llm import LlmSelection, ModelIdentity
 from src.schemas.training import ChecklistProposalRequest
 from src.services.llm.vlm_response import (
     CHECKLIST_RETRY_FORMAT_SUFFIX,
@@ -43,6 +43,9 @@ logger = logging.getLogger(__name__)
 
 # The first ask plus one format re-ask on an unparseable reply.
 VISUAL_CHECK_MAX_REQUESTS = 2
+# Bump whenever build_visual_check_prompt changes what the model is asked: cached VLM
+# observations are keyed by it, so old answers are never reused for a new prompt.
+VISUAL_CHECK_PROMPT_VERSION = "vc-1"
 # Longest error summary a VisualCheckMeter keeps (it ends up in the batch report).
 VISUAL_CHECK_ERROR_CHARS = 500
 
@@ -214,6 +217,11 @@ class Reasoner(Protocol):
         """Identifier written to audit_logs.router_backend: 'rule' | 'cli' | 'api'."""
         ...
 
+    @property
+    def identity(self) -> ModelIdentity | None:
+        """Provider, model name and effort answering ``visual_check`` (None: not a model)."""
+        ...
+
     async def describe_defect(
         self,
         defect_name: str,
@@ -244,6 +252,7 @@ class RuleReasoner:
     """Deterministic, template-based offline reasoner."""
 
     backend: str = "rule"
+    identity: ModelIdentity | None = None
 
     async def aclose(self) -> None:
         return None
@@ -345,10 +354,16 @@ class LlmReasoner:
         router: CliLlmRouter,
         model_name: str | None = None,
         priority: str = "",
+        identity: ModelIdentity | None = None,
     ) -> None:
         self._router = router
         self._model_name = model_name
         self._priority = priority
+        self._identity = identity
+
+    @property
+    def identity(self) -> ModelIdentity | None:
+        return self._identity
 
     @property
     def backend(self) -> str:
@@ -368,7 +383,10 @@ class LlmReasoner:
         """Build a reasoner whose router holds the selection's complex and simple models."""
         from src.services.llm.router import CliLlmRouter
 
-        return cls(CliLlmRouter(registry.router_config(selection), priority="taskComplex"))
+        return cls(
+            CliLlmRouter(registry.router_config(selection), priority="taskComplex"),
+            identity=registry.identity(selection),
+        )
 
     async def aclose(self) -> None:
         await self._router.close()
@@ -739,6 +757,10 @@ class SwitchableReasoner:
         return self._slot.reasoner.backend
 
     @property
+    def identity(self) -> ModelIdentity | None:
+        return reasoner_identity(self._slot.reasoner)
+
+    @property
     def closed(self) -> bool:
         return self._closed
 
@@ -819,6 +841,11 @@ class SwitchableReasoner:
             close_now = slot.claim_close()
         if close_now:
             await slot.reasoner.aclose()
+
+
+def reasoner_identity(reasoner: Reasoner) -> ModelIdentity | None:
+    """The reasoner's model identity; reasoners that do not report one count as None."""
+    return getattr(reasoner, "identity", None)
 
 
 @asynccontextmanager

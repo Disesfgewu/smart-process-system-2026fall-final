@@ -12,13 +12,17 @@ import numpy as np
 from src.core.errors import NotFoundError
 from src.db.models import (
     AuditLog,
+    CalibrationScope,
     Detection,
     Exemplar,
     InspectionSession,
+    ObservationKey,
     RagChunk,
     RagHit,
+    ScoreCalibration,
     SensorReading,
     Skill,
+    VlmObservation,
 )
 from src.schemas.common import Metric, SessionStatus
 from src.services.embedding import EmbedRole, HashEmbedder
@@ -56,6 +60,8 @@ class InMemoryRepository:
         self.chunks: list[tuple[RagChunk, list[float]]] = []
         self.skills: dict[str, tuple[Skill, list[float]]] = {}
         self.audit_logs: list[AuditLog] = []
+        self.observations: dict[ObservationKey, VlmObservation] = {}
+        self.calibrations: list[ScoreCalibration] = []
 
     def reset(self) -> None:
         self.sessions.clear()
@@ -189,6 +195,23 @@ class InMemoryRepository:
         )
         logs.reverse()
         return logs[:limit]
+
+    def get_observation(self, key: ObservationKey) -> VlmObservation | None:
+        return self.observations.get(key)
+
+    def put_observation(self, observation: VlmObservation) -> VlmObservation:
+        return self.observations.setdefault(observation.key, observation)
+
+    def add_calibration(self, calibration: ScoreCalibration) -> ScoreCalibration:
+        self.calibrations.append(calibration)
+        return calibration
+
+    def latest_calibration(self, scope: CalibrationScope) -> ScoreCalibration | None:
+        matches = [c for c in self.calibrations if c.scope == scope]
+        return max(matches, key=lambda c: c.created_at) if matches else None
+
+    def list_calibrations(self, limit: int = 100) -> list[ScoreCalibration]:
+        return sorted(self.calibrations, key=lambda c: c.created_at, reverse=True)[:limit]
 
 
 class ReaskRouter:

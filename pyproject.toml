@@ -29,6 +29,7 @@ dependencies = [
 patchcore = [
     "torch",
     "torchvision",
+    "transformers",
 ]
 
 [project.scripts]

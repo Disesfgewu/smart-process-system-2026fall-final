@@ -1106,6 +1106,15 @@ tbody tr:last-child td {
   background: var(--band);
 }
 
+.batch-reference {
+  margin: 4px 0;
+}
+
+.batch-reference img {
+  width: 50%;
+  border: 1px dashed var(--ink2);
+}
+
 .batch-reason {
   font-size: 12px;
   color: var(--ink2);

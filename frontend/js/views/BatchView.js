@@ -23,6 +23,16 @@ const ITEM_STATUS_LABELS = Object.freeze({
 
 const HIT_BY_LABELS = Object.freeze({ locate: "定位命中", vlm: "VLM 複判命中" });
 
+export const REFERENCE_POLICY_LABELS = Object.freeze({
+  fixed: "固定（參考池第一張）",
+  nearest: "最近鄰（DINOv2 向量）",
+});
+
+export const DECISION_LABELS = Object.freeze({
+  raw: "模型判定（信心門檻）",
+  calibrated: "校正門檻（良品最高分）",
+});
+
 const VLM_STRATEGIES = new Set(["vlm", "patchcore+vlm"]);
 
 function badgeForStatus(status) {
@@ -67,6 +77,20 @@ function checkedValues(container) {
   );
 }
 
+function fillSelect(select, labels) {
+  const options = Object.entries(labels).map(([val, text]) => {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = text;
+    return opt;
+  });
+  select.replaceChildren(...options);
+}
+
+function shortId(id) {
+  return id ? String(id).slice(0, 8) : "-";
+}
+
 function intOrNull(input) {
   const raw = String(input.value || "").trim();
   if (!raw) return null;
@@ -79,13 +103,26 @@ function intOrNull(input) {
  * mis-classified samples, and history. All network access goes through the callbacks.
  */
 export class BatchView {
-  constructor(store, { imageUrl, onStart, onCancel, onSelectBatch, onRefreshHistory } = {}) {
+  constructor(
+    store,
+    {
+      imageUrl,
+      onStart,
+      onCancel,
+      onSelectBatch,
+      onRefreshHistory,
+      onStartCalibration,
+      onRefreshCalibrations,
+    } = {}
+  ) {
     this.store = store;
     this.imageUrl = imageUrl;
     this.onStart = onStart;
     this.onCancel = onCancel;
     this.onSelectBatch = onSelectBatch;
     this.onRefreshHistory = onRefreshHistory;
+    this.onStartCalibration = onStartCalibration;
+    this.onRefreshCalibrations = onRefreshCalibrations;
     this.els = {
       form: byId("batch-form"),
       dataset: byId("batch-dataset"),
@@ -102,6 +139,13 @@ export class BatchView {
       checklist: byId("batch-checklist"),
       maxVlm: byId("batch-max-vlm"),
       concurrency: byId("batch-concurrency"),
+      referencePolicy: byId("batch-reference-policy"),
+      decision: byId("batch-decision"),
+      calibrationCategory: byId("batch-calibration-category"),
+      calibrateBtn: byId("batch-calibrate-btn"),
+      calibrationsRefresh: byId("batch-calibrations-refresh"),
+      calibrationFeedback: byId("batch-calibration-feedback"),
+      calibrations: byId("batch-calibrations"),
       checklistFields: byId("batch-checklist-fields"),
       startBtn: byId("batch-start-btn"),
       cancelBtn: byId("batch-cancel-btn"),
@@ -123,6 +167,9 @@ export class BatchView {
     this.store.subscribe(() => this.renderLive(), "batchLive");
     this.store.subscribe(() => this.renderReport(), "batchReport");
     this.store.subscribe(() => this.renderHistory(), "batchHistory");
+    this.store.subscribe(() => this.renderCalibrations(), "calibrations");
+    this.store.subscribe(() => this.renderCalibrationLive(), "calibrationLive");
+    this.renderCalibrations();
     this.renderLive();
     this.renderReport();
   }
@@ -138,6 +185,8 @@ export class BatchView {
       return opt;
     });
     this.els.strategy.replaceChildren(...options);
+    fillSelect(this.els.referencePolicy, REFERENCE_POLICY_LABELS);
+    fillSelect(this.els.decision, DECISION_LABELS);
     this._syncChecklistFields();
   }
 
@@ -154,6 +203,10 @@ export class BatchView {
     this.els.historyRefresh.addEventListener("click", () => {
       if (this.onRefreshHistory) this.onRefreshHistory();
     });
+    this.els.calibrateBtn.addEventListener("click", () => this._startCalibration());
+    this.els.calibrationsRefresh.addEventListener("click", () => {
+      if (this.onRefreshCalibrations) this.onRefreshCalibrations();
+    });
   }
 
   _syncChecklistFields() {
@@ -164,6 +217,13 @@ export class BatchView {
     this.els.checklist.disabled = !needsChecklist || !useText;
     this.els.maxVlm.disabled = !needsChecklist;
     this.els.concurrency.disabled = !needsChecklist;
+    this.els.referencePolicy.disabled = !needsChecklist;
+    this.els.decision.disabled = !needsChecklist;
+  }
+
+  _checklistSource() {
+    if (this.els.sourceText.checked) return { checklist_text: this.els.checklist.value };
+    return { checklist_skill: this.els.skill.value || null };
   }
 
   buildSpec() {
@@ -178,15 +238,106 @@ export class BatchView {
       strategy: this.els.strategy.value,
     };
     if (VLM_STRATEGIES.has(spec.strategy)) {
-      if (this.els.sourceText.checked) {
-        spec.checklist_text = this.els.checklist.value;
-      } else {
-        spec.checklist_skill = this.els.skill.value || null;
-      }
+      Object.assign(spec, this._checklistSource());
       spec.max_vlm_calls = intOrNull(this.els.maxVlm);
       spec.concurrency = intOrNull(this.els.concurrency) ?? 1;
+      spec.reference_policy = this.els.referencePolicy.value || "fixed";
+      spec.decision = this.els.decision.value || "raw";
     }
     return spec;
+  }
+
+  buildCalibrationSpec() {
+    return {
+      dataset: this.els.dataset.value || "mvtec-loco",
+      category: this.els.calibrationCategory.value,
+      ...this._checklistSource(),
+      reference_policy: this.els.referencePolicy.value || "fixed",
+      max_vlm_calls: intOrNull(this.els.maxVlm),
+      concurrency: intOrNull(this.els.concurrency) ?? 1,
+    };
+  }
+
+  async _startCalibration() {
+    if (!this.onStartCalibration) return;
+    this.els.calibrateBtn.disabled = true;
+    setFeedback(this.els.calibrationFeedback, "送出中…");
+    try {
+      const jobId = await this.onStartCalibration(this.buildCalibrationSpec());
+      setFeedback(this.els.calibrationFeedback, "已開始校正 " + jobId, "ok");
+    } catch (err) {
+      setFeedback(this.els.calibrationFeedback, "無法開始校正：" + err.message, "err");
+      this.els.calibrateBtn.disabled = false;
+    }
+  }
+
+  setCalibrationFeedback(text, tone = "") {
+    setFeedback(this.els.calibrationFeedback, text, tone);
+  }
+
+  renderCalibrationLive() {
+    const live = this.store.calibrationLive;
+    const running = live.status === "running";
+    this.els.calibrateBtn.disabled = running;
+    if (!live.jobId) return;
+    if (running) {
+      setFeedback(
+        this.els.calibrationFeedback,
+        "校正 " + live.jobId + " 執行中 · " + live.done + " / " + live.total
+      );
+    } else if (live.status === "completed" && typeof live.threshold === "number") {
+      setFeedback(
+        this.els.calibrationFeedback,
+        "校正完成，門檻 " + formatNum(live.threshold, 4),
+        "ok"
+      );
+    } else {
+      const status = BATCH_STATUS_LABELS[live.status] || live.status;
+      setFeedback(
+        this.els.calibrationFeedback,
+        "校正" + status + (live.error ? "：" + live.error : ""),
+        "err"
+      );
+    }
+  }
+
+  renderCalibrations() {
+    const rows = this.store.calibrations.map((cal) => {
+      const tr = el("tr");
+      const created = String(cal.created_at || "").replace("T", " ").slice(0, 19);
+      const model = cal.scope.model;
+      const policy = cal.scope.reference_policy;
+      tr.appendChild(el("td", "mono", created));
+      tr.appendChild(el("td", "", cal.dataset + " / " + cal.category));
+      tr.appendChild(
+        el("td", "mono", model.provider + " · " + model.model_name + " · " + model.effort)
+      );
+      tr.appendChild(el("td", "", REFERENCE_POLICY_LABELS[policy] || policy));
+      tr.appendChild(el("td", "mono", shortId(cal.scope.checklist_sha256)));
+      tr.appendChild(el("td", "mono", formatNum(cal.threshold, 4)));
+      tr.appendChild(el("td", "mono", String((cal.sample_ids || []).length)));
+      tr.appendChild(el("td", "mono", shortId(cal.calibration_id)));
+      return tr;
+    });
+    if (!rows.length) {
+      this.els.calibrations.replaceChildren(el("div", "empty-note", "尚無校正紀錄"));
+      return;
+    }
+    this.els.calibrations.replaceChildren(
+      buildTable(
+        [
+          "建立時間",
+          "資料集／類別",
+          "供應商 · 模型 · effort",
+          "參考圖",
+          "清單雜湊",
+          "門檻",
+          "良品數",
+          "校正 id",
+        ],
+        rows
+      )
+    );
   }
 
   async _start() {
@@ -237,6 +388,18 @@ export class BatchView {
     const summary = this.store.datasets.find((d) => d.name === this.els.dataset.value);
     const categories = summary ? summary.categories : [];
     const keep = checkedValues(this.els.categories);
+    const calibrationCurrent = this.els.calibrationCategory.value;
+    this.els.calibrationCategory.replaceChildren(
+      ...categories.map((c) => {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        return opt;
+      })
+    );
+    if (categories.includes(calibrationCurrent)) {
+      this.els.calibrationCategory.value = calibrationCurrent;
+    }
     checkboxGroup(
       this.els.categories,
       "categories",
@@ -290,6 +453,8 @@ export class BatchView {
       tr.appendChild(el("td", "", predictionText(item)));
       tr.appendChild(el("td", "mono", formatNum(item.patchcore_score, 3)));
       tr.appendChild(el("td", "", item.hit_by ? HIT_BY_LABELS[item.hit_by] : "-"));
+      tr.appendChild(el("td", "mono", item.reference_id || "-"));
+      tr.appendChild(el("td", "", item.cache_hit ? "命中" : "-"));
       tr.appendChild(el("td", "mono", formatNum(item.latency_s, 2) + "s"));
       return tr;
     });
@@ -298,7 +463,10 @@ export class BatchView {
       return;
     }
     this.els.live.replaceChildren(
-      buildTable(["樣本", "真值", "預測", "PatchCore", "命中來源", "耗時"], rows)
+      buildTable(
+        ["樣本", "真值", "預測", "PatchCore", "命中來源", "參考圖", "快取", "耗時"],
+        rows
+      )
     );
   }
 
@@ -325,6 +493,8 @@ export class BatchView {
       (STRATEGY_LABELS[report.spec.strategy] || report.spec.strategy) +
       " · " +
       (BATCH_STATUS_LABELS[report.status] || report.status);
+    const policy = report.spec.reference_policy || "fixed";
+    const decision = report.spec.decision || "raw";
 
     const m = report.metrics;
     if (!m) {
@@ -346,6 +516,16 @@ export class BatchView {
       ["平均耗時", formatNum(m.mean_latency_s, 2) + "s"],
       ["評分／未評分／錯誤", m.n_evaluated + "／" + m.n_unscored + "／" + m.n_error],
       ["VLM 呼叫／無法解析", m.vlm_calls + "／" + m.unparsed],
+      ["快取命中", String(m.cache_hits ?? 0)],
+      ["參考圖", REFERENCE_POLICY_LABELS[policy] || policy],
+      [
+        "判定",
+        (DECISION_LABELS[decision] || decision) +
+          (report.decision_threshold !== null && report.decision_threshold !== undefined
+            ? "，門檻 " + formatNum(report.decision_threshold, 4)
+            : "") +
+          (report.calibration_id ? "（校正 " + shortId(report.calibration_id) + "）" : ""),
+      ],
     ];
     const metricNodes = boxes.map(([label, val]) => this._metricBox(label, val));
     if (report.error) metricNodes.push(this._metricBox("錯誤", report.error));
@@ -378,6 +558,22 @@ export class BatchView {
       img.src = this.imageUrl(report.spec.dataset, item.sample_id, "thumb");
       card.appendChild(img);
       card.appendChild(el("div", "dataset-card-id", item.sample_id));
+      if (item.reference_id) {
+        const ref = el("figure", "batch-reference");
+        const refImg = el("img");
+        refImg.loading = "lazy";
+        refImg.alt = "參考圖 " + item.reference_id;
+        refImg.src = this.imageUrl(report.spec.dataset, item.reference_id, "thumb");
+        ref.appendChild(refImg);
+        ref.appendChild(
+          el(
+            "figcaption",
+            "panel-meta",
+            "參考圖：" + item.reference_id + (item.cache_hit ? "（快取命中）" : "")
+          )
+        );
+        card.appendChild(ref);
+      }
       const truth =
         (SAMPLE_LABELS[item.label] || item.label) +
         (item.anomaly_kind !== "none"

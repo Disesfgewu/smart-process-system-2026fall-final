@@ -9,7 +9,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from src.core.config import write_atomic
-from src.schemas.common import SampleSplit
+from src.schemas.common import SampleLabel, SampleSplit, TrainRole
 from src.schemas.dataset import SampleRecord
 from src.services.datasets.base import ScannedSample, SourceSplit
 
@@ -48,6 +48,38 @@ def assign_splits(
         for member in (*free[n_dev:], *locked):
             result[member.sample_id] = SampleSplit.HOLDOUT
     return result
+
+
+CALIBRATION_SIZE = 20
+MIN_REFERENCE_POOL = 40
+TRAIN_ROLE_STRATEGY = (
+    "train/good images per category sorted by sample_id and shuffled with "
+    "random.Random(f'{seed}|train-role|{category}'); the first "
+    "min(20, max(0, n - 40)) form the calibration set, the rest the reference pool "
+    "(the pool always keeps at least 40, or every image when n <= 40)"
+)
+
+
+def assign_train_roles(
+    records: Iterable[SampleRecord],
+    *,
+    seed: int = SPLIT_SEED,
+) -> dict[str, TrainRole]:
+    """Map each train/good sample_id to calibration or reference (disjoint, reproducible)."""
+    by_category: dict[str, list[SampleRecord]] = defaultdict(list)
+    for rec in records:
+        if rec.split is SampleSplit.TRAIN and rec.label is SampleLabel.GOOD:
+            by_category[rec.category].append(rec)
+    roles: dict[str, TrainRole] = {}
+    for category in sorted(by_category):
+        members = sorted(by_category[category], key=lambda r: r.sample_id)
+        random.Random(f"{seed}|train-role|{category}").shuffle(members)
+        n_calibration = min(CALIBRATION_SIZE, max(0, len(members) - MIN_REFERENCE_POOL))
+        for idx, rec in enumerate(members):
+            roles[rec.sample_id] = (
+                TrainRole.CALIBRATION if idx < n_calibration else TrainRole.REFERENCE
+            )
+    return roles
 
 
 def render_split_file(
@@ -89,9 +121,13 @@ def write_split_file(path: Path, content: bytes) -> bool:
 
 
 __all__ = [
+    "CALIBRATION_SIZE",
+    "MIN_REFERENCE_POOL",
     "SPLIT_SEED",
     "SPLIT_STRATEGY",
+    "TRAIN_ROLE_STRATEGY",
     "assign_splits",
+    "assign_train_roles",
     "render_split_file",
     "write_split_file",
 ]

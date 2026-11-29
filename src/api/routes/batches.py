@@ -11,8 +11,10 @@ from fastapi.responses import StreamingResponse
 
 from src.api.deps import RepoDep, SettingsDep
 from src.api.routes.datasets import CatalogDep
+from src.api.routes.llm import job_identity
 from src.core.errors import ValidationError
 from src.schemas.batch import BatchReport, BatchSpec, BatchSummary
+from src.schemas.common import DecisionPolicy
 from src.services.evaluation.batch import checked_batch_id, resolve_batch
 from src.services.evaluation.batch_jobs import JobConflictError, JobManager
 
@@ -34,21 +36,33 @@ def _batch_id(batch_id: str) -> str:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/api/batches")
-async def create_batch(
-    spec: BatchSpec,
-    catalog: CatalogDep,
-    repo: RepoDep,
-    settings: SettingsDep,
-    manager: BatchManagerDep,
-) -> dict[str, str]:
-    """Validate the spec (samples, skill, audited checklist) here, then spawn the batch."""
+def ensure_idle(manager: JobManager) -> None:
+    """409 while any job (batch, training, calibration) holds the single slot."""
     if manager.active_job_id is not None:
         raise HTTPException(
             status_code=409,
             detail=f"{manager.active_kind} job {manager.active_job_id} is still running",
         )
-    await asyncio.to_thread(resolve_batch, spec, catalog, repo, settings)
+
+
+@router.post("/api/batches")
+async def create_batch(
+    spec: BatchSpec,
+    request: Request,
+    catalog: CatalogDep,
+    repo: RepoDep,
+    settings: SettingsDep,
+    manager: BatchManagerDep,
+) -> dict[str, str]:
+    """Validate the spec (samples, skill, audited checklist, references, calibration) here,
+    then spawn the batch. ``calibrated`` without a calibration for its scope is a 422."""
+    ensure_idle(manager)
+    identity = (
+        await asyncio.to_thread(job_identity, request, settings)
+        if spec.decision is DecisionPolicy.CALIBRATED
+        else None
+    )
+    await asyncio.to_thread(resolve_batch, spec, catalog, repo, settings, identity)
     try:
         batch_id = await manager.start(spec)
     except JobConflictError as exc:
@@ -89,4 +103,4 @@ async def cancel_batch(batch_id: str, manager: BatchManagerDep) -> dict[str, str
     return {"batch_id": checked, "status": "cancelling"}
 
 
-__all__ = ["get_batch_manager", "router"]
+__all__ = ["ensure_idle", "get_batch_manager", "router"]

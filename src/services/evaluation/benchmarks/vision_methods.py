@@ -19,12 +19,15 @@ from src.schemas.dataset import SampleRecord
 from src.services.evaluation.benchmarks.base import compute_auroc
 from src.services.evaluation.benchmarks.vision_datasets import DatasetSlice
 from src.services.vision.base import crop
+from src.services.vision.dinov2 import (
+    DINOV2_INPUT_SIZE,
+    IMAGENET_MEAN,
+    IMAGENET_STD,
+    DinoV2Encoder,
+)
 from src.services.vision.template import TemplateMatchBackend
 
-NEURAL_INPUT_SIZE = 224
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
-DINOV2_MODEL_ID = "facebook/dinov2-base"
+NEURAL_INPUT_SIZE = DINOV2_INPUT_SIZE
 TOP_PATCH_FRACTION = 0.01
 
 ALL_METHODS: tuple[str, ...] = (
@@ -363,35 +366,15 @@ class PatchCoreWRN50Method(_FewShotVisionMethod):
 
 
 class _SharedDinoV2Extractor:
-    """Shared DINOv2-base patch feature extractor (224x224 full-image resize)."""
+    """Per-sample cache of DINOv2-base patch features (the encoder lives in services/vision)."""
 
     def __init__(self, device: str = "cpu") -> None:
-        self._device_name = device
-        self._model: Any = None
-        self._grid_size: int = NEURAL_INPUT_SIZE // 14
+        self._encoder = DinoV2Encoder(device=device)
         self._cache: dict[str, tuple[np.ndarray, tuple[int, int], float]] = {}
-
-    def _ensure_model(self) -> None:
-        if self._model is not None:
-            return
-        import torch
-        from transformers import AutoModel
-
-        torch.manual_seed(0)
-        self._device = torch.device(self._device_name)
-        try:
-            model = AutoModel.from_pretrained(DINOV2_MODEL_ID, local_files_only=True)
-        except OSError:
-            model = AutoModel.from_pretrained(DINOV2_MODEL_ID)
-        model.eval().to(self._device)
-        self._model = model
-        dummy = torch.zeros((1, 3, NEURAL_INPUT_SIZE, NEURAL_INPUT_SIZE), device=self._device)
-        with torch.no_grad():
-            _ = self._model(pixel_values=dummy)
 
     @property
     def grid_size(self) -> int:
-        return self._grid_size
+        return self._encoder.grid_size
 
     def extract(
         self, ds: DatasetSlice, item: SampleRecord
@@ -399,25 +382,8 @@ class _SharedDinoV2Extractor:
         cached = self._cache.get(item.sample_id)
         if cached is not None:
             return cached
-        import torch
-        import torch.nn.functional as F
-
-        self._ensure_model()
         t0 = time.perf_counter()
-        with Image.open(ds.image_path(item)) as img:
-            orig_size = img.size
-            rgb = img.convert("RGB").resize(
-                (NEURAL_INPUT_SIZE, NEURAL_INPUT_SIZE), Image.Resampling.BICUBIC
-            )
-            arr = np.asarray(rgb, dtype=np.float32) / 255.0
-        mean = np.asarray(IMAGENET_MEAN, dtype=np.float32)
-        std = np.asarray(IMAGENET_STD, dtype=np.float32)
-        arr = (arr - mean) / std
-        tensor = torch.from_numpy(arr.transpose(2, 0, 1)).unsqueeze(0).to(self._device)
-
-        with torch.no_grad():
-            hidden = self._model(pixel_values=tensor).last_hidden_state
-            patches = F.normalize(hidden[0, 1:, :], p=2, dim=-1).cpu().numpy().astype(np.float32)
+        patches, orig_size = self._encoder.patch_features(ds.image_path(item))
         dt = time.perf_counter() - t0
         self._cache[item.sample_id] = (patches, orig_size, dt)
         return patches, orig_size, dt

@@ -1,10 +1,11 @@
-"""PostgreSQL + pgvector repositories (sole SQL boundary for the 7-table schema)."""
+"""PostgreSQL + pgvector repositories (sole SQL boundary for the 10-table schema)."""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -17,8 +18,10 @@ from src.core.errors import BackendError, NotFoundError, ValidationError
 from src.db.mappers import (
     _as_vector,
     _row_to_audit_log,
+    _row_to_calibration,
     _row_to_detection,
     _row_to_exemplar,
+    _row_to_observation,
     _row_to_rag_hit,
     _row_to_reading,
     _row_to_session,
@@ -27,13 +30,18 @@ from src.db.mappers import (
 )
 from src.db.models import (
     AuditLog,
+    CalibrationScope,
     Detection,
     Exemplar,
+    ImageEmbedding,
     InspectionSession,
+    ObservationKey,
     RagChunk,
     RagHit,
+    ScoreCalibration,
     SensorReading,
     Skill,
+    VlmObservation,
 )
 from src.schemas.common import IMAGE_DIM, TEXT_DIM, Metric, SessionStatus
 from src.schemas.skill import parse_skill_md
@@ -42,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 _RRF_K = 60.0
 _HYBRID_MIN_CANDIDATES = 20
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 _SQL_INSERT_SESSION = """
 INSERT INTO inspection_sessions (
@@ -224,6 +233,70 @@ SELECT audit_id, session_id, skill_id, router_backend, risk_level, approved,
        tool_trace_jsonb, created_at
 FROM action_audit_logs WHERE session_id = %s ORDER BY created_at DESC, audit_id ASC LIMIT %s
 """
+_SQL_UPSERT_IMAGE_EMBEDDING = """
+INSERT INTO image_embeddings (dataset, sample_id, model_id, sha256, embedding, created_at)
+VALUES (%s, %s, %s, %s, %s, %s)
+ON CONFLICT (dataset, sample_id, model_id)
+DO UPDATE SET sha256 = EXCLUDED.sha256, embedding = EXCLUDED.embedding,
+              created_at = EXCLUDED.created_at
+"""
+_SQL_LIST_IMAGE_EMBEDDINGS = """
+SELECT dataset, sample_id, model_id, sha256, created_at
+FROM image_embeddings WHERE dataset = %s AND model_id = %s ORDER BY sample_id ASC
+"""
+_SQL_GET_IMAGE_VECTOR = """
+SELECT embedding FROM image_embeddings
+WHERE dataset = %s AND sample_id = %s AND model_id = %s
+"""
+# Iterative HNSW scans keep returning neighbours until the pool filter is satisfied.
+_SQL_HNSW_ITERATIVE = "SET LOCAL hnsw.iterative_scan = strict_order"
+_SQL_NEAREST_IMAGES = """
+SELECT sample_id, 1.0 - (embedding <=> %s) AS similarity
+FROM image_embeddings
+WHERE dataset = %s AND model_id = %s AND sample_id = ANY(%s) AND sample_id <> %s
+ORDER BY embedding <=> %s ASC, sample_id ASC LIMIT %s
+"""
+
+_OBSERVATION_KEY_COLUMNS = (
+    "query_sha256, reference_sha256, exemplar_sha256, checklist_sha256, "
+    "prompt_version, provider, model_name, effort"
+)
+_OBSERVATION_COLUMNS = (
+    f"observation_id, {_OBSERVATION_KEY_COLUMNS}, defect, confidence, anomaly_score, "
+    "reason, backend, created_at"
+)
+_SQL_GET_OBSERVATION = f"""
+SELECT {_OBSERVATION_COLUMNS} FROM vlm_observations
+WHERE query_sha256 = %s AND reference_sha256 = %s AND exemplar_sha256 = %s
+  AND checklist_sha256 = %s AND prompt_version = %s AND provider = %s
+  AND model_name = %s AND effort = %s
+"""
+_SQL_INSERT_OBSERVATION = f"""
+INSERT INTO vlm_observations ({_OBSERVATION_COLUMNS})
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT ({_OBSERVATION_KEY_COLUMNS}) DO NOTHING
+"""
+
+_CALIBRATION_COLUMNS = (
+    "calibration_id, checklist_sha256, provider, model_name, effort, reference_policy, "
+    "method, threshold, dataset, category, sample_ids, created_at"
+)
+_SQL_INSERT_CALIBRATION = f"""
+INSERT INTO score_calibrations ({_CALIBRATION_COLUMNS})
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+RETURNING {_CALIBRATION_COLUMNS}
+"""
+_SQL_LATEST_CALIBRATION = f"""
+SELECT {_CALIBRATION_COLUMNS} FROM score_calibrations
+WHERE checklist_sha256 = %s AND provider = %s AND model_name = %s AND effort = %s
+  AND reference_policy = %s
+ORDER BY created_at DESC, calibration_id DESC LIMIT 1
+"""
+_SQL_LIST_CALIBRATIONS = f"""
+SELECT {_CALIBRATION_COLUMNS} FROM score_calibrations
+ORDER BY created_at DESC, calibration_id DESC LIMIT %s
+"""
+
 _SQL_TRUNCATE_ALL = """
 TRUNCATE TABLE
     action_audit_logs, skill_registry, rag_chunks, anomaly_detections,
@@ -579,8 +652,141 @@ class AuditRepository(BaseRepository):
         return self._fetch_all(_SQL_LIST_AUDIT_LOGS_ALL, (limit,), _row_to_audit_log)
 
 
+class ImageEmbeddingRepository(BaseRepository):
+    """Repository for `image_embeddings` aggregate (pgvector HNSW cosine)."""
+
+    def upsert(self, rows: Sequence[tuple[ImageEmbedding, Sequence[float]]]) -> None:
+        if not rows:
+            return
+        params = [
+            (e.dataset, e.sample_id, e.model_id, e.sha256, _as_vector(vec, IMAGE_DIM), e.created_at)
+            for e, vec in rows
+        ]
+        with self._cursor() as cur:
+            cur.executemany(_SQL_UPSERT_IMAGE_EMBEDDING, params)
+
+    def list(self, dataset: str, model_id: str) -> list[ImageEmbedding]:
+        return self._fetch_all(
+            _SQL_LIST_IMAGE_EMBEDDINGS, (dataset, model_id), lambda row: ImageEmbedding(**row)
+        )
+
+    def nearest(
+        self,
+        dataset: str,
+        sample_id: str,
+        model_id: str,
+        candidates: Sequence[str],
+        k: int = 1,
+    ) -> list[tuple[str, float]]:
+        """The k candidates closest to ``sample_id`` (never itself), with cosine similarity."""
+        if k < 0:
+            raise ValidationError("k must be non-negative")
+        with self._cursor() as cur:
+            cur.execute(_SQL_GET_IMAGE_VECTOR, (dataset, sample_id, model_id))
+            row = cur.fetchone()
+            if row is None:
+                raise NotFoundError(
+                    f"No {model_id} embedding for {dataset}/{sample_id}; run index-images first"
+                )
+            query = row["embedding"]
+            cur.execute(_SQL_HNSW_ITERATIVE)
+            cur.execute(
+                _SQL_NEAREST_IMAGES,
+                (query, dataset, model_id, list(candidates), sample_id, query, k),
+            )
+            rows = cur.fetchall()
+        return [(r["sample_id"], float(r["similarity"])) for r in rows]
+
+
+class ObservationRepository(BaseRepository):
+    """Repository for `vlm_observations` aggregate (the VLM answer cache)."""
+
+    @staticmethod
+    def _key_params(key: ObservationKey) -> tuple[str, ...]:
+        return (
+            key.query_sha256,
+            key.reference_sha256,
+            key.exemplar_sha256,
+            key.checklist_sha256,
+            key.prompt_version,
+            key.model.provider,
+            key.model.model_name,
+            key.model.effort,
+        )
+
+    def get(self, key: ObservationKey) -> VlmObservation | None:
+        return self._fetch_optional(
+            _SQL_GET_OBSERVATION, self._key_params(key), _row_to_observation
+        )
+
+    def put(self, observation: VlmObservation) -> VlmObservation:
+        """Insert unless the key is already cached; return the cached row (first one wins)."""
+        result = observation.result
+        with self._cursor() as cur:
+            cur.execute(
+                _SQL_INSERT_OBSERVATION,
+                (
+                    observation.observation_id,
+                    *self._key_params(observation.key),
+                    result.defect,
+                    result.confidence,
+                    result.anomaly_score,
+                    result.reason,
+                    result.backend,
+                    observation.created_at,
+                ),
+            )
+            cur.execute(_SQL_GET_OBSERVATION, self._key_params(observation.key))
+            row = cur.fetchone()
+        assert row is not None
+        return _row_to_observation(row)
+
+
+class CalibrationRepository(BaseRepository):
+    """Repository for `score_calibrations` aggregate (history kept; newest per scope wins)."""
+
+    def add(self, calibration: ScoreCalibration) -> ScoreCalibration:
+        scope = calibration.scope
+        return self._insert_returning(
+            _SQL_INSERT_CALIBRATION,
+            (
+                calibration.calibration_id,
+                scope.checklist_sha256,
+                scope.model.provider,
+                scope.model.model_name,
+                scope.model.effort,
+                scope.reference_policy.value,
+                calibration.method.value,
+                calibration.threshold,
+                calibration.dataset,
+                calibration.category,
+                list(calibration.sample_ids),
+                calibration.created_at,
+            ),
+            _row_to_calibration,
+        )
+
+    def latest(self, scope: CalibrationScope) -> ScoreCalibration | None:
+        return self._fetch_optional(
+            _SQL_LATEST_CALIBRATION,
+            (
+                scope.checklist_sha256,
+                scope.model.provider,
+                scope.model.model_name,
+                scope.model.effort,
+                scope.reference_policy.value,
+            ),
+            _row_to_calibration,
+        )
+
+    def list(self, limit: int = 100) -> list[ScoreCalibration]:
+        if limit < 0:
+            raise ValidationError("limit must be non-negative")
+        return self._fetch_all(_SQL_LIST_CALIBRATIONS, (limit,), _row_to_calibration)
+
+
 class Repositories(BaseRepository):
-    """Facade combining the 7 aggregate repositories over a shared database URL."""
+    """Facade combining the 10 aggregate repositories over a shared database URL."""
 
     def __init__(self, database_url: str) -> None:
         super().__init__(database_url)
@@ -591,6 +797,14 @@ class Repositories(BaseRepository):
         self.rag = RagRepository(database_url)
         self.skills = SkillRepository(database_url)
         self.audit = AuditRepository(database_url)
+        self.image_embeddings = ImageEmbeddingRepository(database_url)
+        self.observations = ObservationRepository(database_url)
+        self.calibrations = CalibrationRepository(database_url)
+
+    def ensure_schema(self) -> None:
+        """Apply src/db/schema.sql (every statement is IF NOT EXISTS; no data is touched)."""
+        with self._cursor() as cur:
+            cur.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
 
     def create_session(self, session: InspectionSession) -> InspectionSession:
         return self.sessions.create(session)
@@ -664,8 +878,41 @@ class Repositories(BaseRepository):
     ) -> list[AuditLog]:
         return self.audit.list(session_id=session_id, limit=limit)
 
+    def upsert_image_embeddings(
+        self, rows: Sequence[tuple[ImageEmbedding, Sequence[float]]]
+    ) -> None:
+        self.image_embeddings.upsert(rows)
+
+    def list_image_embeddings(self, dataset: str, model_id: str) -> list[ImageEmbedding]:
+        return self.image_embeddings.list(dataset, model_id)
+
+    def nearest_images(
+        self,
+        dataset: str,
+        sample_id: str,
+        model_id: str,
+        candidates: Sequence[str],
+        k: int = 1,
+    ) -> list[tuple[str, float]]:
+        return self.image_embeddings.nearest(dataset, sample_id, model_id, candidates, k=k)
+
+    def get_observation(self, key: ObservationKey) -> VlmObservation | None:
+        return self.observations.get(key)
+
+    def put_observation(self, observation: VlmObservation) -> VlmObservation:
+        return self.observations.put(observation)
+
+    def add_calibration(self, calibration: ScoreCalibration) -> ScoreCalibration:
+        return self.calibrations.add(calibration)
+
+    def latest_calibration(self, scope: CalibrationScope) -> ScoreCalibration | None:
+        return self.calibrations.latest(scope)
+
+    def list_calibrations(self, limit: int = 100) -> list[ScoreCalibration]:
+        return self.calibrations.list(limit=limit)
+
     def reset(self) -> None:
-        """Truncate all 7 EvoSkill tables cleanly."""
+        """Truncate the 7 seeded tables; the 3 derived ones (vectors, cache, calibrations) stay."""
         with self._cursor() as cur:
             cur.execute(_SQL_TRUNCATE_ALL)
 

@@ -260,7 +260,7 @@ def vlm_anomaly_score(decision: VisualCheckResult | None) -> float:
     """Anomaly score of a VLM verdict for AUROC (neutral for an unparsed answer)."""
     if decision is None:
         return UNPARSED_AUROC_SCORE
-    return decision.confidence if decision.defect else (1.0 - decision.confidence)
+    return decision.anomaly_score
 
 
 async def evaluate_vlm_sample(

@@ -5,19 +5,19 @@
       "id": "COUP-345102f68453",
       "code": "coupling/concentration",
       "reason": "分層設計：服務層承載全部業務邏輯（檢驗、技能、視覺、LLM、評測、資料集），其下再分子套件",
-      "sha256": "e9a00a276a5ecdc48676da181d39c668ae56fdd9d4d3c40fb742109037b33cf8"
+      "sha256": "c69641f8ab1d84aa7db33428685bc9e750fa5715bad27cff33fcb4df5fa67c0d"
     },
     {
       "id": "COUP-d851f10bcaeb",
       "code": "coupling/concentration",
       "reason": "分層設計：schemas 是各層共用的型別定義，單一資料模型原則要求集中",
-      "sha256": "9e832ed08d65e6c7921e5c9dc40387a12f398487f44820fc1a23bd10b5380cf0"
+      "sha256": "1401293243f1927897f4caf4a45a02d47b4ddfa873f89cf61e2a0e53ba7c7465"
     },
     {
       "id": "COUP-fe12533e95fd",
       "code": "coupling/concentration",
       "reason": "分層設計：資料層刻意被 API 與服務層依賴，SQL 只集中在 src/db/repos.py",
-      "sha256": "cc07906ef486c329fd7950d58bab6708994dbad9eeac9885b64765190c539f55"
+      "sha256": "5d97db69a8a0e12c3776582a256d03f507655b79ef7ca127177bf0cfd94828f9"
     }
   ]
 }

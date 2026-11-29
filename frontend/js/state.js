@@ -59,6 +59,9 @@ export class Store {
     this.batchHistory = [];
     this.batchReport = null;
     this.batchLive = Store.emptyBatchLive();
+    // Score calibrations: stored rows (newest first) and the running calibration job, if any.
+    this.calibrations = [];
+    this.calibrationLive = { jobId: null, status: null, done: 0, total: 0 };
     // Prompt training: history rows, the report on display, live progress, chosen candidate.
     this.trainingHistory = [];
     this.trainingReport = null;
@@ -191,6 +194,33 @@ export class Store {
       live.status = payload.status || "completed";
     }
     this._notify("batchLive");
+  }
+
+  setCalibrations(rows) {
+    this.calibrations = Array.isArray(rows) ? rows : [];
+    this._notify("calibrations");
+  }
+
+  resetCalibrationLive(jobId) {
+    this.calibrationLive = { jobId, status: "running", done: 0, total: 0 };
+    this._notify("calibrationLive");
+  }
+
+  applyCalibrationEvent(ev) {
+    const live = this.calibrationLive;
+    if (!ev || ev.batch_id !== live.jobId) return;
+    const payload = ev.payload || {};
+    if (ev.type === "started") {
+      live.total = payload.total || 0;
+    } else if (ev.type === "item") {
+      live.done = payload.done || live.done + 1;
+      live.total = payload.total || live.total;
+    } else if (ev.type === "finished") {
+      live.status = payload.status || "completed";
+      live.threshold = payload.threshold;
+      live.error = payload.error;
+    }
+    this._notify("calibrationLive");
   }
 
   setTrainingHistory(rows) {

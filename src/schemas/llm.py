@@ -46,6 +46,14 @@ class LlmSelection(_StrictFrozenModel):
     effort: str = Field(pattern=NAME_PATTERN)
 
 
+class ModelIdentity(_StrictFrozenModel):
+    """Who answers a VLM check: provider, the model name the CLI actually receives, effort."""
+
+    provider: str = Field(pattern=NAME_PATTERN)
+    model_name: str = Field(min_length=1, max_length=128)
+    effort: str = Field(pattern=NAME_PATTERN)
+
+
 class ProviderDefault(_StrictFrozenModel):
     """A provider's default models and effort (the provider name is implied)."""
 
@@ -166,6 +174,7 @@ __all__ = [
     "EffortMode",
     "LlmOptions",
     "LlmSelection",
+    "ModelIdentity",
     "ModelRole",
     "ProviderDefault",
     "ProviderModel",

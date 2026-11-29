@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -65,7 +66,8 @@ def test_cli_batch_spec_from_flags_and_spec_file(tmp_path: Path) -> None:
 def test_cli_help_lists_all_subcommands() -> None:
     expected_subcmds = ("seed", "mcp", "api", "demo", "ablation", "redteam")
     expected_choices = (
-        "{seed,mcp,api,demo,ablation,redteam,batch,train-prompt,bench-vision,bench-vlm}"
+        "{seed,mcp,api,demo,ablation,redteam,index-images,batch,calibrate,train-prompt,"
+        "bench-vision,bench-vlm}"
     )
     parser = build_parser()
     help_text = parser.format_help()
@@ -147,11 +149,13 @@ def test_cli_mcp_and_seed_paths_do_not_load_faiss_or_llm_modules(tmp_path: Path)
         f"forbidden = {forbidden!r}\n"
         "called = []\n"
         "src.main.get_settings = lambda: src.core.config.Settings()\n"
-        "src.db.repos.Repositories = lambda _url: object()\n"
+        "import types\n"
+        "src.db.repos.Repositories = lambda _url: types.SimpleNamespace("
+        "ensure_schema=lambda: called.append('schema'))\n"
         "src.services.embedding.factory.get_embedder = lambda _cfg: object()\n"
         "src.services.seeding.seeder.seed = lambda *_a, **_kw: (called.append('seed') or {})\n"
         "rc = src.main.main(['seed'])\n"
-        "assert rc == 0 and called == ['seed'], (rc, called)\n"
+        "assert rc == 0 and called == ['schema', 'seed'], (rc, called)\n"
         "bad = [m for m in forbidden if m in sys.modules]\n"
         "assert not bad, f'loaded on seed dispatch: {bad}'\n"
     )
@@ -354,7 +358,9 @@ def test_cli_subcommands_setup_logging_and_uvicorn_log_config(
 
     monkeypatch.setattr("src.main.get_settings", lambda: settings)
     monkeypatch.setattr("src.main.setup_logging", _record_setup)
-    monkeypatch.setattr("src.db.repos.Repositories", lambda _url: object())
+    monkeypatch.setattr(
+        "src.db.repos.Repositories", lambda _url: SimpleNamespace(ensure_schema=lambda: None)
+    )
     monkeypatch.setattr("src.services.embedding.factory.get_embedder", lambda _cfg: HashEmbedder())
     monkeypatch.setattr("src.services.llm.reasoner.get_reasoner", lambda _cfg: RuleReasoner())
     monkeypatch.setattr(

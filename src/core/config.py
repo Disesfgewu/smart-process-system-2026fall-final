@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     dataset_splits_dir: Path = Path("results/splits")
     batches_dir: Path = Path("results/batches")
     trainings_dir: Path = Path("results/trainings")
+    calibrations_dir: Path = Path("results/calibrations")
     mcp_url: str = "http://127.0.0.1:8790/mcp"
     mcp_tool_timeout_s: float = Field(default=120.0, gt=0.0, allow_inf_nan=False)
     mcp_publish_timeout_s: float = Field(default=600.0, gt=0.0, allow_inf_nan=False)

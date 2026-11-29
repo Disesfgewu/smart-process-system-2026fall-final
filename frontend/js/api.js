@@ -162,6 +162,22 @@ export class ApiClient {
     );
   }
 
+  startCalibration(spec) {
+    return this._postJson("/api/calibrations", spec);
+  }
+
+  listCalibrations() {
+    return this.requestJson("/api/calibrations");
+  }
+
+  subscribeCalibrationEvents(jobId, handlers = {}) {
+    return this._subscribeJobEvents(
+      "calibration",
+      "/api/calibrations/jobs/" + encodeURIComponent(jobId) + "/events",
+      handlers
+    );
+  }
+
   closeJobStream(kind) {
     const es = this._jobEventSources.get(kind);
     if (es) {

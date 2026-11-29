@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -14,6 +15,8 @@ from src.schemas.common import (
     BatchItemStatus,
     BatchStatus,
     BatchStrategy,
+    DecisionPolicy,
+    ReferencePolicy,
     SampleLabel,
     SampleSplit,
     VisualHitSource,
@@ -36,6 +39,9 @@ class BatchSpec(_FrozenModel):
 
     ``checklist_skill`` and ``checklist_text`` are the two mutually exclusive checklist
     sources; strategies that call the VLM require exactly one of them.
+    ``reference_policy`` picks the good image the VLM sees and ``decision`` how its answer
+    becomes a call; their defaults (fixed, raw) are the behaviour of specs written before
+    either field existed.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -52,6 +58,8 @@ class BatchSpec(_FrozenModel):
     checklist_text: str | None = Field(default=None, max_length=MAX_CHECKLIST_CHARS)
     max_vlm_calls: int | None = Field(default=None, ge=0)
     concurrency: int = Field(default=1, ge=1, le=MAX_BATCH_CONCURRENCY)
+    reference_policy: ReferencePolicy = ReferencePolicy.FIXED
+    decision: DecisionPolicy = DecisionPolicy.RAW
 
     @model_validator(mode="after")
     def _validate_checklist_source(self) -> BatchSpec:
@@ -66,6 +74,8 @@ class BatchSpec(_FrozenModel):
             raise ValueError(
                 f"strategy {self.strategy.value!r} requires checklist_skill or checklist_text"
             )
+        if self.decision is DecisionPolicy.CALIBRATED and self.strategy not in VLM_STRATEGIES:
+            raise ValueError("decision 'calibrated' needs a strategy that calls the VLM")
         return self
 
 
@@ -74,6 +84,8 @@ class BatchItemResult(_FrozenModel):
 
     ``vlm_called``: the VLM re-check ran; ``vlm_requests``: model requests it actually sent
     (the format re-ask included), which is what ``BatchMetrics.vlm_calls`` sums.
+    ``reference_id``: the good sample the VLM was shown; ``cache_hit``: the answer came from
+    the observation cache (no request sent, no budget used).
     """
 
     sample_id: str
@@ -91,6 +103,8 @@ class BatchItemResult(_FrozenModel):
     hit_by: VisualHitSource | None = None
     latency_s: float = 0.0
     error: str | None = None
+    reference_id: str | None = None
+    cache_hit: bool = False
 
 
 class BatchMetrics(_FrozenModel):
@@ -115,6 +129,7 @@ class BatchMetrics(_FrozenModel):
     mean_latency_s: float | None
     vlm_calls: int
     unparsed: int
+    cache_hits: int = 0
 
 
 class BatchReport(_FrozenModel):
@@ -125,6 +140,8 @@ class BatchReport(_FrozenModel):
     finished_at: datetime | None = None
     patchcore_threshold: float | None = None
     vlm_min_confidence: float | None = None
+    decision_threshold: float | None = None
+    calibration_id: UUID | None = None
     references: list[str] = Field(default_factory=list)
     items: list[BatchItemResult] = Field(default_factory=list)
     metrics: BatchMetrics | None = None

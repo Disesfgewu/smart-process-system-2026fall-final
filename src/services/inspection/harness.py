@@ -40,6 +40,8 @@ from src.db.repos import Repositories
 from src.schemas.common import (
     ApprovalKind,
     BBox,
+    DecisionPolicy,
+    ReferencePolicy,
     RiskLevel,
     RunEventType,
     SessionStatus,
@@ -69,7 +71,9 @@ from src.services.inspection._mcp_client import (
     decide_visual_hit,
     needs_visual_recheck,
 )
-from src.services.llm.reasoner import Reasoner, pin_reasoner
+from src.services.llm.decision import DecisionRule, calibration_scope, make_decision_rule
+from src.services.llm.observations import ObservationCache
+from src.services.llm.reasoner import Reasoner, pin_reasoner, reasoner_identity
 from src.services.safety import requires_approval, risk_of
 from src.services.skills import (
     draft_skill,
@@ -414,31 +418,49 @@ class Harness:
     ) -> LocateResult:
         """Run the configured VLM re-check and fold its verdict into the node evidence.
 
-        Visual hit = locate matched or (VLM defect and confidence >= vlm_min_confidence).
-        Any failure means "no opinion": the locate evidence is returned unchanged.
+        The answer goes through the shared ObservationCache. Visual hit = locate matched or
+        the decision rule: calibrated (anomaly score above the newest calibration of this
+        checklist, model and the fixed reference policy) when one exists, else raw (VLM defect
+        and confidence >= vlm_min_confidence). Any failure means "no opinion": the locate
+        evidence is returned unchanged.
         """
         if not needs_visual_recheck(self._settings.vlm_recheck, detection.matched):
             return detection
         try:
             request = self._build_visual_check_request(session, spec)
-            check = await reasoner.visual_check(request)
+            check = await ObservationCache(reasoner, self._repo).visual_check(request)
+            rule = self._decision_rule(reasoner, request.checklist)
         except Exception as exc:
             logger.warning("VLM re-check skipped for skill %s: %s", spec.name, exc)
             return detection
         if check is None:
             return detection
-        vlm_hit = decide_visual_hit(
-            detection.matched, check, min_confidence=self._settings.vlm_min_confidence
-        ).vlm_hit
+        vlm_hit = decide_visual_hit(detection.matched, check, rule=rule).vlm_hit
         logger.info(
-            "VLM re-check skill=%s locate_matched=%s defect=%s confidence=%.2f vlm_hit=%s",
+            "VLM re-check skill=%s locate_matched=%s defect=%s confidence=%.2f "
+            "decision=%s threshold=%.3f vlm_hit=%s",
             spec.name,
             detection.matched,
             check.defect,
             check.confidence,
+            rule.policy.value,
+            rule.threshold,
             vlm_hit,
         )
         return detection.model_copy(update={"visual_check": check, "visual_check_hit": vlm_hit})
+
+    def _decision_rule(self, reasoner: Reasoner, checklist: str) -> DecisionRule:
+        """Calibrated when this checklist and model have a calibration, else raw."""
+        identity = reasoner_identity(reasoner)
+        calibration = (
+            self._repo.latest_calibration(
+                calibration_scope(checklist, identity, ReferencePolicy.FIXED)
+            )
+            if identity is not None
+            else None
+        )
+        policy = DecisionPolicy.CALIBRATED if calibration is not None else DecisionPolicy.RAW
+        return make_decision_rule(policy, self._settings, calibration)
 
     def _select_skill_dag(self, process_type: str, question: str) -> list[Skill]:
         """Select up to 3 process-compatible skills and expand transitive requires via toposort."""

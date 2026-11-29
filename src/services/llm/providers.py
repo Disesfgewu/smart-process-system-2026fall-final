@@ -23,6 +23,7 @@ from src.core.errors import BackendError, ValidationError
 from src.schemas.llm import (
     LlmOptions,
     LlmSelection,
+    ModelIdentity,
     ModelRole,
     ProviderOption,
     ProvidersConfig,
@@ -318,6 +319,15 @@ class ProviderRegistry:
             "complex": spec.model_id(selection.complex_model, selection.effort),
             "simple": spec.model_id(selection.simple_model, selection.effort),
         }
+
+    def identity(self, selection: LlmSelection) -> ModelIdentity:
+        """Who answers visual checks under this selection (the complex model's CLI id)."""
+        selection = self.validate(selection)
+        return ModelIdentity(
+            provider=selection.provider,
+            model_name=self.model_ids(selection)["complex"],
+            effort=selection.effort,
+        )
 
     def router_config(self, selection: LlmSelection) -> list[dict[str, Any]]:
         """CliLlmRouter model list: the complex model at tier 3, the simple one at tier 1."""

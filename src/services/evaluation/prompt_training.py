@@ -12,7 +12,8 @@ holdout subset is resolved, scored by PatchCore, and checked by the VLM only aft
 has stopped, once for the initial and once for the best checklist. It never picks a winner.
 
 Ordering: the dev PatchCore scores (torch) are computed before the reasoner (faiss) exists;
-each sample's PatchCore score is computed once and cached across candidates.
+each sample's PatchCore score is computed once and cached across candidates. VLM answers go
+through the shared ObservationCache (vlm_observations), as in batches and the online re-check.
 """
 
 from __future__ import annotations
@@ -416,6 +417,7 @@ class PromptTrainer:
             emit=self._forwarder(phase, candidate_id),
             patchcore_cache=cache,
             persist=False,
+            observations=self._repo,
         )
         report = await runner.run()
         assert report.metrics is not None

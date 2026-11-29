@@ -14,7 +14,7 @@ import asyncio
 import logging
 import sys
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
@@ -25,6 +25,8 @@ from src.core.logging import setup_logging
 
 if TYPE_CHECKING:
     from src.schemas.batch import BatchReport, BatchSpec
+    from src.schemas.calibration import CalibrationReport, CalibrationSpec
+    from src.schemas.llm import ModelIdentity
     from src.schemas.training import TrainingReport, TrainingSpec
 
 logger = logging.getLogger(__name__)
@@ -72,6 +74,7 @@ class SeedCommand(Command):
     def run(self, args: argparse.Namespace, container: Container) -> int:
         from src.services.seeding import seeder
 
+        container.repo.ensure_schema()
         counts = seeder.seed(
             container.settings, container.repo, container.embedder, docs_dir=args.docs_dir
         )
@@ -92,6 +95,7 @@ class McpCommand(Command):
         from src.api.mcp.server import build_server
 
         settings = container.settings
+        container.repo.ensure_schema()
         server = build_server(
             settings, container.repo, container.embedder, vision=container.vision_registry
         )
@@ -131,6 +135,7 @@ class ApiCommand(Command):
         from src.services.inspection.harness import Harness
 
         settings = container.settings
+        container.repo.ensure_schema()
         reasoner = container.reasoner  # one SwitchableReasoner shared by harness and /api/llm
         harness = Harness(settings, container.repo, reasoner, container.embedder)
         app = create_app(
@@ -240,7 +245,85 @@ _BATCH_SPEC_FLAGS: tuple[str, ...] = (
     "checklist_text",
     "max_vlm_calls",
     "concurrency",
+    "reference_policy",
+    "decision",
 )
+
+
+def _vlm_container(container: Container) -> Container:
+    """Container whose reasoner is the LLM one: VLM jobs always use the online path."""
+    return Container(container.settings.model_copy(update={"reasoner": "llm"}))
+
+
+def _vlm_identity(vlm: Container) -> ModelIdentity:
+    """The model a VLM job's reasoner answers as (startup selection, env overrides included)."""
+    from src.services.llm.providers import startup_selection
+
+    registry = vlm.provider_registry
+    return registry.identity(startup_selection(vlm.settings, registry))
+
+
+async def _run_cancellable[T](job: Callable[[], Awaitable[T]], *closers: Container) -> T:
+    """Run a job; SIGTERM/SIGINT cancel it; the containers are closed afterwards."""
+    import signal
+
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    assert task is not None
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, task.cancel)
+    try:
+        return await job()
+    finally:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            loop.remove_signal_handler(sig)
+        for closer in closers:
+            await closer.aclose()
+
+
+@register
+class IndexImagesCommand(Command):
+    name = "index-images"
+    help = "Embed dataset images with DINOv2-base into image_embeddings (idempotent)."
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--dataset", default="mvtec-loco", help="Catalog dataset (default: mvtec-loco)."
+        )
+        parser.add_argument("--category", help="Only this category (default: all).")
+
+    def run(self, args: argparse.Namespace, container: Container) -> int:
+        from src.services.datasets import DatasetCatalog
+        from src.services.datasets.embeddings import index_images
+        from src.services.vision import DinoV2Encoder
+
+        catalog = DatasetCatalog(container.settings)
+        if args.category is not None and args.category not in {
+            r.category for r in catalog.records(args.dataset)
+        }:
+            from src.core.errors import ValidationError
+
+            raise ValidationError(f"Unknown category for {args.dataset!r}: {args.category!r}")
+        container.repo.ensure_schema()
+
+        def _progress(done: int, total: int) -> None:
+            if done % 25 == 0 or done == total:
+                print(f"  embedded {done}/{total}", flush=True)
+
+        summary = index_images(
+            catalog,
+            container.repo,
+            DinoV2Encoder(),
+            args.dataset,
+            args.category,
+            on_progress=_progress,
+        )
+        print(
+            f"Indexed {summary.dataset}/{summary.category or '*'} with {summary.model_id}: "
+            f"{summary.total} images ({summary.embedded} embedded, "
+            f"{summary.unchanged} already up to date)"
+        )
+        return 0
 
 
 @register
@@ -249,7 +332,14 @@ class BatchCommand(Command):
     help = "Batch-test a dataset subset: PatchCore, VLM + checklist, or PatchCore + VLM."
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        from src.schemas.common import AnomalyKind, BatchStrategy, SampleLabel, SampleSplit
+        from src.schemas.common import (
+            AnomalyKind,
+            BatchStrategy,
+            DecisionPolicy,
+            ReferencePolicy,
+            SampleLabel,
+            SampleSplit,
+        )
 
         parser.add_argument("--dataset", help="Catalog dataset name (default: mvtec-loco).")
         parser.add_argument(
@@ -289,6 +379,14 @@ class BatchCommand(Command):
         )
         parser.add_argument("--concurrency", type=int, help="Parallel VLM calls (default: 1).")
         parser.add_argument(
+            "--reference-policy", choices=[v.value for v in ReferencePolicy],
+            help="Good image shown to the VLM: fixed or nearest (default: fixed).",
+        )
+        parser.add_argument(
+            "--decision", choices=[v.value for v in DecisionPolicy],
+            help="VLM answer -> call: raw or calibrated (default: raw).",
+        )
+        parser.add_argument(
             "--spec-file", type=Path, help="BatchSpec JSON; explicit flags override its fields."
         )
         parser.add_argument("--events-file", type=Path, help="Append progress events as JSONL.")
@@ -307,9 +405,8 @@ class BatchCommand(Command):
             raise ValidationError(f"Invalid batch spec: {exc}") from exc
 
     def run(self, args: argparse.Namespace, container: Container) -> int:
-        import signal
-
-        from src.schemas.common import BatchStatus
+        from src.schemas.batch import VLM_STRATEGIES
+        from src.schemas.common import BatchStatus, DecisionPolicy
         from src.services.datasets import DatasetCatalog
         from src.services.evaluation.batch import (
             BatchRunner,
@@ -321,9 +418,13 @@ class BatchCommand(Command):
         settings = container.settings
         spec = self._spec(args)
         catalog = DatasetCatalog(settings)
-        resolved = resolve_batch(spec, catalog, container.repo, settings)
         # The VLM phase always uses the LLM reasoner (Reasoner.visual_check, the online path).
-        vlm = Container(settings.model_copy(update={"reasoner": "llm"}))
+        vlm = _vlm_container(container)
+        uses_vlm = spec.strategy in VLM_STRATEGIES
+        if uses_vlm:
+            container.repo.ensure_schema()
+        identity = _vlm_identity(vlm) if spec.decision is DecisionPolicy.CALIBRATED else None
+        resolved = resolve_batch(spec, catalog, container.repo, settings, identity)
         runner = BatchRunner(
             settings,
             catalog,
@@ -332,24 +433,117 @@ class BatchCommand(Command):
             reasoner_factory=lambda: vlm.reasoner,
             batch_id=args.batch_id,
             emit=JsonlEventWriter(args.events_file) if args.events_file else None,
+            observations=container.repo if uses_vlm else None,
+        )
+        report: BatchReport = asyncio.run(_run_cancellable(runner.run, vlm, container))
+        print(format_batch_summary(report, runner.report_path))
+        exit_codes = {BatchStatus.COMPLETED: 0, BatchStatus.CANCELLED: 130}
+        return exit_codes.get(report.status, 1)
+
+
+_CALIBRATION_SPEC_FLAGS: tuple[str, ...] = (
+    "dataset",
+    "category",
+    "checklist_skill",
+    "checklist_text",
+    "reference_policy",
+    "sample_seed",
+    "max_vlm_calls",
+    "concurrency",
+)
+
+
+@register
+class CalibrateCommand(Command):
+    name = "calibrate"
+    help = (
+        "Score a category's calibration set (train/good only) with the VLM and store the "
+        "good_max threshold for the calibrated decision."
+    )
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        from src.schemas.common import ReferencePolicy
+
+        parser.add_argument("--dataset", help="Catalog dataset name (default: mvtec-loco).")
+        parser.add_argument("--category", help="Dataset category (required).")
+        checklist = parser.add_mutually_exclusive_group()
+        checklist.add_argument(
+            "--skill", dest="checklist_skill", help="Use this skill's checklist and exemplar."
+        )
+        checklist.add_argument(
+            "--checklist-file", type=Path, help="UTF-8 file holding the checklist text."
+        )
+        parser.add_argument(
+            "--reference-policy", choices=[v.value for v in ReferencePolicy],
+            help="Good image shown to the VLM: fixed or nearest (default: fixed).",
+        )
+        parser.add_argument(
+            "--sample-seed", type=int, help="Seed for the PatchCore reference draw (default: 42)."
+        )
+        parser.add_argument(
+            "--max-vlm-calls", type=int, help="VLM call budget; the rest stay unscored."
+        )
+        parser.add_argument("--concurrency", type=int, help="Parallel VLM calls (default: 1).")
+        parser.add_argument(
+            "--spec-file", type=Path, help="CalibrationSpec JSON; explicit flags override it."
+        )
+        parser.add_argument("--events-file", type=Path, help="Append progress events as JSONL.")
+        parser.add_argument("--job-id", help="Calibration job id (default: generated).")
+
+    @staticmethod
+    def _spec(args: argparse.Namespace) -> CalibrationSpec:
+        import pydantic
+
+        from src.core.errors import ValidationError
+        from src.schemas.calibration import CalibrationSpec
+
+        args.checklist_text = None
+        if getattr(args, "checklist_file", None) is not None:
+            try:
+                args.checklist_text = args.checklist_file.read_text(encoding="utf-8").strip()
+            except OSError as exc:
+                raise ValidationError(f"Cannot read --checklist-file: {exc}") from exc
+        try:
+            return CalibrationSpec.model_validate(_spec_data(args, _CALIBRATION_SPEC_FLAGS))
+        except pydantic.ValidationError as exc:
+            raise ValidationError(f"Invalid calibration spec: {exc}") from exc
+
+    def run(self, args: argparse.Namespace, container: Container) -> int:
+        from src.schemas.common import BatchStatus
+        from src.services.datasets import DatasetCatalog
+        from src.services.evaluation.batch import JsonlEventWriter
+        from src.services.evaluation.calibration import (
+            CalibrationRunner,
+            format_calibration_summary,
+            resolve_calibration,
         )
 
-        async def _main() -> BatchReport:
-            loop = asyncio.get_running_loop()
-            task = asyncio.current_task()
-            assert task is not None
-            for sig in (signal.SIGTERM, signal.SIGINT):
-                loop.add_signal_handler(sig, task.cancel)
-            try:
-                return await runner.run()
-            finally:
-                for sig in (signal.SIGTERM, signal.SIGINT):
-                    loop.remove_signal_handler(sig)
-                await vlm.aclose()
-                await container.aclose()
-
-        report = asyncio.run(_main())
-        print(format_batch_summary(report, runner.report_path))
+        settings = container.settings
+        spec = self._spec(args)
+        catalog = DatasetCatalog(settings)
+        container.repo.ensure_schema()
+        resolved = resolve_calibration(spec, catalog, container.repo, settings)
+        vlm = _vlm_container(container)
+        identity = _vlm_identity(vlm)
+        runner = CalibrationRunner(
+            settings,
+            catalog,
+            container.repo,
+            spec,
+            resolved,
+            identity,
+            reasoner_factory=lambda: vlm.reasoner,
+            job_id=args.job_id,
+            emit=JsonlEventWriter(args.events_file) if args.events_file else None,
+        )
+        print(
+            f"Calibrating {spec.dataset}/{spec.category}: {len(resolved.samples)} good images, "
+            f"model {identity.provider}/{identity.model_name} effort {identity.effort}, "
+            f"reference {spec.reference_policy.value}",
+            flush=True,
+        )
+        report: CalibrationReport = asyncio.run(_run_cancellable(runner.run, vlm, container))
+        print(format_calibration_summary(report, runner.report_path))
         exit_codes = {BatchStatus.COMPLETED: 0, BatchStatus.CANCELLED: 130}
         return exit_codes.get(report.status, 1)
 
@@ -454,8 +648,6 @@ class TrainPromptCommand(Command):
             raise ValidationError(f"Invalid training spec: {exc}") from exc
 
     def run(self, args: argparse.Namespace, container: Container) -> int:
-        import signal
-
         from src.schemas.common import BatchStatus, SampleSplit, TrainingEventType
         from src.schemas.training import CandidateResult, TrainingEvent
         from src.services.datasets import DatasetCatalog
@@ -490,7 +682,8 @@ class TrainPromptCommand(Command):
                 )
 
         # The VLM and the proposer always use the LLM reasoner (the online prompts/parsers).
-        vlm = Container(settings.model_copy(update={"reasoner": "llm"}))
+        container.repo.ensure_schema()
+        vlm = _vlm_container(container)
         trainer = PromptTrainer(
             settings,
             catalog,
@@ -503,26 +696,12 @@ class TrainPromptCommand(Command):
             emit=_emit,
         )
 
-        async def _main() -> TrainingReport:
-            loop = asyncio.get_running_loop()
-            task = asyncio.current_task()
-            assert task is not None
-            for sig in (signal.SIGTERM, signal.SIGINT):
-                loop.add_signal_handler(sig, task.cancel)
-            try:
-                return await trainer.run()
-            finally:
-                for sig in (signal.SIGTERM, signal.SIGINT):
-                    loop.remove_signal_handler(sig)
-                await vlm.aclose()
-                await container.aclose()
-
         print(
             f"Prompt training {trainer.training_id}: dev {len(dev.samples)} samples, "
             f"skill {spec.skill}, strategy {spec.strategy.value}",
             flush=True,
         )
-        report = asyncio.run(_main())
+        report: TrainingReport = asyncio.run(_run_cancellable(trainer.run, vlm, container))
         print(format_training_summary(report, trainer.report_path))
         exit_codes = {BatchStatus.COMPLETED: 0, BatchStatus.CANCELLED: 130}
         return exit_codes.get(report.status, 1)

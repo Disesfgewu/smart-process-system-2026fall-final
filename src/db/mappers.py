@@ -10,15 +10,27 @@ from pgvector import Vector
 from src.core.errors import ValidationError
 from src.db.models import (
     AuditLog,
+    CalibrationScope,
     Detection,
     Exemplar,
     InspectionSession,
+    ObservationKey,
     RagChunk,
     RagHit,
+    ScoreCalibration,
     SensorReading,
     Skill,
+    VlmObservation,
 )
-from src.schemas.common import BBox, RiskLevel, SessionStatus
+from src.schemas.common import (
+    BBox,
+    CalibrationMethod,
+    ReferencePolicy,
+    RiskLevel,
+    SessionStatus,
+)
+from src.schemas.inspection import VisualCheckResult
+from src.schemas.llm import ModelIdentity
 from src.schemas.skill import parse_skill_md
 
 
@@ -109,5 +121,49 @@ def _row_to_audit_log(row: dict[str, Any]) -> AuditLog:
         risk_level=RiskLevel(row["risk_level"]),
         approved=row["approved"],
         tool_trace=dict(row["tool_trace_jsonb"]),
+        created_at=row["created_at"],
+    )
+
+
+def _model_identity(row: dict[str, Any]) -> ModelIdentity:
+    return ModelIdentity(
+        provider=row["provider"], model_name=row["model_name"], effort=row["effort"]
+    )
+
+
+def _row_to_observation(row: dict[str, Any]) -> VlmObservation:
+    return VlmObservation(
+        observation_id=row["observation_id"],
+        key=ObservationKey(
+            query_sha256=row["query_sha256"],
+            reference_sha256=row["reference_sha256"],
+            exemplar_sha256=row["exemplar_sha256"],
+            checklist_sha256=row["checklist_sha256"],
+            prompt_version=row["prompt_version"],
+            model=_model_identity(row),
+        ),
+        result=VisualCheckResult(
+            defect=bool(row["defect"]),
+            confidence=float(row["confidence"]),
+            reason=row["reason"],
+            backend=row["backend"],
+        ),
+        created_at=row["created_at"],
+    )
+
+
+def _row_to_calibration(row: dict[str, Any]) -> ScoreCalibration:
+    return ScoreCalibration(
+        calibration_id=row["calibration_id"],
+        scope=CalibrationScope(
+            checklist_sha256=row["checklist_sha256"],
+            model=_model_identity(row),
+            reference_policy=ReferencePolicy(row["reference_policy"]),
+        ),
+        method=CalibrationMethod(row["method"]),
+        threshold=float(row["threshold"]),
+        dataset=row["dataset"],
+        category=row["category"],
+        sample_ids=list(row["sample_ids"]),
         created_at=row["created_at"],
     )

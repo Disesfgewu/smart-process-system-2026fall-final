@@ -63,6 +63,8 @@ export class App {
         onCancel: (batchId) => this.api.cancelBatch(batchId),
         onSelectBatch: (batchId) => this.showBatch(batchId),
         onRefreshHistory: () => this.loadBatchHistory(),
+        onStartCalibration: (spec) => this.startCalibration(spec),
+        onRefreshCalibrations: () => this.loadCalibrations(),
       }),
       trainings: new TrainingView(this.store, {
         onStart: (spec) => this.startTraining(spec),
@@ -231,6 +233,7 @@ export class App {
     if (tabId === "batches" && !this._batchesLoaded) {
       this._batchesLoaded = true;
       this.loadBatchHistory({ followRunning: true });
+      this.loadCalibrations();
     }
     if (tabId === "trainings" && !this._trainingsLoaded) {
       this._trainingsLoaded = true;
@@ -349,6 +352,30 @@ export class App {
         this.loadBatchHistory();
       },
     });
+  }
+
+  async loadCalibrations() {
+    try {
+      this.store.setCalibrations(await this.api.listCalibrations());
+    } catch (err) {
+      this.views.batches.setCalibrationFeedback("載入校正紀錄失敗：" + err.message, "err");
+    }
+  }
+
+  async startCalibration(spec) {
+    const res = await this.api.startCalibration(spec);
+    this.store.resetCalibrationLive(res.job_id);
+    this.api.subscribeCalibrationEvents(res.job_id, {
+      onEvent: (ev) => {
+        this.store.applyCalibrationEvent(ev);
+        if (ev.type === "finished") this.loadCalibrations();
+      },
+      onError: () => {
+        this.views.batches.setCalibrationFeedback("校正進度串流中斷，請重新整理", "err");
+        this.loadCalibrations();
+      },
+    });
+    return res.job_id;
   }
 
   async startBatch(spec) {

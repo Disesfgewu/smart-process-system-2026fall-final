@@ -47,6 +47,7 @@ def make_settings(
         "dataset_splits_dir": tmp_path / "results" / "splits",
         "batches_dir": tmp_path / "results" / "batches",
         "trainings_dir": tmp_path / "results" / "trainings",
+        "calibrations_dir": tmp_path / "results" / "calibrations",
     }
     params.update(overrides)
     return Settings(_env_file=None, **params)

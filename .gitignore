@@ -18,6 +18,8 @@ results/batches/*
 # Prompt training run artifacts (reports, events, specs, logs)
 results/trainings/*
 !results/trainings/.gitkeep
+results/calibrations/*
+!results/calibrations/.gitkeep
 
 # Current LLM provider/model/effort selection (written by PUT /api/llm)
 config/llm_selection.json

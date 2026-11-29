@@ -106,6 +106,31 @@ class BatchStrategy(StrEnum):
     PATCHCORE_VLM = "patchcore+vlm"
 
 
+class TrainRole(StrEnum):
+    """Role of a train/good image: one-class calibration set, or the reference pool."""
+
+    CALIBRATION = "calibration"
+    REFERENCE = "reference"
+
+
+class ReferencePolicy(StrEnum):
+    """Which good image the VLM sees as its reference."""
+
+    FIXED = "fixed"
+    NEAREST = "nearest"
+
+
+class DecisionPolicy(StrEnum):
+    """How a VLM answer becomes a defect call: its own boolean, or a calibrated threshold."""
+
+    RAW = "raw"
+    CALIBRATED = "calibrated"
+
+
+class CalibrationMethod(StrEnum):
+    GOOD_MAX = "good_max"
+
+
 class BatchStatus(StrEnum):
     RUNNING = "running"
     COMPLETED = "completed"

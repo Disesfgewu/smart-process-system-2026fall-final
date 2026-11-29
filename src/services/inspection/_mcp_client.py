@@ -27,6 +27,7 @@ from src.core.errors import (
 from src.schemas.common import RunEventType, Verdict, VisualHitSource
 from src.schemas.inspection import LocateResult, RunEvent, SensorSummary, VisualCheckResult
 from src.schemas.skill import SkillAuditReport, SkillSpec
+from src.services.llm.decision import DecisionRule, RawDecision
 from src.services.sensors import holds
 from src.services.skills.audit import review
 
@@ -74,14 +75,20 @@ def decide_visual_hit(
     locate_matched: bool,
     check: VisualCheckResult | None,
     *,
-    min_confidence: float,
+    min_confidence: float | None = None,
+    rule: DecisionRule | None = None,
 ) -> VisualDecision:
     """Sole visual-hit rule (harness and batch evaluation share it).
 
-    Visual hit = locate matched or (VLM judged defect with confidence >= min_confidence).
+    Visual hit = locate matched or the decision rule calls the VLM answer a defect; ``rule``
+    defaults to the raw rule (VLM judged defect with confidence >= ``min_confidence``).
     A missing VLM opinion (None) never contributes a hit.
     """
-    vlm_hit = check is not None and check.defect and check.confidence >= min_confidence
+    if rule is None:
+        if min_confidence is None:
+            raise ValueError("decide_visual_hit needs a rule or min_confidence")
+        rule = RawDecision(min_confidence)
+    vlm_hit = check is not None and rule.vlm_defect(check)
     hit_by: VisualHitSource | None = "locate" if locate_matched else ("vlm" if vlm_hit else None)
     return VisualDecision(hit=locate_matched or vlm_hit, vlm_hit=vlm_hit, hit_by=hit_by)
 

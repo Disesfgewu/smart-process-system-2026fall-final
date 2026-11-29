@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.api.routes import ALL_ROUTERS
 from src.api.routes import batches as batch_routes
+from src.api.routes import calibrations as calibration_routes
 from src.api.routes import datasets as dataset_routes
 from src.api.routes import llm as llm_routes
 from src.api.routes import trainings as training_routes
@@ -154,6 +155,7 @@ def create_app(
     app.include_router(dataset_routes.router)
     app.include_router(batch_routes.router)
     app.include_router(training_routes.router)
+    app.include_router(calibration_routes.router)
     app.include_router(llm_routes.router)
     app.mount("/static", StaticFiles(directory=index_file.parent, check_dir=False), name="static")
     return app

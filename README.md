@@ -25,18 +25,18 @@ FastMCP Server (src/api/mcp/server.py，稽核裝飾器在 src/api/mcp/audit.py)
    └── Skills & Safety (src/services/skills/、src/services/safety.py、src/services/sensors.py)
    │
    ▼
-Repositories (src/db/repos.py) ──► PostgreSQL 16 + pgvector (localhost:5433，7 張資料表，src/db/schema.sql)
+Repositories (src/db/repos.py) ──► PostgreSQL 16 + pgvector (localhost:5433，10 張資料表，src/db/schema.sql)
 ```
 
 目錄與職責：
 
 ```text
 src/
-  main.py            # 唯一進入點：Command 樣式子命令登錄表（seed, mcp, api, demo, ablation, redteam, bench-vision, bench-vlm）
+  main.py            # 唯一進入點：Command 樣式子命令登錄表（seed, mcp, api, demo, ablation, redteam, index-images, batch, calibrate, train-prompt, bench-vision, bench-vlm）
   container.py       # 組裝層：Container 延遲組裝 repos、embedder、reasoner、vision registry（只被 main.py 匯入）
   core/              # config.py（Settings，EVOSKILL_ 前綴）、errors.py、logging.py（setup_logging）、version.py
   schemas/           # 不落地的值物件與 API DTO：common.py、inspection.py、skill.py、api.py
-  db/                # models/（7 張表的實體，每個聚合一檔；含包裝實體的 RagHit、SensorRagResult、InspectionAnswer、PublishResult）、mappers.py、repos.py（SQL 只在此）、schema.sql
+  db/                # models/（10 張表的實體，每個聚合一檔；含包裝實體的 RagHit、SensorRagResult、InspectionAnswer、PublishResult）、mappers.py、repos.py（SQL 只在此）、schema.sql
   services/
     inspection/      # harness.py（唯一 MCP client、decide_verdict）、runs.py（RunManager）
     skills/          # parser.py、graph.py、compaction.py、audit.py、factory.py
@@ -71,7 +71,7 @@ cp .env.example .env
 uv run evoskill seed
 ```
 
-此步驟會下載公開資料集至 `storage/datasets/`、下載 NIST PDF 至 `storage/docs/`，清空並重建 7 張資料表，並預先發佈基礎技能 `general-inspection`（重跑具冪等性，會保留 `storage/datasets/` 與 `storage/docs/` 快取）。
+此步驟會下載公開資料集至 `storage/datasets/`、下載 NIST PDF 至 `storage/docs/`，清空並重建 7 張種子資料表（另外 3 張衍生資料表 `image_embeddings`、`vlm_observations`、`score_calibrations` 若不存在會一併建立，但內容保留，見「資料庫強化 VLM 判定」），並預先發佈基礎技能 `general-inspection`（重跑具冪等性，會保留 `storage/datasets/` 與 `storage/docs/` 快取）。
 
 ### 3. 啟動 MCP Server 與 Web API（建議開兩個終端機）
 
@@ -158,13 +158,13 @@ API：`GET /api/datasets`（摘要）、`GET /api/datasets/{name}/samples`（`li
 | `vlm` | 只用 VLM＋檢核清單（`Reasoner.visual_check`，與線上複判同一個提示詞與解析器）；VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE` 才算命中 |
 | `patchcore+vlm` | 先 PatchCore，再依 `EVOSKILL_VLM_RECHECK`（`on_miss`／`always`；設為 `off` 時批次改用 `on_miss`）呼叫 VLM 複判，命中規則與線上 harness 共用同一個函式 |
 
-- PatchCore 的良品參考取該類別 `train/good`（扣除本批次樣本），以抽樣種子固定抽 16 張，作法與 `bench-vlm` 相同；VLM 的良品參考圖是其中第一張。
+- PatchCore 的良品參考取該類別 `train/good` 的**參考池**（扣除本批次樣本；校正集不當參考），以抽樣種子固定抽 16 張，作法與 `bench-vlm` 相同。VLM 的良品參考圖由 `reference_policy` 決定：`fixed`（預設）是其中第一張，`nearest` 是參考池中 DINOv2 向量最接近待測圖的一張。VLM 判讀一律經判讀快取，判定規則由 `decision` 決定（`raw` 預設、`calibrated`），見下方「資料庫強化 VLM 判定」。
 - 檢核清單來源二擇一：**技能**（用技能描述當檢核清單，並附上該技能的瑕疵範本）或**自訂文字**（送出前先過技能稽核規則，命中任何 L3 規則直接拒絕；瑕疵範本取同製程最新、含範本的視覺技能，沒有就拒絕）。
 - 執行順序固定為「全部樣本先跑完 PatchCore，再載入 LLM 跑 VLM」，避免 macOS 上 faiss 與 torch 同時載入而當掉。VLM 可並行（`concurrency` ≤ 8），超過 `max_vlm_calls` 的樣本標為「未評分」，不計入混淆矩陣（不是算錯）；VLM 無法解析的回答在 `vlm` 策略中保留並算錯（良品算誤報、瑕疵算漏檢），在 `patchcore+vlm` 中視為「沒有意見」、沿用定位結果。「無法解析」只指模型有回應但解析不出 JSON；VLM 呼叫本身失敗（CLI 非 0 結束、逾時、`BackendError`、供應商不可用）一律記為「錯誤」並保留錯誤訊息摘要，不計入混淆矩陣。
 - 快速預檢：VLM 階段先送前 3 個樣本，若 3 次呼叫都是同一個錯誤（例如模型名稱與 effort 不相容），批次立即以「失敗」結束、把錯誤訊息寫進報告，其餘樣本標為未評分，不再耗用預算。
-- 指標：TP／FP／TN／FN、準確率、平衡準確率（瑕疵召回與良品特異度的平均）、各異常類型召回、良品誤報率、AUROC、平均耗時、VLM 呼叫數與無法解析數。報告寫到 `results/batches/<batch_id>.json`（`EVOSKILL_BATCHES_DIR` 可調整），逐筆事件寫到同目錄的 `<batch_id>.events.jsonl`；這些都是執行產物，已列入 `.gitignore`。
+- 指標：TP／FP／TN／FN、準確率、平衡準確率（瑕疵召回與良品特異度的平均）、各異常類型召回、良品誤報率、AUROC、平均耗時、VLM 呼叫數、無法解析數與快取命中數；每筆結果記錄所用參考圖 `reference_id` 與是否命中快取 `cache_hit`，報告記錄所用門檻 `decision_threshold` 與校正 id `calibration_id`。報告寫到 `results/batches/<batch_id>.json`（`EVOSKILL_BATCHES_DIR` 可調整），逐筆事件寫到同目錄的 `<batch_id>.events.jsonl`；這些都是執行產物，已列入 `.gitignore`。
 
-**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限與並行數，按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡、混淆矩陣與錯例（縮圖、真值、預測、錯誤訊息、PatchCore 分數、VLM 理由）。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次或 Prompt 訓練。
+**前端**：「批次測試」分頁設定資料集、類別、切分、標籤、異常類型（不勾＝全部）、張數、抽樣種子、策略、檢核清單來源、VLM 呼叫上限、並行數、參考圖（固定／最近鄰）與判定（模型判定／校正門檻），按「開始」後顯示進度條與即時逐筆結果，可隨時「取消」；完成後顯示指標卡（含快取命中、參考圖策略、判定與門檻）、混淆矩陣與錯例（縮圖、所用參考圖縮圖、真值、預測、錯誤訊息、PatchCore 分數、VLM 理由）。「分數校正」區塊列出已存的校正，並可按「執行校正」對所選類別的校正集跑 VLM。下方「歷史批次」點一列即可重看該次報告。同一時間只能跑一個批次或 Prompt 訓練。
 
 API 行程不做任何評分（也不載入 torch），而是以子行程執行 `python -m src.main batch --spec-file … --events-file … --batch-id …`（不經 shell、獨立 process group），讀事件檔轉成 SSE；取消會終止整個 process group。端點：`POST /api/batches`（回 `batch_id`；規格錯誤 422、已有批次在跑 409）、`GET /api/batches`（歷史）、`GET /api/batches/{id}`（報告）、`GET /api/batches/{id}/events`（SSE）、`POST /api/batches/{id}/cancel`。
 
@@ -182,7 +182,7 @@ uv run evoskill batch --category splicing_connectors --split dev --strategy patc
 uv run evoskill batch --spec-file my_batch.json --events-file my_batch.events.jsonl
 ```
 
-結束時印出摘要表與報告路徑；結束碼：完成 0、失敗 1、取消（SIGTERM／Ctrl-C，報告標為 `cancelled`）130。`uv run evoskill batch --help` 列出全部參數。VLM 策略一律使用 LLM 推理器（`config/models.*.json`，見下方「改用 LLM 推理」），會消耗模型額度。
+結束時印出摘要表與報告路徑；結束碼：完成 0、失敗 1、取消（SIGTERM／Ctrl-C，報告標為 `cancelled`）130。`uv run evoskill batch --help` 列出全部參數（含 `--reference-policy fixed|nearest`、`--decision raw|calibrated`）。VLM 策略一律使用 LLM 推理器（`config/models.*.json`，見下方「改用 LLM 推理」），會消耗模型額度。
 
 ### Prompt 訓練
 
@@ -221,6 +221,49 @@ uv run evoskill train-prompt --spec-file my_training.json --events-file my_train
 ```
 
 執行中印出每個候選的獎勵與每回合的最佳獎勵，結束時印出各回合最佳、holdout 前後對照與報告路徑；結束碼同 `batch`。核准發佈仍須在前端人工操作。`uv run evoskill train-prompt --help` 列出全部參數。
+
+### 資料庫強化 VLM 判定（最近鄰參考圖、判讀快取、良品校正門檻）
+
+不更新任何模型權重，只用資料庫改善零樣本 VLM 判定：VLM 的異常分數本身分得開（`anomaly_score`＝判瑕疵時為信心，否則為 1−信心），問題在二分判定規則與參考圖（接頭有 2／3／5 孔變體，固定參考圖常與待測圖不同變體）。
+
+**三張衍生資料表**（`src/db/schema.sql`，皆為 `CREATE … IF NOT EXISTS`；`api`、`mcp`、`seed`、`index-images`、`batch`（VLM 策略）、`calibrate`、`train-prompt` 啟動時都會確保存在，`seed` 重建時只清 7 張種子資料表，這三張的內容保留）：
+
+| 資料表 | 內容 | 鍵 |
+|---|---|---|
+| `image_embeddings` | 資料集影像的 DINOv2-base CLS 向量（`vector(768)`，HNSW cosine 索引） | `UNIQUE (dataset, sample_id, model_id)` |
+| `vlm_observations` | VLM 判讀快取：defect、confidence、anomaly_score、reason | 待測、參考、範本影像的 SHA-256＋檢核清單 SHA-256＋提示詞版本＋供應商＋實際模型名稱＋effort |
+| `score_calibrations` | 門檻校正紀錄（方法 `good_max`），保留歷史 | 範圍鍵（檢核清單 SHA-256、供應商、實際模型名稱、effort、參考圖策略）＋建立時間，最新一筆生效 |
+
+**train/good 角色切分**：每個類別的 train/good 以固定種子 42 洗牌，切出**校正集** `min(20, n−40)` 張與**參考池**（其餘），兩者不相交、重跑結果相同；splicing_connectors 的 60 張即為校正集 20、參考池 40（不足 41 張的類別沒有校正集，全部當參考池）。PatchCore 參考與最近鄰參考都只取自參考池；dev／holdout 不變。
+
+**兩個策略**（Strategy＋Registry）：
+
+- `ReferenceSelector`：`fixed`（參考池抽樣的第一張，與先前相同）｜`nearest`（pgvector 在參考池中取與待測圖 CLS 向量最接近的良品，絕不選到待測圖本身或參考池以外；待測圖未建索引時 422）。
+- `DecisionRule`：`raw`（VLM 判瑕疵且信心 ≥ `EVOSKILL_VLM_MIN_CONFIDENCE`，與先前相同）｜`calibrated`（`anomaly_score > 門檻`；需有同範圍的校正，否則 422）。
+
+**判讀快取**：批次、Prompt 訓練與線上複判的 VLM 呼叫一律經 `ObservationCache`。相同輸入直接取用快取，不呼叫模型、不佔 VLM 呼叫上限；呼叫失敗或無法解析的回答不寫快取。線上複判（harness）在該技能清單與目前模型有 `fixed` 參考圖策略的校正時改用 `calibrated` 判定，否則維持 `raw`。
+
+**校正（`good_max`）**：只對校正集良品跑 VLM（不需任何瑕疵標註），取最高的 `anomaly_score` 當門檻。dev 結果只用於設計，門檻只來自校正集。
+
+**CLI**：
+
+```bash
+# 1. 建立影像向量索引（冪等：已索引且內容未變的影像會略過）
+uv run evoskill index-images --dataset mvtec-loco --category splicing_connectors
+
+# 2. 校正：對校正集良品跑 VLM，寫入 score_calibrations 並印出門檻
+#    （檢核清單來源二擇一：--skill 或 --checklist-file；參考圖策略要與之後的批次相同）
+uv run evoskill calibrate --dataset mvtec-loco --category splicing_connectors \
+  --skill error-detection --reference-policy nearest
+
+# 3. 以最近鄰參考圖＋校正門檻跑批次
+uv run evoskill batch --category splicing_connectors --split dev --limit 6 --strategy vlm \
+  --skill error-detection --reference-policy nearest --decision calibrated
+```
+
+`index-images` 需要 `transformers`（與 `bench-vision` 的 DINOv2 方法相同，先讀本機 Hugging Face 快取 `facebook/dinov2-base`）。校正報告寫到 `results/calibrations/<job_id>.json`（`EVOSKILL_CALIBRATIONS_DIR` 可調整）。
+
+**API**：`POST /api/calibrations`（規格同 `CalibrationSpec`；以既有工作管理器的子行程執行 `python -m src.main calibrate …`，與批次、訓練共用「同一時間只跑一個工作」；回 `job_id`，規格錯誤 422、已有工作在跑 409）、`GET /api/calibrations`（已存校正，最新在前）、`GET /api/calibrations/jobs/{id}`、`GET /api/calibrations/jobs/{id}/events`（SSE）。`POST /api/batches` 的 `decision: "calibrated"` 若找不到對應範圍的校正回 422。
 
 ## 設定
 
@@ -400,6 +443,20 @@ PatchCore 對邏輯異常完全看不見；VLM 複判以技能描述為檢核清
 | holdout 良品誤報 | 0.067 | 0.333 |
 
 訓練後的清單在 holdout 上召回大幅提升，但良品誤報從 1/15 升到 1/3。是否採用由人在 L2 審核卡上決定；本次實測已拒絕發佈，技能仍為 v1.0.0。更早的一次 dev 8 張、1 回合的小規模訓練則在 holdout 上變差（最佳候選錯誤假設「良品兩側各五孔」），這正是 holdout 要抓的過擬合。
+
+**資料庫強化 VLM 判定**（預先註冊的評估，只跑一次：`splicing_connectors` holdout 157 張，良品 60、瑕疵 97；Claude Code CLI `sonnet`、effort high；技能 `error-detection` 原始的一句話清單；策略 `vlm`。門檻只用校正集 20 張良品求得，沒有使用任何瑕疵標註，也沒有看 dev 或 holdout 的成績）：
+
+| 參考圖 | 判定 | 門檻 | 平衡準確率 | 準確率 | 邏輯異常召回 | 結構異常召回 | 良品誤報 | AUROC |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `fixed` | `raw`（原本做法） | — | 0.577 | 0.478 | 0.185 | 0.116 | 0/60 | 0.989 |
+| `nearest` | `raw` | — | 0.562 | 0.459 | 0.185 | 0.047 | 0/60 | 0.998 |
+| `fixed` | `calibrated` | 0.15 | 0.923 | 0.904 | 0.815 | 0.884 | 0/60 | 0.989 |
+| `nearest` | `calibrated` | 0.07 | **0.958** | **0.968** | **1.000** | **1.000** | 5/60 | 0.998 |
+
+- 低召回的主因是二分判定規則，不是模型看不出來：同一批 VLM 回答改用良品校正門檻，平衡準確率就從 0.577 升到 0.923，良品誤報仍為 0。
+- 最近鄰參考圖讓分數排序更好（AUROC 0.989 → 0.998），搭配校正門檻後 97 張瑕疵全部抓到，代價是良品誤報 5/60（8.3%）。產線若不能接受誤報，用 `fixed`＋`calibrated`；若漏檢代價較高，用 `nearest`＋`calibrated`。
+- 兩個 `calibrated` 列沒有再呼叫模型：回答全部來自 `vlm_observations` 快取（cache_hits 157、vlm_calls 0）。整個評估共 352 次 VLM 呼叫（校正 2×20、holdout 157＋156）。
+- 限制：只有一個類別、一個模型與一份清單；門檻只用 20 張良品求得，換類別、模型、effort 或清單都要重新校正（範圍鍵會自動區分）。
 
 ## 評測
 

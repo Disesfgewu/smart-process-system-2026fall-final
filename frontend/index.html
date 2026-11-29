@@ -381,6 +381,16 @@
             <input id="batch-concurrency" type="number" min="1" max="8" step="1" value="1">
           </div>
         </div>
+        <div class="batch-inline">
+          <div class="field">
+            <label for="batch-reference-policy">參考圖</label>
+            <select id="batch-reference-policy" name="reference_policy"></select>
+          </div>
+          <div class="field">
+            <label for="batch-decision">判定</label>
+            <select id="batch-decision" name="decision"></select>
+          </div>
+        </div>
       </div>
       <div class="form-actions field full">
         <button id="batch-start-btn" type="submit" class="btn btn-primary btn-sm">開始</button>
@@ -388,6 +398,25 @@
         <span id="batch-feedback" class="feedback"></span>
       </div>
     </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>分數校正</h2>
+      <span class="panel-meta">只用校正集良品（train/good 的 20 張）跑 VLM，取良品最高異常分數為門檻；「判定：校正門檻」使用同一檢核清單、模型、effort 與參考圖策略的最新一筆</span>
+    </div>
+    <div class="batch-form">
+      <div class="field">
+        <label for="batch-calibration-category">校正類別</label>
+        <select id="batch-calibration-category"></select>
+      </div>
+      <div class="form-actions field full">
+        <button id="batch-calibrate-btn" type="button" class="btn btn-sm">執行校正</button>
+        <button id="batch-calibrations-refresh" type="button" class="btn btn-sm">重新整理</button>
+        <span id="batch-calibration-feedback" class="feedback">校正使用上方表單的資料集、檢核清單來源、參考圖、VLM 呼叫上限與並行數</span>
+      </div>
+    </div>
+    <div id="batch-calibrations" class="batch-table"></div>
   </div>
 
   <div class="panel">

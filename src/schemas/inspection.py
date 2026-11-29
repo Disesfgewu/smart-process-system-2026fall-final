@@ -71,6 +71,11 @@ class VisualCheckResult(_FrozenModel):
             return value.strip()[:VLM_REASON_MAX_CHARS]
         return value
 
+    @property
+    def anomaly_score(self) -> float:
+        """Defect-ness in [0, 1]: the confidence when judged defect, else 1 - confidence."""
+        return self.confidence if self.defect else 1.0 - self.confidence
+
 
 class LocateResult(_FrozenModel):
     """Visual evidence of one skill node.
