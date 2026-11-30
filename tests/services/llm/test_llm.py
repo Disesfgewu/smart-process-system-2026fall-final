@@ -629,7 +629,7 @@ async def test_get_reasoner_and_backend_reflection(
 
 def test_providers_config_structure_and_tiering(tmp_path: Path) -> None:
     registry = ProviderRegistry.load(PROVIDERS_CONFIG, storage_dir=tmp_path)
-    assert {spec.name for spec in registry.providers} == {"agy", "claude"}
+    assert {spec.name for spec in registry.providers} == {"agy", "claude", "codex"}
 
     router = CliLlmRouter(registry.router_config(registry.default_selection()), "taskComplex")
     model_names = list(router._api["models"])

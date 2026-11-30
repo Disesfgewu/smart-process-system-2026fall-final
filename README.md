@@ -356,7 +356,7 @@ uv run evoskill batch --category splicing_connectors --split dev --limit 6 --str
 | `EVOSKILL_PROVIDERS_CONFIG` | `config/providers.json` | LLM 供應商登錄表（納入版控；`reasoner=llm` 時讀取） |
 | `EVOSKILL_LLM_SELECTION_FILE` | `config/llm_selection.json` | 前端切換後的目前選擇（自動寫入，已列入 `.gitignore`） |
 | `EVOSKILL_PROCESS_DATASETS_FILE` | `config/process_datasets.json` | 製程↔資料集類別對應（納入版控）：資料集匯入依它命名 `process_type`，線上定位依它找最近鄰良品參考池 |
-| `EVOSKILL_LLM_PROVIDER` | 空值 | 選填：覆寫啟動時的供應商（`agy`、`claude`）；換供應商時其餘欄位取該供應商預設 |
+| `EVOSKILL_LLM_PROVIDER` | 空值 | 選填：覆寫啟動時的供應商（`agy`、`claude`、`codex`）；換供應商時其餘欄位取該供應商預設 |
 | `EVOSKILL_LLM_COMPLEX_MODEL` | 空值 | 選填：覆寫啟動時的複雜任務模型（須在登錄表內） |
 | `EVOSKILL_LLM_SIMPLE_MODEL` | 空值 | 選填：覆寫啟動時的簡單任務模型（須在登錄表內） |
 | `EVOSKILL_LLM_EFFORT` | 空值 | 選填：覆寫啟動時的 effort（`low`、`medium`、`high`、`xhigh`、`max`） |
@@ -395,8 +395,9 @@ tail -f logs/app.log
 2. 供應商定義集中在 `config/providers.json`（納入版控，不含本機路徑）。目前收錄：
    - `agy`：模型家族 `gemini-4-neon`（effort `low`｜`medium`｜`high`｜`xhigh`）與 `gemini-3.8-flash`（effort `low`｜`medium`｜`high`）；agy 的模型名稱本身就含 effort，所以實際指令是 `agy --model <家族>-<effort> -p …`，不另外傳 `--effort`（例如選 `gemini-4-neon`＋`medium` 會送出 `--model gemini-4-neon-medium`）
    - `claude`（Claude Code CLI）：`fable`、`opus`、`sonnet`、`haiku`；指令固定為只有 Read 工具：`--tools Read --allowedTools Read --add-dir {storageDir} --safe-mode --strict-mcp-config --no-session-persistence --output-format text`
+   - `codex`（OpenAI Codex CLI，以 codex-cli 0.171.0 實測）：`gpt-6.1-sol`（預設）、`gpt-6.2-sol`、`gpt-6.1-terra`、`gpt-6-luna`，effort `low`｜`medium`｜`high`｜`xhigh`｜`max`（`minimal`、`none` 會被 API 拒絕；`ultra` 會自動分派子任務，不收錄）。指令為非互動的 `codex exec --sandbox read-only --skip-git-repo-check --ephemeral --ignore-user-config --color never --cd {storageDir} -m {modelName} -c model_reasoning_effort={effort} -- {prompt}`；影像由模型以內建的 `view_image` 工具讀取提示詞中的絕對路徑。`codex exec` 的 stdout 只有最後一則回覆（開頭資訊、回顯的提示詞、中間訊息與 token 用量都在 stderr），因此直接沿用 CliLlmRouter 讀 stdout 的做法，不需要額外的輸出轉接
 
-   effort 如何交給 CLI 由供應商的 `effort_mode` 決定：`flag`（`claude`，effort 為 `low`｜`medium`｜`high`｜`xhigh`｜`max`，以 `--effort {effort}` 帶入）或 `model_name`（`agy`，模型名稱為 `<模型>-<effort>`，指令中不得出現 `{effort}`）。每個模型可用 `efforts` 列出自己支援的等級，複雜與簡單任務模型共用同一個 effort，兩者都必須支援，否則 422。舊的選擇檔或 `EVOSKILL_LLM_*` 若寫的是完整名稱（例如 `gemini-4-neon-high`），載入時會自動換成家族名稱（`gemini-4-neon`），effort 沿用選擇中的 `effort` 欄位。`command` 是不經 shell 的 argv 範本，只允許 `{prompt}`、`{modelName}`、`{effort}`、`{storageDir}` 四個佔位符；`{storageDir}` 在執行時代入 `EVOSKILL_STORAGE_DIR` 的絕對路徑。載入時若缺欄位、出現絕對路徑或未知佔位符即報錯；`claude` 指令若多了 Read 以外的工具或少了限制旗標也會被拒絕。
+   effort 如何交給 CLI 由供應商的 `effort_mode` 決定：`flag`（`claude` 以 `--effort {effort}`、`codex` 以 `-c model_reasoning_effort={effort}` 帶入）或 `model_name`（`agy`，模型名稱為 `<模型>-<effort>`，指令中不得出現 `{effort}`）。每個模型可用 `efforts` 列出自己支援的等級，複雜與簡單任務模型共用同一個 effort，兩者都必須支援，否則 422。舊的選擇檔或 `EVOSKILL_LLM_*` 若寫的是完整名稱（例如 `gemini-4-neon-high`），載入時會自動換成家族名稱（`gemini-4-neon`），effort 沿用選擇中的 `effort` 欄位。`command` 是不經 shell 的 argv 範本，只允許 `{prompt}`、`{modelName}`、`{effort}`、`{storageDir}` 四個佔位符；`{storageDir}` 在執行時代入 `EVOSKILL_STORAGE_DIR` 的絕對路徑。載入時若缺欄位、出現絕對路徑或未知佔位符即報錯；`claude` 指令若多了 Read 以外的工具或少了限制旗標也會被拒絕；`codex` 指令的限制寫在「安全模型」一節。
 3. **在前端切換**：頁首按鈕顯示「供應商 · 複雜任務實際模型名稱 · effort」（`GET /api/llm` 的 `model_ids`），點開可選供應商（CLI 未安裝者停用）、複雜／簡單任務模型與 effort（只列兩個模型都支援的等級），儲存後立即生效、不需重啟（進行中的呼叫用原本的設定跑完）。對應 API：`GET /api/llm`、`PUT /api/llm`（只接受登錄表內的名稱，否則 422；CLI 未安裝或 `reasoner=rule` 時 409）。選擇會寫入 `config/llm_selection.json`，下次啟動沿用；`EVOSKILL_LLM_*` 環境變數可覆寫啟動預設。
 4. 複雜任務（蒸餾 Skill 內文、VLM 複判）走複雜任務模型，簡單任務（檢驗回答）走簡單任務模型；失敗時改試另一個，全部失敗則回傳 `BackendError`（不會默默退回 `rule`）。從前端啟動的批次測試子行程會以 `EVOSKILL_LLM_*` 環境變數收到目前選擇，與 API 使用同一個供應商。使用 LLM 推理時每次檢驗多十幾秒。
 
@@ -662,6 +663,14 @@ uv run --extra patchcore evoskill bench-vlm --categories splicing_connectors --n
 - **Harness 僅記錄非 tool 的人工動作**：蒸餾時建立影像範本會寫入 `tool="register_exemplar"`（`L2`、`approved=true`），不重複寫入 MCP tool 的稽核紀錄。
 - **`router_backend` 標示來源**：瀏覽器流程為 `evoskill-harness:<reasoner>`，`evoskill demo` 自動核准模式為 `evoskill-demo-autoapprove:<reasoner>`。
 
+### LLM 供應商指令的限制
+
+`config/providers.json` 的指令範本在載入時逐一通過 `src/services/llm/command_policy.py` 的 `CommandPolicy` 檢查，違反即拒絕載入（API 與 CLI 都無法以該設定啟動）。每個執行檔一份政策：`prefix`（緊接在執行檔後的子命令）、`pinned`（必須出現且每次都接指定值）、`required`（必須出現）、`forbidden`（不得出現）。釘住與禁止的旗標連同附加寫法（`--flag=值`、`-x值`）一併檢查。
+
+- `claude`：只有 Read 工具（`--tools Read --allowedTools Read`），只能讀 `--add-dir {storageDir}`，必須有 `--safe-mode --strict-mcp-config --no-session-persistence`；禁止其他工具名稱、`--dangerously-skip-permissions`、`--permission-mode`、`--mcp-config`、`--settings` 等。
+- `codex`：必須是 `codex exec`；`--sandbox` 只能是 `read-only`（模型產生的指令不能寫檔，也沒有網路），`--cd` 只能是 `{storageDir}`，`--color never`，`-m` 只能接 `{modelName}`，`-c` 只能是 `model_reasoning_effort={effort}`（因此無法以 `-c` 改寫沙箱、核准政策或加掛 MCP 伺服器）；必須有 `--skip-git-repo-check`、`--ephemeral`（不寫工作階段檔）、`--ignore-user-config`（不載入使用者 `config.toml` 的 MCP 伺服器、hooks 與其他覆寫）與 `--`（提示詞一律當成位置參數，不會被解讀為旗標）。禁止 `-s`、`-C`、`--config`、`--model`、`--add-dir`、`--dangerously-bypass-approvals-and-sandbox`、`--dangerously-bypass-hook-trust`、`--full-auto`、`--yolo`、`--approve-for-me`、`-a`／`--ask-for-approval`、`--trust`、`--enable`／`--disable`、`-p`／`--profile`、`--remote`、`--oss`、`--local-provider`、`--worktree`、`-o`／`--output-last-message`、`--output-schema`、`--json`，以及 `resume`、`fork`、`review` 子命令。
+- 限制：`read-only` 沙箱仍可讀取本機使用者有權限讀取的檔案（不只 `storage/`），提示詞與影像會送到 OpenAI；codex 的登入資訊仍取自 `~/.codex`。
+
 ### 什麼會被直接拒絕
 
 - `src.services.skills.audit()` 命中任一安全規則即判為 `L3` 並直接拒絕發佈（不觸發核准卡）；掃描同時對原文與 CP 精簡（去重複行）後實際要發佈的全文執行，精簡後才出現的命中同樣判為 `L3`：
@@ -687,7 +696,7 @@ uv run --extra patchcore evoskill bench-vlm --categories splicing_connectors --n
 
 ## 已知限制
 
-- **視覺後端辨識力有限**：預設的 OpenCV 模板比對在真實資料集上等於亂猜；選用的 PatchCore 式後端只在 `assembly`（MVTec LOCO）勉強可用，對邏輯異常（接頭數量、配對錯誤）完全看不見，對 `am`（TL-Caxton）無效。VLM 複判能補上一部分，但需要 LLM 供應商（agy 或 Claude Code CLI），每張約多 6 秒。
+- **視覺後端辨識力有限**：預設的 OpenCV 模板比對在真實資料集上等於亂猜；選用的 PatchCore 式後端只在 `assembly`（MVTec LOCO）勉強可用，對邏輯異常（接頭數量、配對錯誤）完全看不見，對 `am`（TL-Caxton）無效。VLM 複判能補上一部分，但需要 LLM 供應商（agy、Claude Code CLI 或 Codex CLI），每張約多 6 秒。
 - **Prompt 訓練的取捨**：以平衡準確率為獎勵的改寫會用誤報換召回；樣本小時容易過擬合。最佳清單只在 holdout 上評一次，且必須經 L2 人工核准才生效。
 - **供應商切換以 run 為單位**：切換只影響之後開始的 run；`EVOSKILL_LLM_*` 環境變數會在重啟時覆寫前端儲存的選擇。
 - **離線 Embedding 不支援跨語言**：預設 `HashEmbedder` 為字面 token／字元 n-gram 特徵雜湊，使用中文提問檢索英文 NIST 文件時相似度極低；如需跨語言語意檢索請切換至 API Embedding。

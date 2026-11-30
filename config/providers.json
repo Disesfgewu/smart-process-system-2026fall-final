@@ -70,6 +70,45 @@
         "simple_model": "haiku",
         "effort": "medium"
       }
+    },
+    {
+      "name": "codex",
+      "label": "OpenAI Codex CLI",
+      "protocol": "cli",
+      "command": [
+        "codex",
+        "exec",
+        "--sandbox",
+        "read-only",
+        "--skip-git-repo-check",
+        "--ephemeral",
+        "--ignore-user-config",
+        "--color",
+        "never",
+        "--cd",
+        "{storageDir}",
+        "-m",
+        "{modelName}",
+        "-c",
+        "model_reasoning_effort={effort}",
+        "--",
+        "{prompt}"
+      ],
+      "timeout": 180,
+      "max_input_tokens": 200000,
+      "max_output_tokens": 16384,
+      "models": [
+        {"name": "gpt-6.1-sol", "label": "GPT-6.1-Sol", "roles": ["complex", "simple"]},
+        {"name": "gpt-6.2-sol", "label": "GPT-6.2-Sol", "roles": ["complex", "simple"]},
+        {"name": "gpt-6.1-terra", "label": "GPT-6.1 Terra", "roles": ["complex", "simple"]},
+        {"name": "gpt-6-luna", "label": "GPT-6-Luna", "roles": ["complex", "simple"]}
+      ],
+      "efforts": ["low", "medium", "high", "xhigh", "max"],
+      "default": {
+        "complex_model": "gpt-6.1-sol",
+        "simple_model": "gpt-6.1-sol",
+        "effort": "medium"
+      }
     }
   ]
 }

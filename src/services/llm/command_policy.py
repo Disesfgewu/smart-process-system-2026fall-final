@@ -25,17 +25,23 @@ _PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
 class CommandPolicy:
     """What an executable's command template must and must not contain.
 
+    ``prefix``: the tokens that must directly follow the executable (a subcommand).
     ``pinned``: each flag must appear, and every occurrence must be followed by that value.
-    ``required``: flags that must appear. ``forbidden``: tokens that may not appear at all,
-    alone or as the name part of ``--flag=value``.
+    ``required``: flags that must appear. ``forbidden``: tokens that may not appear at all.
+    Flags are also recognized in their attached forms (``--flag=value``, ``-xvalue``), which
+    are refused for pinned and forbidden flags.
     """
 
     pinned: Mapping[str, str]
     required: frozenset[str]
     forbidden: frozenset[str]
+    prefix: tuple[str, ...] = ()
 
 
 # Claude Code may only read files: Read is the sole tool, no MCP, no session, no bypass.
+# codex runs `codex exec` in the read-only sandbox, rooted at the storage dir, without the
+# user's config.toml (no user MCP servers or hooks), no session files, and with -c allowed
+# only for the reasoning effort; every option that writes files or widens access is refused.
 COMMAND_POLICIES: dict[str, CommandPolicy] = {
     "claude": CommandPolicy(
         pinned={"--tools": "Read", "--allowedTools": "Read", "--add-dir": "{storageDir}"},
@@ -59,6 +65,53 @@ COMMAND_POLICIES: dict[str, CommandPolicy] = {
                 "NotebookEdit",
                 "WebFetch",
                 "WebSearch",
+            }
+        ),
+    ),
+    "codex": CommandPolicy(
+        prefix=("exec",),
+        pinned={
+            "--sandbox": "read-only",
+            "--color": "never",
+            "--cd": "{storageDir}",
+            "-m": "{modelName}",
+            "-c": "model_reasoning_effort={effort}",
+        },
+        required=frozenset(
+            {"--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--"}
+        ),
+        forbidden=frozenset(
+            {
+                "-s",
+                "-C",
+                "--config",
+                "--model",
+                "--add-dir",
+                "--dangerously-bypass-approvals-and-sandbox",
+                "--dangerously-bypass-hook-trust",
+                "--full-auto",
+                "--yolo",
+                "--approve-for-me",
+                "-a",
+                "--ask-for-approval",
+                "--trust",
+                "--enable",
+                "--disable",
+                "-p",
+                "--profile",
+                "--remote",
+                "--remote-auth-token-env",
+                "--oss",
+                "--local-provider",
+                "--worktree",
+                "--cyber-access-program",
+                "-o",
+                "--output-last-message",
+                "--output-schema",
+                "--json",
+                "resume",
+                "fork",
+                "review",
             }
         ),
     ),
@@ -89,19 +142,31 @@ def _check_token(provider: str, token: str) -> None:
             )
 
 
+def _flag_name(token: str) -> str:
+    """The flag a token names: ``--flag=value`` -> ``--flag``, ``-xvalue`` -> ``-x``."""
+    if token.startswith("-") and not token.startswith("--") and len(token) > 2:
+        return token[:2]
+    return token.partition("=")[0]
+
+
 def _pinned_broken(command: tuple[str, ...], flag: str, value: str) -> bool:
-    """The flag is missing, followed by another value somewhere, or given as ``flag=...``."""
+    """The flag is missing, followed by another value somewhere, or given attached."""
     positions = [i for i, token in enumerate(command) if token == flag]
     return (
         not positions
         or any(command[i + 1 : i + 2] != (value,) for i in positions)
-        or any(token.startswith(flag + "=") for token in command)
+        or any(token != flag and _flag_name(token) == flag for token in command)
     )
 
 
 def _check_policy(
     provider: str, executable: str, command: tuple[str, ...], policy: CommandPolicy
 ) -> None:
+    if command[1 : 1 + len(policy.prefix)] != policy.prefix:
+        raise ValidationError(
+            f"Provider {provider!r}: {executable} command must start with "
+            f"{executable} {' '.join(policy.prefix)}"
+        )
     for flag, value in policy.pinned.items():
         if _pinned_broken(command, flag, value):
             raise ValidationError(
@@ -113,11 +178,11 @@ def _check_policy(
         raise ValidationError(
             f"Provider {provider!r}: {executable} command must contain {', '.join(missing)}"
         )
-    # A forbidden flag is refused both as "--flag value" and as "--flag=value".
+    # A forbidden flag is refused alone and in its attached forms ("--flag=v", "-xv").
     bad = sorted(
         token
         for token in command
-        if token in policy.forbidden or token.partition("=")[0] in policy.forbidden
+        if token in policy.forbidden or _flag_name(token) in policy.forbidden
     )
     if bad:
         raise ValidationError(

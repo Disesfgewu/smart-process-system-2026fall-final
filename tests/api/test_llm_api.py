@@ -63,6 +63,7 @@ async def test_get_reports_providers_availability_and_selection(tmp_path: Path) 
     assert {p["name"]: p["available"] for p in body["providers"]} == {
         "agy": False,
         "claude": True,
+        "codex": False,
     }
     assert body["selection"]["provider"] == "agy"
     claude = next(p for p in body["providers"] if p["name"] == "claude")
@@ -187,7 +188,7 @@ async def test_rule_mode_get_reports_rule_and_put_is_409(tmp_path: Path) -> None
     assert got.status_code == 200
     assert got.json()["reasoner_mode"] == "rule"
     assert got.json()["selection"] is None
-    assert len(got.json()["providers"]) == 2
+    assert len(got.json()["providers"]) == 3
     assert put.status_code == 409
     assert "rule mode" in put.json()["error"]["message"]
     assert not settings.llm_selection_file.exists()

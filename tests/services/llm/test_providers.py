@@ -45,7 +45,7 @@ def _registry(data: Any, tmp_path: Path, installed: set[str] | None = None) -> P
 
 def test_shipped_config_loads_and_has_no_local_paths(tmp_path: Path) -> None:
     registry = ProviderRegistry.load(PROVIDERS_CONFIG, storage_dir=tmp_path)
-    assert [p.name for p in registry.providers] == ["agy", "claude"]
+    assert [p.name for p in registry.providers] == ["agy", "claude", "codex"]
     agy = registry.get("agy")
     assert [m.name for m in agy.models] == ["gemini-4-neon", "gemini-3.8-flash"]
     assert agy.effort_mode == "model_name"
@@ -293,7 +293,7 @@ def test_effort_mode_and_model_efforts_are_validated(
 @pytest.mark.parametrize(
     "body",
     [
-        {"provider": "codex", "complex_model": "x", "simple_model": "x", "effort": "low"},
+        {"provider": "nope", "complex_model": "x", "simple_model": "x", "effort": "low"},
         {"provider": "claude", "complex_model": "gpt", "simple_model": "haiku", "effort": "low"},
         {"provider": "claude", "complex_model": "sonnet", "simple_model": "haiku", "effort": "x"},
         {"provider": "agy", "complex_model": "sonnet", "simple_model": "haiku", "effort": "low"},
@@ -336,7 +336,11 @@ def test_availability_follows_which(tmp_path: Path) -> None:
     with pytest.raises(ProviderUnavailableError, match="not installed"):
         registry.require_available("agy")
     options = registry.options("llm", registry.default_selection())
-    assert {p.name: p.available for p in options.providers} == {"agy": False, "claude": True}
+    assert {p.name: p.available for p in options.providers} == {
+        "agy": False,
+        "claude": True,
+        "codex": False,
+    }
     assert "command" not in options.model_dump()["providers"][0]
 
 
