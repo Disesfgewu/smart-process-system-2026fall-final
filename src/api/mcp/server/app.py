@@ -8,7 +8,16 @@ from urllib.parse import urlparse
 from mcp.server.fastmcp import FastMCP
 
 from src.api.mcp.audit import make_audited_tool_boundary
-from src.api.mcp.server import locate, publish, resources, sensor_rag, ticket
+from src.api.mcp.server import (
+    locate,
+    machine_failures,
+    machine_sensors,
+    publish,
+    resources,
+    sensor_rag,
+    sop_search,
+    ticket,
+)
 from src.api.mcp.server.common import ReferenceFinder, ToolDeps
 from src.core.config import Settings
 from src.core.errors import ValidationError
@@ -20,7 +29,16 @@ from src.services.vision.dinov2 import DinoV2Encoder
 from src.services.vision.registry import VisionRegistry
 
 # Registration order is the order of ``tools/list``.
-_MODULES = (locate, sensor_rag, publish, ticket, resources)
+_MODULES = (
+    locate,
+    sensor_rag,
+    publish,
+    ticket,
+    machine_sensors,
+    machine_failures,
+    sop_search,
+    resources,
+)
 
 
 def _parse_mcp_url(mcp_url: str) -> tuple[str, int, str]:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import shutil
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -29,12 +28,13 @@ from src.services.seeding._io import (
     _download_file,
     _http_client,
 )
-from src.services.seeding.sources import SOURCES, DatasetSource
+from src.services.seeding.chunking import DEFAULT_CHUNK_SIZE, split_text_chunks
+from src.services.seeding.sop import load_sop_chunks
+from src.services.seeding.sources import SOURCES, Ai4iSource, DatasetSource
 from src.services.skills.factory import make_skill
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_CHUNK_SIZE = 800
 MANIFEST_FILENAME = "slice_manifest.json"
 
 DEFAULT_DOC_URLS: dict[str, str] = {
@@ -43,51 +43,6 @@ DEFAULT_DOC_URLS: dict[str, str] = {
 }
 
 _GENERATED_STORAGE_SUBDIRS = ("images", "exemplars", "overlays", "skills")
-_MULTI_SPACE_RE = re.compile(r"[ \t]+")
-_MULTI_NEWLINE_RE = re.compile(r"\n{3,}")
-
-
-def _normalize_text(text: str) -> str:
-    cleaned = text.replace("\r\n", "\n").replace("\r", "\n")
-    lines = [_MULTI_SPACE_RE.sub(" ", line).strip() for line in cleaned.split("\n")]
-    joined = "\n".join(lines).strip()
-    return _MULTI_NEWLINE_RE.sub("\n\n", joined)
-
-
-def split_text_chunks(text: str, chunk_size: int = DEFAULT_CHUNK_SIZE) -> list[str]:
-    """Split normalized text into chunks of roughly chunk_size characters."""
-    if chunk_size <= 0:
-        raise ValidationError("chunk_size must be positive")
-    normalized = _normalize_text(text)
-    if not normalized:
-        return []
-
-    chunks: list[str] = []
-    start = 0
-    total = len(normalized)
-    min_cut_offset = max(1, int(chunk_size * 0.6))
-
-    while start < total:
-        end = min(total, start + chunk_size)
-        if end < total:
-            window = normalized[start:end]
-            cut: int | None = None
-            for sep in ("\n\n", "\n", ". ", " "):
-                pos = window.rfind(sep)
-                if pos >= min_cut_offset:
-                    cut = start + pos + len(sep)
-                    break
-            if cut is not None and cut > start:
-                end = cut
-
-        piece = normalized[start:end].strip()
-        if piece:
-            chunks.append(piece)
-        start = end
-
-    return chunks
-
-
 def fetch_default_docs(
     docs_dir: Path,
     *,
@@ -267,11 +222,14 @@ def seed(
     embedder: Embedder,
     sources: Sequence[DatasetSource | str] | None = None,
     docs_dir: Path | None = None,
+    machine_source: Ai4iSource | None = None,
+    sop_dir: Path | None = None,
 ) -> dict[str, int]:
-    """Fetch, clean, sample, and load public datasets, docs, and base skill into PostgreSQL.
+    """Fetch, clean, sample, and load public datasets, docs, SOPs, AI4I readings and base skill.
 
-    Idempotent: resets all 7 database tables and generated storage artifacts while keeping
-    downloaded caches under storage/datasets/ and storage/docs/.
+    Idempotent: resets all 9 seeded database tables and generated storage artifacts while
+    keeping downloaded caches under storage/datasets/ and storage/docs/. ``machine_source``
+    defaults to the UCI AI4I 2020 download and ``sop_dir`` to ``settings.sop_dir``.
     """
     active_sources = _resolve_sources(sources)
     datasets_root = settings.storage_dir / "datasets"
@@ -288,8 +246,14 @@ def seed(
             seen_assets.add(rec.asset_code)
             staged_records.append((source.name, rec))
 
+    ai4i = machine_source if machine_source is not None else Ai4iSource()
+    ai4i_cache = datasets_root / ai4i.name
+    ai4i.fetch(ai4i_cache)
+    machine_readings = ai4i.readings(ai4i_cache)
+
     target_docs_dir = docs_dir if docs_dir is not None else settings.storage_dir / "docs"
     chunks = load_doc_chunks(target_docs_dir)
+    chunks += load_sop_chunks(sop_dir if sop_dir is not None else settings.sop_dir)
 
     embedded_chunks = [
         (chunk, embedder.embed_text(chunk.content_text, role="document")) for chunk in chunks
@@ -352,6 +316,7 @@ def seed(
 
     if embedded_chunks:
         repo.add_chunks(embedded_chunks)
+    repo.upsert_machine_readings(machine_readings)
 
     repo.publish_skill(base_skill, base_skill_emb)
     skill_md_path = settings.storage_dir / "skills" / base_skill.spec.name / "SKILL.md"
@@ -370,6 +335,8 @@ def seed(
         "rag_chunks": len(embedded_chunks),
         "skill_registry": 1,
         "action_audit_logs": 0,
+        "machine_readings": len(machine_readings),
+        "maintenance_tickets": 0,
     }
     logger.info("Seed completed: %s", counts)
     return counts

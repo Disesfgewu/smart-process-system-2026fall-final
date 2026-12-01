@@ -150,13 +150,15 @@ async def test_list_tools_and_resource_templates(
     async with create_connected_server_and_client_session(server) as client:
         tools_res = await client.list_tools()
         tools_by_name = {tool.name: tool for tool in tools_res.tools}
-        assert len(tools_res.tools) == 4
-        assert set(tools_by_name) == {
+        assert [tool.name for tool in tools_res.tools] == [
             "oneshot_visual_locate",
             "query_sensor_and_rag",
             "distill_and_publish_skill",
             "open_maintenance_ticket",
-        }
+            "query_machine_sensors",
+            "list_machine_failures",
+            "search_sop",
+        ]
         assert list(tools_by_name["oneshot_visual_locate"].inputSchema["properties"]) == [
             "query_uri",
             "exemplar_id",
@@ -175,9 +177,21 @@ async def test_list_tools_and_resource_templates(
             "session_id",
         ]
         assert list(tools_by_name["open_maintenance_ticket"].inputSchema["properties"]) == [
-            "session_id",
             "summary",
+            "session_id",
+            "machine_id",
         ]
+        assert list(tools_by_name["query_machine_sensors"].inputSchema["properties"]) == [
+            "machine_id",
+            "start",
+            "end",
+        ]
+        assert list(tools_by_name["list_machine_failures"].inputSchema["properties"]) == [
+            "start",
+            "end",
+            "failure_type",
+        ]
+        assert list(tools_by_name["search_sop"].inputSchema["properties"]) == ["query", "top_k"]
 
         templates_res = await client.list_resource_templates()
         templates = [tpl.uriTemplate for tpl in templates_res.resourceTemplates]

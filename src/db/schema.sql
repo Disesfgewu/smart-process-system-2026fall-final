@@ -91,6 +91,43 @@ CREATE TABLE IF NOT EXISTS action_audit_logs (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- AI4I 2020 predictive-maintenance readings (seeded). machine_id and ts are simulated from the
+-- UDI (see src/services/seeding/sources/ai4i.py); the raw dataset has no machine or time columns.
+CREATE TABLE IF NOT EXISTS machine_readings (
+    udi int PRIMARY KEY,
+    machine_id text NOT NULL,
+    ts timestamptz NOT NULL,
+    product_id text NOT NULL,
+    product_type text NOT NULL CHECK (product_type IN ('L', 'M', 'H')),
+    air_temp_k double precision NOT NULL,
+    process_temp_k double precision NOT NULL,
+    rotational_speed_rpm double precision NOT NULL,
+    torque_nm double precision NOT NULL,
+    tool_wear_min double precision NOT NULL,
+    machine_failure boolean NOT NULL,
+    twf boolean NOT NULL,
+    hdf boolean NOT NULL,
+    pwf boolean NOT NULL,
+    osf boolean NOT NULL,
+    rnf boolean NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_machine_readings_machine_ts
+    ON machine_readings (machine_id, ts);
+
+-- Maintenance tickets opened (after L2 approval) for a machine or an inspection session.
+CREATE TABLE IF NOT EXISTS maintenance_tickets (
+    ticket_id uuid PRIMARY KEY,
+    machine_id text,
+    session_id uuid REFERENCES inspection_sessions(session_id) ON DELETE SET NULL,
+    summary text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (machine_id IS NULL OR session_id IS NULL)
+);
+
+CREATE INDEX IF NOT EXISTS idx_maintenance_tickets_created
+    ON maintenance_tickets (created_at DESC);
+
 -- Derived tables (DINOv2 vectors, VLM answer cache, score calibrations). They hold no seed data:
 -- `seed` keeps them, and `Repositories.ensure_schema` (api, mcp, seed) creates them if missing.
 

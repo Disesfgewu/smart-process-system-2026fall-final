@@ -1,20 +1,19 @@
-"""PostgreSQL + pgvector repositories (sole SQL boundary for the 10-table schema)."""
+"""PostgreSQL + pgvector repositories (with machine_repos.py, the SQL boundary of 12 tables)."""
 
 from __future__ import annotations
 
-import logging
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import psycopg
-from pgvector.psycopg import register_vector
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from src.core.errors import BackendError, NotFoundError, ValidationError
+from src.core.errors import NotFoundError, ValidationError
+from src.db.base import BaseRepository
+from src.db.machine_repos import MachineReadingRepository, MaintenanceTicketRepository
 from src.db.mappers import (
     _as_vector,
     _row_to_audit_log,
@@ -35,6 +34,9 @@ from src.db.models import (
     Exemplar,
     ImageEmbedding,
     InspectionSession,
+    MachineReading,
+    MachineWindowStats,
+    MaintenanceTicket,
     ObservationKey,
     RagChunk,
     RagHit,
@@ -44,9 +46,8 @@ from src.db.models import (
     VlmObservation,
 )
 from src.schemas.common import IMAGE_DIM, TEXT_DIM, Metric, SessionStatus
+from src.schemas.machine import FailureEvent, MachineFailureCount
 from src.schemas.skill import parse_skill_md
-
-logger = logging.getLogger(__name__)
 
 _RRF_K = 60.0
 _HYBRID_MIN_CANDIDATES = 20
@@ -129,17 +130,20 @@ INSERT INTO rag_chunks (chunk_id, doc_title, page_no, content_text, text_emb)
 VALUES (%s, %s, %s, %s, %s)
 ON CONFLICT (doc_title, page_no, md5(content_text)) DO NOTHING
 """
-_SQL_SEARCH_CHUNKS = """
+# Chunk searches are templates: {where} / {and_where} is empty, or limits doc_title to a prefix
+# (``_TITLE_PREFIX_FILTER``, one extra parameter placed right after the query vector / text).
+_TITLE_PREFIX_FILTER = "starts_with(doc_title, %s)"
+_SQL_SEARCH_CHUNKS_TEMPLATE = """
 SELECT chunk_id, doc_title, page_no, content_text, 1.0 - (text_emb <=> %s) AS similarity
-FROM rag_chunks ORDER BY text_emb <=> %s ASC, chunk_id ASC LIMIT %s
+FROM rag_chunks {where} ORDER BY text_emb <=> %s ASC, chunk_id ASC LIMIT %s
 """
-_SQL_SEARCH_CHUNKS_HYBRID = """
+_SQL_SEARCH_CHUNKS_HYBRID_TEMPLATE = """
 WITH q AS (
     SELECT plainto_tsquery('simple', %s) AS tsq
 ),
 vec_candidates AS (
     SELECT chunk_id, text_emb <=> %s AS dist
-    FROM rag_chunks ORDER BY text_emb <=> %s ASC, chunk_id ASC LIMIT %s
+    FROM rag_chunks {where} ORDER BY text_emb <=> %s ASC, chunk_id ASC LIMIT %s
 ),
 vec_top AS (
     SELECT chunk_id, ROW_NUMBER() OVER (ORDER BY dist ASC, chunk_id ASC) AS rank
@@ -148,7 +152,7 @@ vec_top AS (
 fts_candidates AS (
     SELECT c.chunk_id, ts_rank_cd(to_tsvector('simple', c.content_text), q.tsq) AS fts_rank
     FROM rag_chunks c CROSS JOIN q
-    WHERE to_tsvector('simple', c.content_text) @@ q.tsq
+    WHERE to_tsvector('simple', c.content_text) @@ q.tsq {and_where}
     ORDER BY fts_rank DESC, c.chunk_id ASC LIMIT %s
 ),
 fts_top AS (
@@ -169,6 +173,14 @@ SELECT c.chunk_id, c.doc_title, c.page_no, c.content_text,
 FROM fused JOIN rag_chunks c ON c.chunk_id = fused.chunk_id
 ORDER BY fused.rrf_score DESC, (c.text_emb <=> %s) ASC, c.chunk_id ASC LIMIT %s
 """
+_SQL_SEARCH_CHUNKS = _SQL_SEARCH_CHUNKS_TEMPLATE.format(where="")
+_SQL_SEARCH_CHUNKS_PREFIX = _SQL_SEARCH_CHUNKS_TEMPLATE.format(
+    where=f"WHERE {_TITLE_PREFIX_FILTER}"
+)
+_SQL_SEARCH_CHUNKS_HYBRID = _SQL_SEARCH_CHUNKS_HYBRID_TEMPLATE.format(where="", and_where="")
+_SQL_SEARCH_CHUNKS_HYBRID_PREFIX = _SQL_SEARCH_CHUNKS_HYBRID_TEMPLATE.format(
+    where=f"WHERE {_TITLE_PREFIX_FILTER}", and_where=f"AND c.{_TITLE_PREFIX_FILTER}"
+)
 
 _SQL_INSERT_SKILL = """
 INSERT INTO skill_registry (
@@ -305,7 +317,8 @@ ORDER BY created_at DESC, calibration_id DESC LIMIT %s
 _SQL_TRUNCATE_ALL = """
 TRUNCATE TABLE
     action_audit_logs, skill_registry, rag_chunks, anomaly_detections,
-    fewshot_exemplars, sensor_telemetry, inspection_sessions
+    fewshot_exemplars, sensor_telemetry, inspection_sessions, machine_readings,
+    maintenance_tickets
 RESTART IDENTITY CASCADE
 """
 
@@ -330,78 +343,6 @@ def _insert_readings_on_cursor(
             for r in readings
         ],
     )
-
-
-class BaseRepository:
-    """Template-method base providing psycopg connection handling and query helpers."""
-
-    def __init__(self, database_url: str) -> None:
-        self._database_url = database_url
-
-    @contextmanager
-    def _cursor(self) -> Iterator[psycopg.Cursor[dict[str, Any]]]:
-        try:
-            with psycopg.connect(self._database_url, row_factory=dict_row) as conn:
-                register_vector(conn)
-                with conn.cursor() as cur:
-                    yield cur
-        except (
-            psycopg.errors.UniqueViolation,
-            psycopg.errors.ForeignKeyViolation,
-            psycopg.errors.DataError,
-        ) as exc:
-            raise ValidationError(f"Database constraint violation: {exc}") from exc
-        except psycopg.Error as exc:
-            logger.error("Database operation failed: %s", exc)
-            raise BackendError(f"Database error: {exc}") from exc
-
-    def _fetch_one[T](
-        self,
-        sql: str,
-        params: Sequence[Any],
-        mapper: Callable[[dict[str, Any]], T],
-        not_found: str,
-    ) -> T:
-        with self._cursor() as cur:
-            cur.execute(sql, params)
-            row = cur.fetchone()
-        if row is None:
-            raise NotFoundError(not_found)
-        return mapper(row)
-
-    def _fetch_optional[T](
-        self,
-        sql: str,
-        params: Sequence[Any],
-        mapper: Callable[[dict[str, Any]], T],
-    ) -> T | None:
-        with self._cursor() as cur:
-            cur.execute(sql, params)
-            row = cur.fetchone()
-        return mapper(row) if row is not None else None
-
-    def _fetch_all[T](
-        self,
-        sql: str,
-        params: Sequence[Any],
-        mapper: Callable[[dict[str, Any]], T],
-    ) -> list[T]:
-        with self._cursor() as cur:
-            cur.execute(sql, params)
-            rows = cur.fetchall()
-        return [mapper(row) for row in rows]
-
-    def _insert_returning[T](
-        self,
-        sql: str,
-        params: Sequence[Any],
-        mapper: Callable[[dict[str, Any]], T],
-    ) -> T:
-        with self._cursor() as cur:
-            cur.execute(sql, params)
-            row = cur.fetchone()
-        assert row is not None
-        return mapper(row)
 
 
 class SessionRepository(BaseRepository):
@@ -564,22 +505,40 @@ class RagRepository(BaseRepository):
             cur.executemany(_SQL_INSERT_CHUNK, params)
 
     def search_chunks(
-        self, emb: Sequence[float], top_k: int = 3, query_text: str | None = None
+        self,
+        emb: Sequence[float],
+        top_k: int = 3,
+        query_text: str | None = None,
+        title_prefix: str | None = None,
     ) -> list[RagHit]:
+        """Top-k chunks: vector order, or vector+FTS RRF fusion when query_text is given.
+
+        ``title_prefix`` restricts the search to documents whose title starts with it.
+        """
         if top_k < 0:
             raise ValidationError("top_k must be non-negative")
         vec = _as_vector(emb, TEXT_DIM)
         if top_k == 0:
             return []
+        prefix = (title_prefix,) if title_prefix else ()
         clean_query = query_text.strip() if query_text is not None else ""
-        if clean_query:
-            candidate_k = max(top_k * 5, _HYBRID_MIN_CANDIDATES)
-            return self._fetch_all(
-                _SQL_SEARCH_CHUNKS_HYBRID,
-                (clean_query, vec, vec, candidate_k, candidate_k, _RRF_K, _RRF_K, vec, vec, top_k),
-                _row_to_rag_hit,
-            )
-        return self._fetch_all(_SQL_SEARCH_CHUNKS, (vec, vec, top_k), _row_to_rag_hit)
+        with self._cursor() as cur:
+            if prefix:
+                # A filtered HNSW scan keeps going until enough rows pass the prefix filter.
+                cur.execute(_SQL_HNSW_ITERATIVE)
+            if clean_query:
+                candidate_k = max(top_k * 5, _HYBRID_MIN_CANDIDATES)
+                sql = _SQL_SEARCH_CHUNKS_HYBRID_PREFIX if prefix else _SQL_SEARCH_CHUNKS_HYBRID
+                params: tuple[Any, ...] = (
+                    (clean_query, vec, *prefix, vec, candidate_k)
+                    + (*prefix, candidate_k, _RRF_K, _RRF_K, vec, vec, top_k)
+                )
+            else:
+                sql = _SQL_SEARCH_CHUNKS_PREFIX if prefix else _SQL_SEARCH_CHUNKS
+                params = (vec, *prefix, vec, top_k)
+            cur.execute(sql, params)
+            rows = cur.fetchall()
+        return [_row_to_rag_hit(row) for row in rows]
 
 
 class SkillRepository(BaseRepository):
@@ -817,7 +776,7 @@ class CalibrationRepository(BaseRepository):
 
 
 class Repositories(BaseRepository):
-    """Facade combining the 10 aggregate repositories over a shared database URL."""
+    """Facade combining the 12 aggregate repositories over a shared database URL."""
 
     def __init__(self, database_url: str) -> None:
         super().__init__(database_url)
@@ -831,6 +790,8 @@ class Repositories(BaseRepository):
         self.image_embeddings = ImageEmbeddingRepository(database_url)
         self.observations = ObservationRepository(database_url)
         self.calibrations = CalibrationRepository(database_url)
+        self.machines = MachineReadingRepository(database_url)
+        self.tickets = MaintenanceTicketRepository(database_url)
 
     def ensure_schema(self) -> None:
         """Apply src/db/schema.sql (every statement is IF NOT EXISTS; no data is touched)."""
@@ -885,9 +846,15 @@ class Repositories(BaseRepository):
         self.rag.add_chunks(chunks)
 
     def search_chunks(
-        self, emb: Sequence[float], top_k: int = 3, query_text: str | None = None
+        self,
+        emb: Sequence[float],
+        top_k: int = 3,
+        query_text: str | None = None,
+        title_prefix: str | None = None,
     ) -> list[RagHit]:
-        return self.rag.search_chunks(emb, top_k=top_k, query_text=query_text)
+        return self.rag.search_chunks(
+            emb, top_k=top_k, query_text=query_text, title_prefix=title_prefix
+        )
 
     def publish_skill(self, skill: Skill, desc_emb: Sequence[float]) -> Skill:
         return self.skills.publish(skill, desc_emb)
@@ -954,8 +921,39 @@ class Repositories(BaseRepository):
     def list_calibrations(self, limit: int = 100) -> list[ScoreCalibration]:
         return self.calibrations.list(limit=limit)
 
+    def upsert_machine_readings(self, readings: Sequence[MachineReading]) -> None:
+        self.machines.upsert(readings)
+
+    def count_machine_readings(self) -> int:
+        return self.machines.count()
+
+    def list_machine_ids(self) -> list[str]:
+        return self.machines.machine_ids()
+
+    def machine_exists(self, machine_id: str) -> bool:
+        return self.machines.exists(machine_id)
+
+    def machine_stats(self, machine_id: str, start: datetime, end: datetime) -> MachineWindowStats:
+        return self.machines.stats(machine_id, start, end)
+
+    def machine_failure_events(
+        self, machine_id: str, start: datetime, end: datetime, limit: int
+    ) -> list[FailureEvent]:
+        return self.machines.failure_events(machine_id, start, end, limit)
+
+    def machine_failures_by_machine(
+        self, start: datetime, end: datetime
+    ) -> list[MachineFailureCount]:
+        return self.machines.failures_by_machine(start, end)
+
+    def add_ticket(self, ticket: MaintenanceTicket) -> MaintenanceTicket:
+        return self.tickets.add(ticket)
+
+    def list_tickets(self, limit: int = 100) -> list[MaintenanceTicket]:
+        return self.tickets.list(limit=limit)
+
     def reset(self) -> None:
-        """Truncate the 7 seeded tables; the 3 derived ones (vectors, cache, calibrations) stay."""
+        """Truncate the 9 seeded tables; the 3 derived ones (vectors, cache, calibrations) stay."""
         with self._cursor() as cur:
             cur.execute(_SQL_TRUNCATE_ALL)
 

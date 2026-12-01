@@ -2,10 +2,17 @@
 
 Modules: ``base`` (the ``DatasetSource`` protocol, ``DEFAULT_SEED`` and
 ``allocate_slice_counts``), ``tl_caxton`` (TL-Caxton, additive manufacturing) and
-``mvtec_loco`` (MVTec LOCO AD splicing_connectors). ``SOURCES`` maps each source name to its
-default adapter instance.
+``mvtec_loco`` (MVTec LOCO AD splicing_connectors). ``SOURCES`` maps each image source name to
+its default adapter instance; ``ai4i`` (AI4I 2020 machine sensors, ``Ai4iSource``) is tabular
+and is loaded by ``seed`` separately into ``machine_readings``.
 """
 
+from src.services.seeding.sources.ai4i import (
+    AI4I_CSV_NAME,
+    Ai4iSource,
+    parse_ai4i_csv,
+    simulated_machine_and_time,
+)
 from src.services.seeding.sources.base import DEFAULT_SEED, DatasetSource, allocate_slice_counts
 from src.services.seeding.sources.mvtec_loco import MVTEC_LOCO_MAX_LONG_SIDE, MvtecLocoSource
 from src.services.seeding.sources.tl_caxton import (
@@ -23,6 +30,7 @@ SOURCES: dict[str, DatasetSource] = {
 }
 
 __all__ = [
+    "AI4I_CSV_NAME",
     "DEFAULT_SEED",
     "MVTEC_LOCO_MAX_LONG_SIDE",
     "SOURCES",
@@ -31,8 +39,11 @@ __all__ = [
     "TL_CAXTON_GOOD_FLOW_MIN",
     "TL_CAXTON_MIN_BRIGHTNESS",
     "TL_CAXTON_TEACHING_BBOX",
+    "Ai4iSource",
     "DatasetSource",
     "MvtecLocoSource",
     "TlCaxtonSource",
     "allocate_slice_counts",
+    "parse_ai4i_csv",
+    "simulated_machine_and_time",
 ]

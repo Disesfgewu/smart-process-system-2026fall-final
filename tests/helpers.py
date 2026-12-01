@@ -23,9 +23,11 @@ from src.schemas.inspection import ApprovalRequest, RunEvent
 from src.services.embedding import Embedder, HashEmbedder
 from src.services.inspection import Connect, ElicitationFn
 from src.services.llm import RuleReasoner
-from src.services.seeding import TlCaxtonSource, seed
+from src.services.seeding import Ai4iSource, TlCaxtonSource, seed
+from src.services.seeding.sources import AI4I_CSV_NAME
 
 FIXTURE_PARQUET = Path(__file__).resolve().parent / "fixtures" / "tl_caxton_sample.parquet"
+FIXTURE_AI4I_CSV = Path(__file__).resolve().parent / "fixtures" / "ai4i2020_sample.csv"
 _DEFAULT_MEM_DB_URL = "postgresql://evoskill:evoskill@localhost:5433/evoskill_mem"
 
 
@@ -48,9 +50,20 @@ def make_settings(
         "batches_dir": tmp_path / "results" / "batches",
         "trainings_dir": tmp_path / "results" / "trainings",
         "calibrations_dir": tmp_path / "results" / "calibrations",
+        # No SOPs unless a test opts in (the repo's docs/sop would change chunk counts).
+        "sop_dir": tmp_path / "sop",
     }
     params.update(overrides)
     return Settings(_env_file=None, **params)
+
+
+def stage_ai4i_fixture(storage_dir: Path) -> Path:
+    """Place the 29-row AI4I CSV fixture in the seed cache so ``seed`` never downloads it."""
+    cache_dir = storage_dir / "datasets" / Ai4iSource.name
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    dest = cache_dir / AI4I_CSV_NAME
+    shutil.copyfile(FIXTURE_AI4I_CSV, dest)
+    return dest
 
 
 def connect_to_server(server: FastMCP) -> Connect:
@@ -124,6 +137,7 @@ def seed_caxton_env(
     caxton_cache = settings.storage_dir / "datasets" / "tl-caxton"
     caxton_cache.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(FIXTURE_PARQUET, caxton_cache / "tl_caxton_sample.parquet")
+    stage_ai4i_fixture(settings.storage_dir)
 
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
