@@ -67,7 +67,7 @@ def test_cli_help_lists_all_subcommands() -> None:
     expected_subcmds = ("seed", "mcp", "api", "demo", "ablation", "redteam")
     expected_choices = (
         "{seed,mcp,api,demo,ablation,redteam,fetch-dataset,index-images,batch,calibrate,"
-        "train-prompt,compare,bench-vision,bench-vlm}"
+        "train-prompt,compare,bench-vision,bench-vlm,assistant-eval}"
     )
     parser = build_parser()
     help_text = parser.format_help()

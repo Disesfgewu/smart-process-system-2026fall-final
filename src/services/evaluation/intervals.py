@@ -37,19 +37,33 @@ def _predictions(items: Sequence[BatchItemResult]) -> np.ndarray:
     )
 
 
-def stratified_resamples(
-    is_defect: np.ndarray, n_resamples: int = BOOTSTRAP_RESAMPLES, seed: int = BOOTSTRAP_SEED
+def grouped_resamples(
+    groups: Sequence[object] | np.ndarray,
+    n_resamples: int = BOOTSTRAP_RESAMPLES,
+    seed: int = BOOTSTRAP_SEED,
 ) -> np.ndarray:
-    """(n_resamples, n) item indices, resampled with replacement within each label."""
+    """(n_resamples, n) item indices, resampled with replacement within each group.
+
+    Groups are visited in sorted order and each keeps its size, so every replicate holds
+    the same number of items of each group (the columns of one group are contiguous).
+    """
+    labels = np.asarray(groups)
     rng = np.random.default_rng(seed)
     columns = []
-    for label in (False, True):
-        members = np.flatnonzero(is_defect == label)
+    for label in sorted(set(labels.tolist())):
+        members = np.flatnonzero(labels == label)
         if members.size:
             columns.append(members[rng.integers(0, members.size, (n_resamples, members.size))])
     if not columns:
         return np.zeros((n_resamples, 0), dtype=np.int64)
     return np.concatenate(columns, axis=1)
+
+
+def stratified_resamples(
+    is_defect: np.ndarray, n_resamples: int = BOOTSTRAP_RESAMPLES, seed: int = BOOTSTRAP_SEED
+) -> np.ndarray:
+    """(n_resamples, n) item indices, resampled with replacement within each label."""
+    return grouped_resamples(np.asarray(is_defect, dtype=bool), n_resamples, seed)
 
 
 @dataclass(frozen=True)
@@ -135,6 +149,7 @@ __all__ = [
     "BOOTSTRAP_SEED",
     "MetricIntervals",
     "ReplicateRates",
+    "grouped_resamples",
     "metric_intervals",
     "percentile_interval",
     "replicate_rates",
