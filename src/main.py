@@ -14,6 +14,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
+from src.cli.assistant_eval import AssistantEvalCommand
 from src.cli.base import Command
 from src.cli.datasets import FetchDatasetCommand, IndexImagesCommand
 from src.cli.evaluation import (
@@ -50,6 +51,7 @@ COMMANDS: dict[str, Command] = {
         CompareCommand(),
         BenchVisionCommand(),
         BenchVlmCommand(),
+        AssistantEvalCommand(),
     )
 }
 
