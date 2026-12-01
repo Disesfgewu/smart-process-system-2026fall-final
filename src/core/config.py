@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     vision_backend_by_process: dict[str, str] = Field(default_factory=dict)
     vlm_recheck: Literal["off", "on_miss", "always"] = "on_miss"
     vlm_min_confidence: float = Field(default=0.6, ge=0.0, le=1.0, allow_inf_nan=False)
+    # How MCP tools report bad arguments (research variable): "raw" raises an MCP tool error
+    # (the original behaviour); "structured" returns {"ok": false, "error", "field", ...}.
+    mcp_error_style: Literal["raw", "structured"] = "raw"
+    # Project-authored SOP markdown files ingested by `seed` (doc titles start with "SOP-").
+    sop_dir: Path = Path("docs/sop")
     log_file: str = "logs/app.log"
     log_level: LogLevel = "INFO"
 

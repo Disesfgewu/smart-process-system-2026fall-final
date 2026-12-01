@@ -16,6 +16,7 @@ from src.db.models import (
     Detection,
     Exemplar,
     InspectionSession,
+    MachineReading,
     ObservationKey,
     RagChunk,
     RagHit,
@@ -62,8 +63,10 @@ class InMemoryRepository:
         self.audit_logs: list[AuditLog] = []
         self.observations: dict[ObservationKey, VlmObservation] = {}
         self.calibrations: list[ScoreCalibration] = []
+        self.machine_readings: dict[int, MachineReading] = {}
 
     def reset(self) -> None:
+        self.machine_readings.clear()
         self.sessions.clear()
         self.readings.clear()
         self.exemplars.clear()
@@ -140,6 +143,9 @@ class InMemoryRepository:
 
     def list_detections(self, session_id: UUID) -> list[Detection]:
         return list(self.detections.get(session_id, []))
+
+    def upsert_machine_readings(self, readings: Sequence[MachineReading]) -> None:
+        self.machine_readings.update((r.udi, r) for r in readings)
 
     def add_chunks(self, items: Sequence[tuple[RagChunk, Sequence[float]]]) -> None:
         self.chunks.extend((chunk, list(emb)) for chunk, emb in items)

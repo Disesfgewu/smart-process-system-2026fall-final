@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 from mcp.server.fastmcp import Context, FastMCP
@@ -19,7 +19,7 @@ from mcp.server.fastmcp.exceptions import ResourceError, ToolError
 from pydantic import BaseModel
 
 from src.core.config import Settings, storage_path, storage_uri
-from src.core.errors import BackendError, EvoSkillError
+from src.core.errors import BackendError, EvoSkillError, NotFoundError, ValidationError
 from src.db.models.audit import AuditLog
 from src.db.repos import Repositories
 from src.schemas.common import RiskLevel
@@ -110,6 +110,17 @@ def _resolve_session_id(
     return None
 
 
+def structured_error(exc: ValidationError | NotFoundError) -> dict[str, Any]:
+    """The ``structured`` error-style result for a bad argument (``mcp_error_style``)."""
+    return {
+        "ok": False,
+        "error": "not_found" if isinstance(exc, NotFoundError) else "invalid_argument",
+        "field": exc.field,
+        "allowed": exc.allowed,
+        "hint": str(exc),
+    }
+
+
 def mcp_resource_boundary[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
     """Convert EvoSkillError into an MCP ResourceError at a single shared boundary."""
 
@@ -131,8 +142,13 @@ def make_audited_tool_boundary(
     repo: Repositories,
     settings: Settings,
 ) -> Callable[[Callable[..., Awaitable[Any]]], Callable[..., Awaitable[Any]]]:
-    """Build the decorator enforcing single server-side audit logging for every MCP tool."""
+    """Build the decorator enforcing single server-side audit logging for every MCP tool.
+
+    With ``settings.mcp_error_style == "structured"`` a ValidationError / NotFoundError becomes
+    a normal ``structured_error`` result instead of an MCP tool error (still audited as an error).
+    """
     storage_root = settings.storage_dir.resolve()
+    structured_errors = settings.mcp_error_style == "structured"
 
     def _audited_tool_boundary[**P, R](
         fn: Callable[P, Awaitable[R]],
@@ -216,6 +232,8 @@ def make_audited_tool_boundary(
                 err_msg = f"{type(exc).__name__}: {exc}"
                 logger.warning("MCP tool %s failed (%s): %s", tool_name, type(exc).__name__, exc)
                 _persist(None, err_msg)
+                if structured_errors and isinstance(exc, (ValidationError, NotFoundError)):
+                    return cast(R, structured_error(exc))
                 raise ToolError(err_msg) from exc
             except asyncio.CancelledError as exc:
                 err_msg = f"CancelledError: {exc}" if str(exc) else "CancelledError"

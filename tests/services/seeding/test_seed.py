@@ -34,7 +34,7 @@ from src.services.seeding import (
     seed,
 )
 from src.services.skills import audit
-from tests.helpers import FIXTURE_PARQUET
+from tests.helpers import FIXTURE_PARQUET, stage_ai4i_fixture
 
 
 def _load_fixture_rows() -> list[tuple[bytes, float]]:
@@ -563,7 +563,10 @@ def test_seed_end_to_end_idempotent_and_no_truth_leak(
         encoding="utf-8",
     )
 
-    settings = Settings(database_url=test_database_url, storage_dir=storage_dir)
+    ai4i_csv = stage_ai4i_fixture(storage_dir)
+    settings = Settings(
+        database_url=test_database_url, storage_dir=storage_dir, sop_dir=tmp_path / "no-sop"
+    )
     embedder = HashEmbedder()
     sources = [TlCaxtonSource(seed=42), MvtecLocoSource(seed=42, max_per_class=4)]
 
@@ -574,6 +577,9 @@ def test_seed_end_to_end_idempotent_and_no_truth_leak(
     assert counts_1["sensor_telemetry"] == 17
     assert counts_1["rag_chunks"] == 4
     assert counts_1["skill_registry"] == 1
+    assert counts_1["machine_readings"] == 29
+    assert counts_1["maintenance_tickets"] == 0
+    assert repo.count_machine_readings() == 29
 
     sessions = repo.list_sessions()
     assert len(sessions) == expected_records
@@ -644,6 +650,8 @@ def test_seed_end_to_end_idempotent_and_no_truth_leak(
     assert len(repo.list_sessions()) == expected_records
     assert len(repo.list_skills()) == 1
     assert caxton_parquet.is_file()
+    assert ai4i_csv.is_file()
+    assert repo.count_machine_readings() == 29
     assert (loco_cache / "license.txt").is_file()
 
     # load_manifest raises NotFoundError if missing.

@@ -42,6 +42,7 @@ from tests.helpers import (
     connect_to_server,
     elicit_accept,
     make_settings,
+    stage_ai4i_fixture,
 )
 
 
@@ -557,6 +558,7 @@ def test_seed_embeds_rag_chunks_and_base_skill_with_document_role(tmp_path: Path
     caxton_cache = settings.storage_dir / "datasets" / "tl-caxton"
     caxton_cache.mkdir(parents=True)
     shutil.copyfile(FIXTURE_PARQUET, caxton_cache / "tl_caxton_sample.parquet")
+    stage_ai4i_fixture(settings.storage_dir)
 
     docs_dir = tmp_path / "docs"
     docs_dir.mkdir()
