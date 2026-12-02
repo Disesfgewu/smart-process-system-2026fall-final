@@ -621,3 +621,36 @@ config/models.*.json      # 不動
 - API：`GET /api/llm`（供應商、模型、effort 選項、各 CLI 是否可用、目前選擇）、`PUT /api/llm`（只接受登錄表內的名稱，否則 422）。
 - 批次／訓練子行程以環境變數接收目前選擇，與 API 使用同一供應商。
 - 前端：頁首顯示目前「供應商 · 模型 · effort」，點開設定面板可切換；CLI 未安裝的供應商顯示不可用。
+
+## 7. 以資料庫提升零樣本 VLM 判定準確度（2026-11-29）
+
+**診斷（dev 155 張，error-detection 清單）**：VLM 的分數本身分得開（AUROC Claude 0.998、agy 0.973），低召回來自二分判定規則與參考圖：
+- 判定只看 `defect` 布林值，模型偏保守；Claude 良品分數全部 ≤ 0.15，瑕疵多數 ≥ 0.2（dev 內最佳門檻平衡準確率 0.969，屬樣本內上限，不可當成果）。
+- 參考圖固定取抽樣第一張 train/good；接頭有 2／3／5 孔等外觀變體，參考圖與待測圖變體不同時模型要自行推理差異。
+
+**設計（資料庫技巧，不更新任何模型權重）**：
+1. `image_embeddings`：資料集影像的 DINOv2-base CLS 向量（vector(768)、HNSW cosine），以 (dataset, sample_id, model_id) 唯一。用途：最近鄰參考圖檢索。
+2. `vlm_observations`：VLM 判讀快取，鍵為 (待測、參考、範本影像 sha256、檢核清單 sha256、提示詞版本、供應商、實際模型名稱、effort)，存 defect、confidence、anomaly_score、reason。相同輸入不再呼叫模型；門檻變更可離線重算。
+3. `score_calibrations`：門檻校正紀錄，範圍鍵為 (檢核清單 sha256、供應商、實際模型名稱、effort、參考策略)，方法 `good_max`：只用良品（one-class，不需任何瑕疵標註）算出的最高 anomaly_score 為門檻，判定為 `anomaly_score > threshold`。保留歷史，最新一筆生效。
+
+**角色切分（train/good 60 張，固定種子 42）**：校正集 20 張、參考池 40 張，兩者不相交；PatchCore 參考與最近鄰參考都只取自參考池；dev／holdout 不變。
+
+**策略（Strategy＋Registry）**：`ReferenceSelector`：`fixed`（現行）｜`nearest`（pgvector 在參考池取與待測圖最近的良品）。`DecisionRule`：`raw`（現行）｜`calibrated`（需有對應範圍的校正，否則 422）。VLM 呼叫一律經 `ObservationCache`（Proxy）。批次、線上複判與 Prompt 訓練共用同一套。
+
+**預先登錄的評估（只在 holdout 跑一次）**：splicing_connectors holdout 157 張、Claude Code sonnet、effort high、error-detection 清單；四組 A 固定參考＋raw、B 最近鄰＋raw、C 固定參考＋calibrated、D 最近鄰＋calibrated。主要指標平衡準確率，同時報良品誤報率與兩類召回。校正只用校正集良品；dev 結果只用於設計，不用於選門檻。
+
+## 8. 後續建議實驗（2026-11-29 預先註冊，holdout 各只跑一次）
+
+共同設定：VLM 一律 Claude Code `sonnet`、effort high；判定以良品校正門檻（calibrated）為主，raw 為輔；95% 區間為依標籤分層 bootstrap 2000 次。
+
+- **E1 同一批四組比較（建議 1）**：splicing_connectors holdout 157 張。PatchCore、純 VLM（generic 清單、無範本）、VLM＋原始清單（error-detection，已有快取）、VLM＋訓練後清單（20261128T113429 的最佳清單）；VLM 三組用 nearest 參考。報告平衡準確率、誤報率、兩類召回與兩兩配對差。
+- **E2 強基準（建議 2）**：同一批 holdout 加 WinCLIP（零樣本）；PatchCore 與 WinCLIP 皆用 calibrated（校正集良品）與 AUROC。
+- **E3 擴大類別（建議 3）**：breakfast_box、juice_bottle、pushpins、screw_bag 的 holdout，跑 PatchCore、WinCLIP、純 VLM（generic、nearest、calibrated）。這四類沒有工程師技能，量的是「零樣本＋資料庫」的下限。
+- **E4 誤報上限獎勵（建議 5）**：splicing_connectors，error-detection 起始，dev 24 張、3 回合 × 3 候選、decision calibrated、nearest、max_false_alarm_rate 0.10；holdout 40 張只在訓練結束後評一次，與 20261128T113429（無上限、raw）對照。
+- **不執行（建議 6）**：官方 CAXTON 需向劍橋申請、CNC Mill Tool Wear 需 Kaggle 帳號、MMAD 39,672 題超出本機預算；寫入結案報告的未完成項目。
+
+## 9. E5：第二個 VLM 重複實驗（2026-11-30 預先註冊）
+
+以 agy（gemini-4-neon，effort high，即實際模型 gemini-4-neon-high）重跑 E1／E3 的「通用清單＋nearest」：五類 holdout 各跑一次模型是非（raw）與良品校正門檻（calibrated，校正集 20 張，各自重新校正），與 Claude sonnet 的同設定配對比較。目的：確認「零樣本 VLM＋資料庫」的結論不依賴特定模型。若 agy 額度不足，以已完成類別為準並註明。
+- 2026-11-30 01:30 偏離：agy 額度用盡（RESOURCE_EXHAUSTED，約 86 小時後重置），E5 改用 Claude Code `opus`（effort high）作為第二個模型，範圍縮為 splicing_connectors 與 pushpins，其餘設定不變。
+- 2026-11-30 使用者指示以 codex 取代 agy：E5 改用 codex `gpt-6.1-sol`、effort high，回到原定五類範圍（通用清單＋nearest，各自重新校正，raw 與 calibrated）。
