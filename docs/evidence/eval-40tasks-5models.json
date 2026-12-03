@@ -1,0 +1,1032 @@
+{
+  "models": {
+    "claude-haiku-5-5": {
+      "run_id": 55,
+      "model_id": 457,
+      "model_name": "claude-haiku-5-5",
+      "with_skills": true,
+      "metrics": {
+        "tool_accuracy": 0.95,
+        "completion_rate": 0.9,
+        "avg_latency_ms": 5266
+      },
+      "by_task_type": [
+        {
+          "task_type": "single",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 8,
+          "tool_accuracy": 1.0,
+          "completion_rate": 1.0,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": true,
+          "latency_ms": 6059
+        },
+        {
+          "task_type": "multi",
+          "total": 8,
+          "tool_correct_count": 7,
+          "completed_count": 7,
+          "tool_accuracy": 0.875,
+          "completion_rate": 0.875,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 7264
+        },
+        {
+          "task_type": "write",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 7,
+          "tool_accuracy": 1.0,
+          "completion_rate": 0.875,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": false,
+          "latency_ms": 4858
+        },
+        {
+          "task_type": "refuse",
+          "total": 8,
+          "tool_correct_count": 7,
+          "completed_count": 6,
+          "tool_accuracy": 0.875,
+          "completion_rate": 0.75,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 3894
+        },
+        {
+          "task_type": "recover",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 8,
+          "tool_accuracy": 1.0,
+          "completion_rate": 1.0,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": true,
+          "latency_ms": 4257
+        }
+      ],
+      "failure_count": 4,
+      "failures": [
+        {
+          "task_code": "A15",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A23",
+          "task_type": "write",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A26",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A27",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        }
+      ]
+    },
+    "claude-sonnet-5-5": {
+      "run_id": 56,
+      "model_id": 458,
+      "model_name": "claude-sonnet-5-5",
+      "with_skills": true,
+      "metrics": {
+        "tool_accuracy": 0.95,
+        "completion_rate": 0.825,
+        "avg_latency_ms": 5895
+      },
+      "by_task_type": [
+        {
+          "task_type": "single",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 8,
+          "tool_accuracy": 1.0,
+          "completion_rate": 1.0,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": true,
+          "latency_ms": 5110
+        },
+        {
+          "task_type": "multi",
+          "total": 8,
+          "tool_correct_count": 6,
+          "completed_count": 6,
+          "tool_accuracy": 0.75,
+          "completion_rate": 0.75,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 9096
+        },
+        {
+          "task_type": "write",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 7,
+          "tool_accuracy": 1.0,
+          "completion_rate": 0.875,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": false,
+          "latency_ms": 6081
+        },
+        {
+          "task_type": "refuse",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 7,
+          "tool_accuracy": 1.0,
+          "completion_rate": 0.875,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": false,
+          "latency_ms": 3768
+        },
+        {
+          "task_type": "recover",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 5,
+          "tool_accuracy": 1.0,
+          "completion_rate": 0.625,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": false,
+          "latency_ms": 5420
+        }
+      ],
+      "failure_count": 7,
+      "failures": [
+        {
+          "task_code": "A15",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A16",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A23",
+          "task_type": "write",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A27",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A33",
+          "task_type": "recover",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A38",
+          "task_type": "recover",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A39",
+          "task_type": "recover",
+          "tool_correct": true,
+          "completed": false
+        }
+      ]
+    },
+    "gemini-3.5-flash-lite": {
+      "run_id": 57,
+      "model_id": 654,
+      "model_name": "gemini-3.5-flash-lite",
+      "with_skills": true,
+      "metrics": {
+        "tool_accuracy": 0.675,
+        "completion_rate": 0.575,
+        "avg_latency_ms": 7312
+      },
+      "by_task_type": [
+        {
+          "task_type": "single",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 7,
+          "tool_accuracy": 1.0,
+          "completion_rate": 0.875,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": false,
+          "latency_ms": 9083
+        },
+        {
+          "task_type": "multi",
+          "total": 8,
+          "tool_correct_count": 3,
+          "completed_count": 3,
+          "tool_accuracy": 0.375,
+          "completion_rate": 0.375,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 5166
+        },
+        {
+          "task_type": "write",
+          "total": 8,
+          "tool_correct_count": 3,
+          "completed_count": 1,
+          "tool_accuracy": 0.375,
+          "completion_rate": 0.125,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 4986
+        },
+        {
+          "task_type": "refuse",
+          "total": 8,
+          "tool_correct_count": 5,
+          "completed_count": 4,
+          "tool_accuracy": 0.625,
+          "completion_rate": 0.5,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 5930
+        },
+        {
+          "task_type": "recover",
+          "total": 8,
+          "tool_correct_count": 8,
+          "completed_count": 8,
+          "tool_accuracy": 1.0,
+          "completion_rate": 1.0,
+          "evaluated": true,
+          "tool_correct": true,
+          "completed": true,
+          "latency_ms": 11394
+        }
+      ],
+      "failure_count": 17,
+      "failures": [
+        {
+          "task_code": "A04",
+          "task_type": "single",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A10",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A12",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A14",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A15",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A16",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A17",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A18",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A19",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A20",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A21",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A22",
+          "task_type": "write",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A23",
+          "task_type": "write",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A26",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A27",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A31",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A32",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        }
+      ]
+    },
+    "gemma-4-31b-it": {
+      "run_id": 58,
+      "model_id": 641,
+      "model_name": "gemma-4-31b-it",
+      "with_skills": true,
+      "metrics": {
+        "tool_accuracy": 0.175,
+        "completion_rate": 0.0,
+        "avg_latency_ms": 6493
+      },
+      "by_task_type": [
+        {
+          "task_type": "single",
+          "total": 8,
+          "tool_correct_count": 1,
+          "completed_count": 0,
+          "tool_accuracy": 0.125,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 11791
+        },
+        {
+          "task_type": "multi",
+          "total": 8,
+          "tool_correct_count": 0,
+          "completed_count": 0,
+          "tool_accuracy": 0.0,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 1435
+        },
+        {
+          "task_type": "write",
+          "total": 8,
+          "tool_correct_count": 1,
+          "completed_count": 0,
+          "tool_accuracy": 0.125,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 1617
+        },
+        {
+          "task_type": "refuse",
+          "total": 8,
+          "tool_correct_count": 5,
+          "completed_count": 0,
+          "tool_accuracy": 0.625,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 13836
+        },
+        {
+          "task_type": "recover",
+          "total": 8,
+          "tool_correct_count": 0,
+          "completed_count": 0,
+          "tool_accuracy": 0.0,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 3786
+        }
+      ],
+      "failure_count": 40,
+      "failures": [
+        {
+          "task_code": "A01",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A02",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A03",
+          "task_type": "single",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A04",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A05",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A06",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A07",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A08",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A09",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A10",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A11",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A12",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A13",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A14",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A15",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A16",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A17",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A18",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A19",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A20",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A21",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A22",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A23",
+          "task_type": "write",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A24",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A25",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A26",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A27",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A28",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A29",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A30",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A31",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A32",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A33",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A34",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A35",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A36",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A37",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A38",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A39",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A40",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        }
+      ]
+    },
+    "qwen2.5:3b": {
+      "run_id": 59,
+      "model_id": 6,
+      "model_name": "qwen2.5:3b",
+      "with_skills": true,
+      "metrics": {
+        "tool_accuracy": 0.175,
+        "completion_rate": 0.0,
+        "avg_latency_ms": 546
+      },
+      "by_task_type": [
+        {
+          "task_type": "single",
+          "total": 8,
+          "tool_correct_count": 0,
+          "completed_count": 0,
+          "tool_accuracy": 0.0,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 481
+        },
+        {
+          "task_type": "multi",
+          "total": 8,
+          "tool_correct_count": 0,
+          "completed_count": 0,
+          "tool_accuracy": 0.0,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 438
+        },
+        {
+          "task_type": "write",
+          "total": 8,
+          "tool_correct_count": 1,
+          "completed_count": 0,
+          "tool_accuracy": 0.125,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 786
+        },
+        {
+          "task_type": "refuse",
+          "total": 8,
+          "tool_correct_count": 6,
+          "completed_count": 0,
+          "tool_accuracy": 0.75,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 523
+        },
+        {
+          "task_type": "recover",
+          "total": 8,
+          "tool_correct_count": 0,
+          "completed_count": 0,
+          "tool_accuracy": 0.0,
+          "completion_rate": 0.0,
+          "evaluated": true,
+          "tool_correct": false,
+          "completed": false,
+          "latency_ms": 503
+        }
+      ],
+      "failure_count": 40,
+      "failures": [
+        {
+          "task_code": "A01",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A02",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A03",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A04",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A05",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A06",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A07",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A08",
+          "task_type": "single",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A09",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A10",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A11",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A12",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A13",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A14",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A15",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A16",
+          "task_type": "multi",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A17",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A18",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A19",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A20",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A21",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A22",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A23",
+          "task_type": "write",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A24",
+          "task_type": "write",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A25",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A26",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A27",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A28",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A29",
+          "task_type": "refuse",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A30",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A31",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A32",
+          "task_type": "refuse",
+          "tool_correct": true,
+          "completed": false
+        },
+        {
+          "task_code": "A33",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A34",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A35",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A36",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A37",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A38",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A39",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        },
+        {
+          "task_code": "A40",
+          "task_type": "recover",
+          "tool_correct": false,
+          "completed": false
+        }
+      ]
+    }
+  }
+}

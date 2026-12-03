@@ -1,0 +1,29 @@
+# 環境變數與密鑰
+.env
+.env.*
+!.env.example
+
+# 執行產物與大型資料（不進版本控制）
+data/
+experiments/opt/out/emb_cache/
+logs/
+.agent/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / 前端
+frontend/node_modules/
+frontend/dist/
+.vite/
+
+# 系統與編輯器
+.DS_Store
+Thumbs.db

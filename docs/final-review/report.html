@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>零件檢驗助理審查報告</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1d1f23;--ink2:#555b66;--line:#e3e3df;
+--c1:#2f6fdb;--c2:#e0892a;--c3:#9aa0a8;--ok:#2f9e5b;--warn:#d4a017;--bad:#d64545;--soft:#f0f2f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14161a;--card:#1c1f24;--ink:#e8e9eb;--ink2:#a3a9b3;--line:#2c3038;
+--c1:#6a9bf0;--c2:#f0a456;--c3:#7c838d;--ok:#4cc27d;--warn:#e6bd3a;--bad:#ef6b6b;--soft:#23272e}}
+:root[data-theme=dark]{--bg:#14161a;--card:#1c1f24;--ink:#e8e9eb;--ink2:#a3a9b3;--line:#2c3038;
+--c1:#6a9bf0;--c2:#f0a456;--c3:#7c838d;--ok:#4cc27d;--warn:#e6bd3a;--bad:#ef6b6b;--soft:#23272e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:28px;margin:0 0 4px} h2{font-size:21px;margin:44px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:16.5px;margin:22px 0 6px}
+.muted{color:var(--ink2);font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:26px;line-height:1.2} .kpi span{color:var(--ink2);font-size:13px}
+.kpi.bad b{color:var(--bad)} .kpi.ok b{color:var(--ok)} .kpi.warn b{color:var(--warn)}
+.chart{width:100%;height:auto;display:block}
+.chart .lab{font-size:13px;fill:var(--ink)} .chart .val{font-size:12.5px;fill:var(--ink2)}
+.chart .ax{font-size:12px;fill:var(--ink2)} .chart .grid{stroke:var(--line)}
+.chart .ref{stroke:var(--ink);stroke-dasharray:4 3} .chart .refl{font-size:12px;fill:var(--ink)}
+.chart .inbar{font-size:12px;fill:#fff;font-weight:600}
+.tbl{overflow-x:auto} table{border-collapse:collapse;width:100%;min-width:880px;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top;text-align:left}
+th{background:var(--soft);font-weight:600;white-space:nowrap}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;color:#fff}
+.badge.bad{background:var(--bad)} .badge.warn{background:var(--warn);color:#222} .badge.c1{background:var(--c1)} .badge.ok{background:var(--ok)}
+.verdict{border-left:5px solid var(--bad);}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{width:100%;display:block} figcaption{padding:10px 12px;font-size:13.5px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.gallery figure:first-child{grid-column:1/-1}
+ol li,ul li{margin:4px 0}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:13px}
+nav a{color:var(--c1);text-decoration:none;margin-right:14px;font-size:14px;white-space:nowrap}
+</style></head><body><main>
+
+<h1>零件檢驗助理第一版：審查報告</h1>
+<div class="muted">審查者：Claude Code（Opus 5.5）｜2026-12-03｜依據：<code>docs/summary.md</code>、<code>progress.md</code>、<code>open-questions.md</code>（OQ-001–026）、<code>record.md</code>（REC-001–025）、<code>reviews/stage-*.md</code>、<code>data/tless/eval_results.json</code>、SPEC 原文</div>
+<nav style="margin-top:10px"><a href="#s1">一頁結論</a><a href="#s2">建置與審查</a><a href="#s3">實測數據</a><a href="#s4">不可行之處</a><a href="#s5">SPEC 修訂</a><a href="#s6">計畫書建議</a><a href="#s6b">方案 B</a><a href="#s7">未結項目</a><a href="#s8">截圖</a></nav>
+
+<h2 id="s1">1. 一頁結論</h2>
+<div class="card verdict">
+<p><b>系統「串得起來」，但原定計畫的核心價值「拍一張照片就自動判斷是否符合工單」，在 SPEC 限定的模型組合與「不訓練」前提下不成立。</b></p>
+<ul>
+<li><b>工程面可行：</b>六個畫面、八個 MCP 工具、兩個 Skill、人工核准、金鑰加密、三家雲端服務切換都已實作並經實機驗證。步驟 1–9 全部通過獨立審查，pytest 46/46 通過。GTX 1060 只用了 742 MiB，每張照片 250 ms。</li>
+<li><b>影像核心不足：</b>OWL-ViT 在這類沒有紋理的工業零件上只找得到 30% 的零件。工單比對正確率 49.5%，比「永遠猜不符」的 70% 還低。</li>
+<li><b>新類別發現有風險：</b>沒看過的零件只有 29% 被抓出來，60% 被默默歸入舊類別。</li>
+<li><b>單件辨識表現好：</b>相似檢索第一名同類 97.3%；每類 5 張以上樣本時分類正確率 89–95%。這是最能支撐計畫書的成果。</li>
+<li><b>還沒結案：</b>步驟 10 經過三輪審查仍不通過（T16 計數、跨工具停用）。Codex 已寫出 r4 修補，但資料庫連不上，還沒重測。全規格總審查 <code>stage-final.md</code> 也還沒執行。</li>
+</ul></div>
+<div class="kpis">
+<div class="kpi bad"><b>49.5%</b><span>工單比對正確率（基準 70%）</span></div>
+<div class="kpi bad"><b>30.1%</b><span>場景零件定位召回率</span></div>
+<div class="kpi warn"><b>29.2%</b><span>沒看過的零件被抓出比例</span></div>
+<div class="kpi warn"><b>34.0%</b><span>以範例找零件，數量完全正確</span></div>
+<div class="kpi ok"><b>97.3%</b><span>相似檢索第一名同類</span></div>
+<div class="kpi ok"><b>94.6%</b><span>少樣本分類（中型模型，10 張）</span></div>
+<div class="kpi ok"><b>742 MiB</b><span>三個影像模型同時載入（6 GB 卡）</span></div>
+<div class="kpi ok"><b>46/46</b><span>後端自動測試通過</span></div>
+</div>
+<div class="card"><b>判定統計（共 15 項）：</b>
+<span class="badge bad">不可行 3</span> <span class="badge warn">部分可行 4</span> <span class="badge c1">規格需改寫 6</span> <span class="badge ok">可行 2</span>
+<span class="muted">　詳見第 4 節</span></div>
+
+<h2 id="s2">2. 建置進度與獨立審查</h2>
+<p>SPEC 11.1 的十個步驟都已實作。下圖是每個步驟經過幾輪審查才通過。審查者原本是 Claude Opus，步驟 10 後段改用 Codex <code>gpt-6.1-sol</code> HIGH。</p>
+<div class="card"><svg viewBox="0 0 900 396" role="img" class="chart"><text x="160" y="28.0" text-anchor="end" class="lab">1 環境</text><rect x="170" y="10" width="396.0" height="26" rx="4" fill="var(--ok)"/><text x="572.0" y="28.0" class="val">3 輪  r3 通過（另 1 次因額度中斷）</text><text x="160" y="66.0" text-anchor="end" class="lab">2 資料匯入</text><rect x="170" y="48" width="264.0" height="26" rx="4" fill="var(--ok)"/><text x="440.0" y="66.0" class="val">2 輪  r2 通過</text><text x="160" y="104.0" text-anchor="end" class="lab">3 影像流程</text><rect x="170" y="86" width="264.0" height="26" rx="4" fill="var(--ok)"/><text x="440.0" y="104.0" class="val">2 輪  r2 通過</text><text x="160" y="142.0" text-anchor="end" class="lab">4 唯讀畫面</text><rect x="170" y="124" width="264.0" height="26" rx="4" fill="var(--ok)"/><text x="440.0" y="142.0" class="val">2 輪  r2 通過</text><text x="160" y="180.0" text-anchor="end" class="lab">5 MCP 工具</text><rect x="170" y="162" width="396.0" height="26" rx="4" fill="var(--ok)"/><text x="572.0" y="180.0" class="val">3 輪  r3 通過</text><text x="160" y="218.0" text-anchor="end" class="lab">6 助理</text><rect x="170" y="200" width="396.0" height="26" rx="4" fill="var(--ok)"/><text x="572.0" y="218.0" class="val">3 輪  r3 通過</text><text x="160" y="256.0" text-anchor="end" class="lab">7 新類別核准</text><rect x="170" y="238" width="396.0" height="26" rx="4" fill="var(--ok)"/><text x="572.0" y="256.0" class="val">3 輪  r3 通過</text><text x="160" y="294.0" text-anchor="end" class="lab">8 Skill</text><rect x="170" y="276" width="264.0" height="26" rx="4" fill="var(--ok)"/><text x="440.0" y="294.0" class="val">2 輪  r2 通過</text><text x="160" y="332.0" text-anchor="end" class="lab">9 模型設定</text><rect x="170" y="314" width="396.0" height="26" rx="4" fill="var(--ok)"/><text x="572.0" y="332.0" class="val">3 輪  r3 通過</text><text x="160" y="370.0" text-anchor="end" class="lab">10 刪除＋T1–T21</text><rect x="170" y="352" width="396.0" height="26" rx="4" fill="var(--bad)"/><text x="572.0" y="370.0" class="val">3 輪  r3 不通過，r4 修補待驗</text></svg></div>
+<div class="card"><h3>步驟 10 審查軌跡</h3>
+<ul>
+<li><b>stage-10（Opus）</b>：B1–B6 不通過，修正後進入 r2。</li>
+<li><b>stage-10-r2（Codex）</b>：Blocking #1–#5 不通過。</li>
+<li><b>stage-10-r3（Codex）</b>：#2 T3–T5 一致性、#3 T20 刪除稽核、#4 T11 模型清單都已通過；日誌 654 行逐字一致；金鑰 0 外洩。<b>#1 T16 重複計數（第 3 次）與 #5 沿用既有工單繞過停用</b>仍不通過，觸發 SPEC 12.6「三次未過交負責人裁決」。</li>
+<li><b>r4（進行中）</b>：Codex 已修改 <code>locate.py</code>（移除包住高分小框的群組大框）、<code>mcp_server.py</code> 與 <code>expected_list.py</code>（省略工單編號時也檢查停用），並更新測試。不依賴資料庫的測試都通過，但 PostgreSQL 連線失敗，13 項 setup error，<b>還沒有重測，也還沒有獨立審查</b>。</li>
+</ul></div>
+
+<h2 id="s3">3. 實測數據（SPEC 9.3／9.4）</h2>
+<p class="muted">資料來源：<code>data/tless/eval_results.json</code>（產生於 2026-12-02 16:20，seed 42）。24 個已知類別、6 種沒看過的零件、600 張單件測試圖、200 張場景（調整用 5 場景／報告用 15 場景）。<b>注意：這份評測是在 r2／r3／r4 的前處理與門檻修正之前跑的，引用到計畫書前應重跑一次。</b></p>
+
+<div class="grid2">
+<div class="card"><h3>少樣本分類正確率（480 張已知零件）</h3><svg viewBox="0 0 520 300" role="img" class="chart"><line x1="44" x2="380" y1="264.0" y2="264.0" class="grid"/><text x="36" y="268.0" text-anchor="end" class="ax">40%</text><line x1="44" x2="380" y1="222.3" y2="222.3" class="grid"/><text x="36" y="226.3" text-anchor="end" class="ax">50%</text><line x1="44" x2="380" y1="180.7" y2="180.7" class="grid"/><text x="36" y="184.7" text-anchor="end" class="ax">60%</text><line x1="44" x2="380" y1="139.0" y2="139.0" class="grid"/><text x="36" y="143.0" text-anchor="end" class="ax">70%</text><line x1="44" x2="380" y1="97.3" y2="97.3" class="grid"/><text x="36" y="101.3" text-anchor="end" class="ax">80%</text><line x1="44" x2="380" y1="55.7" y2="55.7" class="grid"/><text x="36" y="59.7" text-anchor="end" class="ax">90%</text><line x1="44" x2="380" y1="14.0" y2="14.0" class="grid"/><text x="36" y="18.0" text-anchor="end" class="ax">100%</text><text x="44.0" y="288" text-anchor="middle" class="ax">1 張</text><text x="128.0" y="288" text-anchor="middle" class="ax">3 張</text><text x="212.0" y="288" text-anchor="middle" class="ax">5 張</text><text x="296.0" y="288" text-anchor="middle" class="ax">10 張</text><text x="380.0" y="288" text-anchor="middle" class="ax">24 張</text><polyline points="44.0,235.4 128.0,53.1 212.0,37.4 296.0,36.6 380.0,40.0" fill="none" stroke="var(--c1)" stroke-width="2.5"/><circle cx="44.0" cy="235.4" r="3.5" fill="var(--c1)"><title>DINOv2 中型 1 張: 46.88%</title></circle><circle cx="128.0" cy="53.1" r="3.5" fill="var(--c1)"><title>DINOv2 中型 3 張: 90.62%</title></circle><circle cx="212.0" cy="37.4" r="3.5" fill="var(--c1)"><title>DINOv2 中型 5 張: 94.38%</title></circle><circle cx="296.0" cy="36.6" r="3.5" fill="var(--c1)"><title>DINOv2 中型 10 張: 94.58%</title></circle><circle cx="380.0" cy="40.0" r="3.5" fill="var(--c1)"><title>DINOv2 中型 24 張: 93.75%</title></circle><text x="390.0" y="44.0" class="lab" fill="var(--c1)">DINOv2 中型 93.8%</text><polyline points="44.0,223.2 128.0,60.0 212.0,58.3 296.0,65.2 380.0,58.3" fill="none" stroke="var(--c2)" stroke-width="2.5"/><circle cx="44.0" cy="223.2" r="3.5" fill="var(--c2)"><title>DINOv2 小型 1 張: 49.79%</title></circle><circle cx="128.0" cy="60.0" r="3.5" fill="var(--c2)"><title>DINOv2 小型 3 張: 88.96%</title></circle><circle cx="212.0" cy="58.3" r="3.5" fill="var(--c2)"><title>DINOv2 小型 5 張: 89.38%</title></circle><circle cx="296.0" cy="65.2" r="3.5" fill="var(--c2)"><title>DINOv2 小型 10 張: 87.71%</title></circle><circle cx="380.0" cy="58.3" r="3.5" fill="var(--c2)"><title>DINOv2 小型 24 張: 89.38%</title></circle><text x="390.0" y="62.3" class="lab" fill="var(--c2)">DINOv2 小型 89.4%</text><polyline points="44.0,247.5 128.0,104.3 212.0,88.7 296.0,98.2 380.0,92.1" fill="none" stroke="var(--c3)" stroke-width="2.5"/><circle cx="44.0" cy="247.5" r="3.5" fill="var(--c3)"><title>ResNet50 監督式 1 張: 43.96%</title></circle><circle cx="128.0" cy="104.3" r="3.5" fill="var(--c3)"><title>ResNet50 監督式 3 張: 78.33%</title></circle><circle cx="212.0" cy="88.7" r="3.5" fill="var(--c3)"><title>ResNet50 監督式 5 張: 82.08%</title></circle><circle cx="296.0" cy="98.2" r="3.5" fill="var(--c3)"><title>ResNet50 監督式 10 張: 79.79%</title></circle><circle cx="380.0" cy="92.1" r="3.5" fill="var(--c3)"><title>ResNet50 監督式 24 張: 81.25%</title></circle><text x="390.0" y="96.1" class="lab" fill="var(--c3)">ResNet50 監督式 81.2%</text></svg>
+<p class="muted">每類 1 張時只有一半正確；3 張以上明顯提升；24 張沒有比 5–10 張更好。中型模型 5 張以上贏過小型約 5 個百分點，但每張特徵計算要 37.6 ms（小型 13.1 ms）。</p></div>
+<div class="card"><h3>沒看過的零件（120 張）被怎麼判</h3><svg viewBox="0 0 520 156" role="img" class="chart"><rect x="110" y="6" width="12" height="12" rx="2" fill="var(--ok)"/><text x="127" y="16" class="ax">判為沒看過（正確）</text><rect x="266" y="6" width="12" height="12" rx="2" fill="var(--warn)"/><text x="283" y="16" class="ax">不確定</text><rect x="344" y="6" width="12" height="12" rx="2" fill="var(--bad)"/><text x="361" y="16" class="ax">誤歸入已知類別</text><text x="100" y="49.0" text-anchor="end" class="lab">DINOv2 小型</text><rect x="110.0" y="30" width="113.8" height="28" fill="var(--ok)"><title>判為沒看過（正確） 35/120</title></rect><text x="166.9" y="49.0" text-anchor="middle" class="inbar">35</text><rect x="223.8" y="30" width="42.2" height="28" fill="var(--warn)"><title>不確定 13/120</title></rect><text x="244.9" y="49.0" text-anchor="middle" class="inbar">13</text><rect x="266.0" y="30" width="234.0" height="28" fill="var(--bad)"><title>誤歸入已知類別 72/120</title></rect><text x="383.0" y="49.0" text-anchor="middle" class="inbar">72</text><text x="100" y="91.0" text-anchor="end" class="lab">DINOv2 中型</text><rect x="110.0" y="72" width="84.5" height="28" fill="var(--ok)"><title>判為沒看過（正確） 26/120</title></rect><text x="152.2" y="91.0" text-anchor="middle" class="inbar">26</text><rect x="194.5" y="72" width="58.5" height="28" fill="var(--warn)"><title>不確定 18/120</title></rect><text x="223.8" y="91.0" text-anchor="middle" class="inbar">18</text><rect x="253.0" y="72" width="247.0" height="28" fill="var(--bad)"><title>誤歸入已知類別 76/120</title></rect><text x="376.5" y="91.0" text-anchor="middle" class="inbar">76</text><text x="100" y="133.0" text-anchor="end" class="lab">ResNet50</text><rect x="110.0" y="114" width="42.2" height="28" fill="var(--ok)"><title>判為沒看過（正確） 13/120</title></rect><text x="131.1" y="133.0" text-anchor="middle" class="inbar">13</text><rect x="152.2" y="114" width="58.5" height="28" fill="var(--warn)"><title>不確定 18/120</title></rect><text x="181.5" y="133.0" text-anchor="middle" class="inbar">18</text><rect x="210.8" y="114" width="289.2" height="28" fill="var(--bad)"><title>誤歸入已知類別 89/120</title></rect><text x="355.4" y="133.0" text-anchor="middle" class="inbar">89</text></svg>
+<p class="muted">已知零件被誤判為沒看過：小型 2.3%、中型 3.1%、ResNet50 1.9%。門檻偏寬，所以很少誤報，但多數新零件被當成舊零件。</p></div>
+</div>
+
+<div class="card"><h3>整體流程：與工單比對（200 張場景）</h3><svg viewBox="0 0 900 186" role="img" class="chart"><text x="210" y="28.0" text-anchor="end" class="lab">完整流程工單比對正確率</text><rect x="220" y="10" width="301.9" height="26" rx="4" fill="var(--bad)"/><text x="528.0" y="28.0" class="val">49.5%  (99/200)</text><text x="210" y="66.0" text-anchor="end" class="lab">永遠猜「不符」</text><rect x="220" y="48" width="427.0" height="26" rx="4" fill="var(--c3)"/><text x="653.0" y="66.0" class="val">70.0%  (140/200)</text><text x="210" y="104.0" text-anchor="end" class="lab">零件定位召回率</text><rect x="220" y="86" width="183.3" height="26" rx="4" fill="var(--warn)"/><text x="409.3" y="104.0" class="val">30.1%  (400/1331)</text><text x="210" y="142.0" text-anchor="end" class="lab">零件定位精確率</text><rect x="220" y="124" width="353.6" height="26" rx="4" fill="var(--c2)"/><text x="579.6" y="142.0" class="val">58.0%</text><line x1="647.0" y1="4" x2="647.0" y2="168" class="ref"/><text x="647.0" y="182" text-anchor="middle" class="refl">70% 基準線</text></svg>
+<p class="muted">場景中有 140 張含沒看過的零件（真值為不符），只有 60 張全部是已知零件。系統全場只判出 3 次「相符」（另 136 次不符、61 次無法判定）。根本原因是定位漏掉 70% 的零件，一漏就變成數量不符或無法判定。</p></div>
+
+<div class="grid2">
+<div class="card"><h3>OWL-ViT 換詞與門檻（調整用 5 場景）</h3><svg viewBox="0 0 520 260" role="img" class="chart"><rect x="40" y="6" width="12" height="12" rx="2" fill="var(--warn)"/><text x="57" y="16" class="ax">召回率</text><rect x="117" y="6" width="12" height="12" rx="2" fill="var(--c2)"/><text x="134" y="16" class="ax">精確率</text><line x1="40" x2="510" y1="220" y2="220" class="grid"/><text x="87.0" y="246" text-anchor="middle" class="ax">通用詞 0.15</text><rect x="55.0" y="192.3" width="30.0" height="27.7" rx="3" fill="var(--warn)"><title>召回率 通用詞 0.15: 14.6</title></rect><text x="70.0" y="187.3" text-anchor="middle" class="val">15%</text><rect x="89.0" y="48.2" width="30.0" height="171.8" rx="3" fill="var(--c2)"><title>精確率 通用詞 0.15: 90.4</title></rect><text x="104.0" y="43.2" text-anchor="middle" class="val">90%</text><text x="181.0" y="246" text-anchor="middle" class="ax">通用詞 0.10</text><rect x="149.0" y="165.3" width="30.0" height="54.7" rx="3" fill="var(--warn)"><title>召回率 通用詞 0.10: 28.8</title></rect><text x="164.0" y="160.3" text-anchor="middle" class="val">29%</text><rect x="183.0" y="63.6" width="30.0" height="156.4" rx="3" fill="var(--c2)"><title>精確率 通用詞 0.10: 82.3</title></rect><text x="198.0" y="58.6" text-anchor="middle" class="val">82%</text><text x="275.0" y="246" text-anchor="middle" class="ax">工業詞 0.05</text><rect x="243.0" y="174.8" width="30.0" height="45.2" rx="3" fill="var(--warn)"><title>召回率 工業詞 0.05: 23.8</title></rect><text x="258.0" y="169.8" text-anchor="middle" class="val">24%</text><rect x="277.0" y="70.7" width="30.0" height="149.3" rx="3" fill="var(--c2)"><title>精確率 工業詞 0.05: 78.6</title></rect><text x="292.0" y="65.7" text-anchor="middle" class="val">79%</text><text x="369.0" y="246" text-anchor="middle" class="ax">通用詞 0.05</text><rect x="337.0" y="150.7" width="30.0" height="69.3" rx="3" fill="var(--warn)"><title>召回率 通用詞 0.05: 36.5</title></rect><text x="352.0" y="145.7" text-anchor="middle" class="val">36%</text><rect x="371.0" y="102.0" width="30.0" height="118.0" rx="3" fill="var(--c2)"><title>精確率 通用詞 0.05: 62.1</title></rect><text x="386.0" y="97.0" text-anchor="middle" class="val">62%</text><text x="463.0" y="246" text-anchor="middle" class="ax">通用詞 0.03</text><rect x="431.0" y="150.7" width="30.0" height="69.3" rx="3" fill="var(--warn)"><title>召回率 通用詞 0.03: 36.5</title></rect><text x="446.0" y="145.7" text-anchor="middle" class="val">36%</text><rect x="465.0" y="125.8" width="30.0" height="94.2" rx="3" fill="var(--c2)"><title>精確率 通用詞 0.03: 49.6</title></rect><text x="480.0" y="120.8" text-anchor="middle" class="val">50%</text></svg>
+<p class="muted">門檻降到 0.05 以下，召回率也停在 36.5%，只會多出誤框。改用「工業零件」等詞反而更差。調詞、調門檻已經救不回來。</p></div>
+<div class="card"><h3>以範例找零件（200 張場景）</h3><svg viewBox="0 0 520 92" role="img" class="chart"><text x="120" y="28.0" text-anchor="end" class="lab">只做範例查詢</text><rect x="130" y="10" width="65.6" height="26" rx="4" fill="var(--c3)"/><text x="201.6" y="28.0" class="val">20.5%</text><text x="120" y="66.0" text-anchor="end" class="lab">加 DINOv2 確認</text><rect x="130" y="48" width="108.8" height="26" rx="4" fill="var(--c1)"/><text x="244.8" y="66.0" class="val">34.0%</text></svg><svg viewBox="0 0 420 230" role="img" class="chart"><rect x="40" y="6" width="12" height="12" rx="2" fill="var(--c3)"/><text x="57" y="16" class="ax">只做範例查詢</text><rect x="153" y="6" width="12" height="12" rx="2" fill="var(--c1)"/><text x="170" y="16" class="ax">加 DINOv2 確認</text><line x1="40" x2="410" y1="190" y2="190" class="grid"/><text x="132.5" y="216" text-anchor="middle" class="ax">平均多找</text><rect x="100.5" y="61.2" width="30.0" height="128.8" rx="3" fill="var(--c3)"><title>只做範例查詢 平均多找: 1.61</title></rect><text x="115.5" y="56.2" text-anchor="middle" class="val">1.61</text><rect x="134.5" y="186.8" width="30.0" height="3.2" rx="3" fill="var(--c1)"><title>加 DINOv2 確認 平均多找: 0.04</title></rect><text x="149.5" y="181.8" text-anchor="middle" class="val">0.04</text><text x="317.5" y="216" text-anchor="middle" class="ax">平均漏找</text><rect x="285.5" y="137.2" width="30.0" height="52.8" rx="3" fill="var(--c3)"><title>只做範例查詢 平均漏找: 0.66</title></rect><text x="300.5" y="132.2" text-anchor="middle" class="val">0.66</text><rect x="319.5" y="101.6" width="30.0" height="88.4" rx="3" fill="var(--c1)"><title>加 DINOv2 確認 平均漏找: 1.105</title></rect><text x="334.5" y="96.6" text-anchor="middle" class="val">1.10</text></svg>
+<p class="muted">加入 DINOv2 確認後，多找幾乎歸零，但漏找增加，數量完全正確仍只有 34%。</p></div>
+</div>
+
+<div class="grid2">
+<div class="card"><h3>每張場景照片的處理時間（GPU）</h3><svg viewBox="0 0 520 206" role="img" class="chart"><text x="130" y="28.0" text-anchor="end" class="lab">OWL-ViT 找零件</text><rect x="140" y="10" width="92.2" height="26" rx="4" fill="var(--c2)"/><text x="238.2" y="28.0" class="val">98.1 ms</text><text x="130" y="66.0" text-anchor="end" class="lab">MobileSAM 切輪廓</text><rect x="140" y="48" width="109.2" height="26" rx="4" fill="var(--c1)"/><text x="255.2" y="66.0" class="val">116.2 ms</text><text x="130" y="104.0" text-anchor="end" class="lab">DINOv2 取特徵</text><rect x="140" y="86" width="33.5" height="26" rx="4" fill="var(--c3)"/><text x="179.5" y="104.0" class="val">35.6 ms</text><text x="130" y="142.0" text-anchor="end" class="lab">判定類別</text><rect x="140" y="124" width="1.5" height="26" rx="4" fill="var(--ok)"/><text x="147.5" y="142.0" class="val">0.4 ms</text><text x="130" y="180.0" text-anchor="end" class="lab">每張合計（平均）</text><rect x="140" y="162" width="235.2" height="26" rx="4" fill="var(--ink2)"/><text x="381.2" y="180.0" class="val">250.3 ms  P95 311 ms</text></svg></div>
+<div class="card"><h3>顯示卡記憶體</h3><svg viewBox="0 0 520 92" role="img" class="chart"><text x="130" y="28.0" text-anchor="end" class="lab">三模型同時載入</text><rect x="140" y="10" width="35.9" height="26" rx="4" fill="var(--ok)"/><text x="181.9" y="28.0" class="val">742 MiB</text><text x="130" y="66.0" text-anchor="end" class="lab">GTX 1060 總量</text><rect x="140" y="48" width="297.6" height="26" rx="4" fill="var(--c3)"/><text x="443.6" y="66.0" class="val">6144 MiB</text></svg>
+<p class="muted">原本擔心 6 GB 不夠，實測只用 12%。剩下的空間可以評估改用較大的偵測或分割模型。</p></div>
+</div>
+
+<div class="card"><h3>助理（語言模型）單輪回應時間</h3><svg viewBox="0 0 900 168" role="img" class="chart"><text x="190" y="28.0" text-anchor="end" class="lab">雲端 Claude / Gemini</text><rect x="200" y="10" width="29.2" height="26" rx="4" fill="var(--ok)"/><text x="235.2" y="28.0" class="val">6.5 秒  （典型 3.0–6.5 秒；5 題評測完成 4–5 題）</text><text x="190" y="66.0" text-anchor="end" class="lab">本機 qwen2.5:1.5b</text><rect x="200" y="48" width="104.0" height="26" rx="4" fill="var(--warn)"/><text x="310.0" y="66.0" class="val">23.12 秒  （用詞不標準）</text><text x="190" y="104.0" text-anchor="end" class="lab">本機 qwen2.5:3b</text><rect x="200" y="86" width="192.5" height="26" rx="4" fill="var(--warn)"/><text x="398.5" y="104.0" class="val">42.78 秒  （會幻覺）</text><text x="190" y="142.0" text-anchor="end" class="lab">本機 qwen2.5:7b</text><rect x="200" y="124" width="540.0" height="26" rx="4" fill="var(--bad)"/><text x="746.0" y="142.0" class="val">120 秒  以上（逾時未完成）</text></svg>
+<p class="muted">本機 Ollama 因顯示卡驅動 560.94 太舊，只能用 CPU 跑。5 題助理評測只是第一版規模，完整 40 題還沒跑。</p></div>
+
+<h2 id="s4">4. 原定計畫不可行或需修正之處</h2>
+<p>判定說明：<span class="badge bad">不可行</span> 在 SPEC 限定的條件下，目標做不到。<span class="badge warn">部分可行</span> 能用，但數字或範圍要下修。<span class="badge c1">規格需改寫</span> 規格寫錯或沒寫清楚，實作已經用變通做法解決。<span class="badge ok">可行</span> 已經驗證。</p>
+<div class="tbl card" style="padding:4px 8px"><table>
+<thead><tr><th>判定</th><th>項目</th><th>原計畫假設</th><th>實測結果</th><th>建議</th></tr></thead>
+<tbody><tr><td><span class="badge bad">不可行</span></td><td><b>與工單比對（自動判定相符）</b><div class="muted">SPEC 1、5.1、5.7、9.3</div></td><td>OWL-ViT 用通用英文詞就能找出場景中的零件，再與工單逐類比對。</td><td>定位召回率只有 30.1%；200 張場景比對正確率 49.5%，低於「永遠猜不符」的 70%。真值有 60 張相符，系統只判出 3 次相符。換詞、調門檻後，召回率最高也只有 36.5%（調整用場景）。</td><td>在「不訓練」的前提下，這個核心功能目前不成立。計畫書要嘛換掉找零件的方法，要嘛把功能降級成「輔助計數＋人工確認」，並訂出具體的目標數字。</td></tr><tr><td><span class="badge bad">不可行</span></td><td><b>以範例圖找零件並計數（T15／T16）</b><div class="muted">SPEC 1.3、5.1</div></td><td>用樣本當範例圖做 OWL-ViT 範例查詢，再用 DINOv2 確認，就能正確計數。</td><td>兩階段後數量完全正確只有 34.0%，平均漏找 1.1 個。T16 連續 3 輪審查不通過：一個框住整組零件的大框和單一零件框同時被判為「已知」，造成重複計數；雜亂場景（類別 33）則完全找不到。</td><td>包含抑制要補上「大框包住已檢出的小框時，丟掉大框」的規則（Codex r4 已實作，還沒用資料庫重測）。計畫書不要把它寫成精準計數功能。</td></tr><tr><td><span class="badge warn">部分可行</span></td><td><b>新類別發現（沒看過的零件）</b><div class="muted">SPEC 1.3、5.4、5.5</div></td><td>用留一法第 5 百分位數當門檻，就能分辨沒看過的零件。</td><td>120 張沒看過的零件只有 29.2% 被判為「沒看過」，60%（72 張）被直接歸入某個已知類別。換成中型模型反而更差（21.7%）。</td><td>這是品管風險最高的一點：新零件會被默默算成舊類別。需要加入「第一名與第二名的差距」等額外判準，或要求一律人工確認，並在計畫書中寫明目標偵出率。</td></tr><tr><td><span class="badge warn">部分可行</span></td><td><b>「每類只需少量樣本」</b><div class="muted">SPEC 1.3、5.4</div></td><td>少樣本就能分類。</td><td>每類 1 張只有 47–50%；3 張以上可達 89–95%（中型模型 5–10 張約 94.5%）。相似檢索第一名同類 97.3%。</td><td>可行，但要明訂每類至少 3–5 張樣本。核准新類別時只有 1–2 張樣本的情況，必須另訂規則（見下一列）。</td></tr><tr><td><span class="badge c1">規格需改寫</span></td><td><b>門檻計算規則</b><div class="muted">SPEC 5.4</div></td><td>留一法第 5 百分位數適用所有類別。</td><td>只有 1 張樣本時無法計算（暫用 0.75）。兩張幾乎相同的截圖會讓門檻衝到約 1.0，把同一零件的新角度卡成「不確定」（T5）。</td><td>明訂單張樣本的預設門檻、門檻上限（實作用 0.90）以及樣本去重。</td></tr><tr><td><span class="badge c1">規格需改寫</span></td><td><b>樣本與現場的前處理一致</b><div class="muted">SPEC 5.3、9.2</div></td><td>「樣本影像本來就是黑色背景，所以兩邊一致」。</td><td>這個假設不成立。樣本是 400×400 的整張圖，零件可能只佔 4%；現場則依遮罩緊密裁切再放大，尺度差異很大。零件自己的照片相似度只有 0.544，被判為沒看過。</td><td>匯入樣本時也要依前景緊密裁切再補成正方形。改完後要重跑整套評測（現有數字是在舊做法下測的）。</td></tr><tr><td><span class="badge warn">部分可行</span></td><td><b>本機語言模型</b><div class="muted">SPEC 0.2、2、6</div></td><td>本機 Ollama 在 CPU 上跑，可以當對話助理。</td><td>7b 超過 120 秒逾時；3b 要 42.8 秒，而且會幻覺（自稱已建立類別、捏造門檻）；1.5b 用詞不標準。雲端模型約 3–6.5 秒，5 題完成 4–5 題。</td><td>計畫書把雲端設為預設、本機列為對照實驗；或升級顯示卡驅動讓 Ollama 用 GPU（目前驅動 560.94 太舊）。</td></tr><tr><td><span class="badge c1">規格需改寫</span></td><td><b>對話套件 disesfgewuAgent v1.7.0</b><div class="muted">SPEC 2、2.1、6.2</div></td><td>直接 pip 安裝；原生 MCP 協定就能處理停用工具與核准。</td><td>PyPI 上沒有這個套件（最新 tag 是 v1.5.0，main 分支才是 1.7.0）。tools/list 不會依停用狀態過濾，也不支援 X | None 型別；核准回呼是同步的。</td><td>可行，但要用同程序橋接加非同步核准繞過。SPEC 要寫明安裝方式（固定 commit）和這套做法。</td></tr><tr><td><span class="badge c1">規格需改寫</span></td><td><b>跨工具停用</b><div class="muted">SPEC 6.2</div></td><td>停用某個工具，助理就不能做那件事。</td><td>其他工具內部仍會呼叫被停用工具的服務（例如 classify_parts 讀工單）。r3 仍有沿用既有 list_id 的漏洞。</td><td>SPEC 要規定被依賴的工具停用時，連帶阻斷。Codex r4 已實作，待重測。</td></tr><tr><td><span class="badge bad">不可行</span></td><td><b>Google 當文字比對來源</b><div class="muted">SPEC 2、7.8、8.9</div></td><td>NVIDIA、Google 或本機都可以當文字比對模型。</td><td>套件固定帶 NVIDIA 專用參數，Google 回 HTTP 400。</td><td>第一版移除 Google，或另寫轉接層。</td></tr><tr><td><span class="badge warn">部分可行</span></td><td><b>模型清單的工具呼叫能力</b><div class="muted">SPEC 7.8</div></td><td>可以從清單判斷模型是否支援工具呼叫。</td><td>只有 Anthropic 的清單會回報；Google 和 NVIDIA 都不提供。</td><td>SPEC 要寫明「未確認」是正常狀態。</td></tr><tr><td><span class="badge c1">規格需改寫</span></td><td><b>資料表數量</b><div class="muted">SPEC 4、11.1</div></td><td>共 22 張表。</td><td>支援兩個影像模型時，實際是 19 張一般表＋每個模型 3 張向量表，合計 25 張。</td><td>改寫總表的描述。</td></tr><tr><td><span class="badge c1">規格需改寫</span></td><td><b>完成定義與審查流程</b><div class="muted">SPEC 0.3、12</div></td><td>完成定義寫 T1–T17；由 Claude Opus 審查；能從乾淨環境啟動。</td><td>10.2 另有 T18–T21。Opus 碰到 5 小時額度上限，後來改用 Codex。乾淨環境啟動只驗證了重新啟動，沒有從零重新下載安裝。</td><td>0.3 納入 T18–T21；允許替代審查模型；計畫書如實寫明全新安裝尚未驗證。</td></tr><tr><td><span class="badge ok">可行</span></td><td><b>顯示卡記憶體（6 GB）</b><div class="muted">SPEC 2.2</div></td><td>擔心三個影像模型放不下。</td><td>三個模型同時常駐只用 742 MiB；每張照片平均 250 ms（P95 311 ms）。</td><td>不是問題，SPEC 可以刪掉載入與釋放的備案。</td></tr><tr><td><span class="badge ok">可行</span></td><td><b>六個畫面、八個工具、兩個 Skill、核准流程、金鑰加密</b><div class="muted">SPEC 6、7、8</div></td><td>—</td><td>全部對接真實後端，步驟 1–9 都通過獨立審查；pytest 46/46 通過；金鑰 0 外洩。</td><td>架構與工程面可行，計畫書可以把它列為已驗證成果。</td></tr></tbody></table></div>
+
+<h2 id="s5">5. SPEC 修訂清單（依優先度）</h2>
+<div class="card"><ol>
+<li><b>5.1／5.7／9.3 重新定義零件定位與工單比對的目標。</b>寫明可接受的召回率與比對正確率，並以「永遠猜不符」的基準率為比較對象。在目前的 OWL-ViT 通用詞做法下，這個目標達不到，需要換方法或降級功能（見第 6 節）。</li>
+<li><b>5.3／9.2 樣本與現場前處理一致。</b>匯入樣本時也要依前景緊密裁切，再補成正方形。刪掉「樣本本來就是黑色背景，所以一致」這句錯誤假設。（OQ-025）</li>
+<li><b>5.1 包含抑制補上反向規則。</b>低分大框包住已檢出的高分小框時，也要丟掉；整張圖大小的退化框（面積 ≥ 85%）要過濾；範例圖要先去黑邊；確認分數要寫入紀錄。（OQ-026、stage-10-r3 #1）</li>
+<li><b>5.4 門檻規則補完。</b>訂出單張樣本的預設門檻、門檻上限 0.90、重複樣本去重。新類別判定建議加上第一名與第二名的差距條件，並訂出沒看過零件的目標偵出率。</li>
+<li><b>1.3「每類只需少量樣本」改為每類至少 3–5 張。</b>新類別核准時若樣本不足，標示為「暫定類別」。</li>
+<li><b>6.2 跨工具停用。</b>工具內部若用到另一個工具的服務，那個工具停用時也要阻斷，包括沿用檢驗上既有工單的情況。（stage-10-r3 #5）</li>
+<li><b>2／2.1 套件與部署。</b>寫明從 GitHub 固定 commit 安裝 disesfgewu-agent，並允許同程序 MCP 橋接加非同步核准。本機 Ollama 改列為對照組，或把驅動升級列為前置條件。（OQ-003、017、018、019）</li>
+<li><b>2／7.8／8.9 雲端服務。</b>Google 從第一版的文字比對來源移除；Google 和 NVIDIA 的工具呼叫能力可以標為「未確認」。（OQ-022–024）</li>
+<li><b>4 資料表數量</b>改為「19 張固定表＋每個影像模型 3 張向量表（第一版 25 張）」。7 節補上 <code>/api/health</code> 和 <code>?poll=1</code>。8.6「全部」分頁數字與示意稿擇一。（OQ-002、005、021）</li>
+<li><b>0.3／10／12 驗收與審查。</b>完成定義納入 T18–T21；測試改用獨立的資料庫與日誌；允許替代審查模型；全新環境安裝要有獨立驗證步驟。（OQ-006）</li>
+</ol></div>
+
+<h2 id="s6">6. 給最終計畫書的建議（審查者意見）</h2>
+<div class="card">
+<p class="muted">以下是我根據數據提出的方向，需要由專案負責人決定。</p>
+<ol>
+<li><b>重新定位主張。</b>把計畫書的主軸從「自動點交工單」改成「單件辨識與相似檢索的對話式助理，加上人工確認的點交輔助」。這部分有實測數字支撐（97.3%／89–95%），而且整個系統架構都已驗證。</li>
+<li><b>零件定位要做方法決策。</b>擇一寫進計畫書：
+ <ul><li>(a) <b>維持不訓練</b>：改用拍攝規範，例如單色托盤、零件不重疊、分格擺放，並用前景分割（例如 MobileSAM 自動遮罩或背景差分）取代 OWL-ViT 通用詞找零件。</li>
+ <li>(b) <b>放寬「不訓練」</b>：允許微調偵測器。這會改動 SPEC 0.2 的範圍，要說明資料與時間成本。</li>
+ <li>(c) <b>維持現狀</b>：如實把工單比對列為已知限制，只做展示用途。</li></ul></li>
+<li><b>新類別發現一律人工確認。</b>系統只負責提示「可能是新零件」，並把「沒看過的零件偵出率」列為後續研究指標。</li>
+<li><b>對話模型以雲端為主。</b>本機小模型列為對照實驗，並補上完整 40 題助理評測（目前只有 5 題）。</li>
+<li><b>評測要重跑。</b>修正前處理與門檻後重新執行 <code>run_eval.py</code>，計畫書引用新的數字，並附上與舊數字的對照。</li>
+</ol></div>
+
+<h2 id="s6b">6-B. 已決定：採用方案 (b)，放寬「不訓練」（2026-12-03）</h2>
+<div class="card verdict" style="border-left-color:var(--c1)">
+<p><b>原則：只訓練「零件在哪裡」，不訓練「零件是哪一類」。</b>偵測器只學一個類別「零件」（與類別無關），分類、新類別發現、核准建類照舊以 DINOv2 特徵比對完成。這樣新增類別仍然不必重新訓練，SPEC 1.3、1.4 的核心設計不變。</p></div>
+<div class="grid2">
+<div class="card"><h3>要訓練什麼</h3>
+<ul>
+<li><b>目標：</b>取代 OWL-ViT 通用詞找零件（find_mode=all），輸出每個零件一個框。MobileSAM、DINOv2 和後續流程都不動。</li>
+<li><b>候選模型（授權要確認）：</b>
+ <ul><li>torchvision Faster R-CNN（MobileNetV3／ResNet50-FPN，BSD 授權）</li>
+ <li>transformers 的 RT-DETR（Apache 2.0）</li>
+ <li>直接微調 OWL-ViT（Apache 2.0，但較吃記憶體）</li></ul>
+ Ultralytics YOLO 是 AGPL-3.0，如果計畫要開源或商用，要先評估授權。</li>
+<li><b>硬體：</b>GTX 1060 6 GB 加上 torch 2.5.1／cu121，小型偵測器搭配小批次、混合精度應該能訓練，但實際可行性與所需時間要先試跑一輪才能確定。</li>
+</ul></div>
+<div class="card"><h3>訓練資料與避免洩漏</h3>
+<ul>
+<li><b>可用來源：</b>
+ <ul><li>T-LESS 的 BOP 合成訓練集 <code>train_pbr</code>（有框與遮罩標註，要另外下載）</li>
+ <li><code>train_primesense</code> 的單件黑底影像，貼到背景上合成多零件場景</li></ul></li>
+<li><b>不可使用：</b><code>test_primesense</code> 的 20 個場景都保留給評測，維持調整用 5／報告用 15 的切分與 seed 42。</li>
+<li><b>沒看過的零件：</b>偵測器的訓練資料是否包含那 6 種零件，要事先決定並寫明。建議排除，用來檢驗偵測器能不能找到沒學過的零件，這正是新類別發現所需要的能力。</li>
+</ul></div>
+</div>
+<div class="card"><h3>SPEC 與計畫書需要連動修改</h3>
+<ol>
+<li><b>0.2 範圍、0.1 規則 2：</b>「不訓練任何模型」改成「只訓練與類別無關的零件偵測器；分類與新類別不訓練」。</li>
+<li><b>2 技術選型：</b>新增偵測器、訓練框架與授權。OWL-ViT 保留為對照組，或作為「找和範例一樣的」的備援。</li>
+<li><b>3.1 目錄：</b>新增訓練程式、資料準備程式、權重存放位置與版本紀錄（含資料清單、超參數、seed）。</li>
+<li><b>5.1 找零件：</b>「找全部」改用偵測器。「找指定類別」與「找和範例一樣的」可以簡化成「偵測器找全部，再用 DINOv2 與範例或類別代表特徵比對」，不必再依賴 OWL-ViT 範例查詢。這同時處理 T16 的群組大框問題。</li>
+<li><b>9 資料與評測：</b>新增訓練資料下載與合成步驟。9.3 增加「偵測器 vs OWL-ViT」的召回率與精確率對照，以及沒學過零件的召回率。</li>
+<li><b>11.1 建置順序：</b>在步驟 3 之後插入「偵測器訓練與驗證」，完成標準要設定具體門檻（例如報告用場景的定位召回率目標）。</li>
+<li><b>成功指標（建議寫進計畫書）：</b>報告用場景的工單比對正確率要明顯高於 70% 基準率；定位召回率從 30% 提升到具體目標值；新類別偵出率另外列出。</li>
+</ol>
+<p class="muted">注意：偵測器能改善「找得到」，但改善不了新類別發現（29%）的判定問題。第 5 節第 4 項的門檻與差距規則仍需要修訂。</p></div>
+
+<h2 id="s7">7. 未結項目與審查者額外發現</h2>
+<div class="card"><ul>
+<li><b>步驟 10 尚未通過：</b>r4 修補需要在資料庫可連線時重跑 pytest、T10／T16 重測，再交獨立審查。之後還要執行 <code>stage-final.md</code> 全規格總審查。</li>
+<li><b>T16 的報告說法要修正：</b><code>summary.md</code>、OQ-026、REC-025 原本寫「緊密框出 3 個」，但真值只有 1 個。審查已指出這不能算成功，計畫書不可引用為成功案例。</li>
+<li><b>評測數字是舊的：</b><code>eval_results.json</code> 產生於 12-02 16:20，早於 r2–r4 的前處理、門檻上限與群組框修正，不代表目前程式碼的表現。</li>
+<li><b>「資料庫前後一致」只比了筆數：</b>審查者指出，26 張表的筆數相同，不代表內容完全相同。</li>
+<li><b>「乾淨環境啟動」只驗證了重新啟動：</b>沒有在空白機器上重新下載資料集與權重。</li>
+<li><b>題目脈絡：</b><code>docs/RESEARCH-SUMMARY.md</code> 是先前 EvoSkill-MCP 研究線（MVTec LOCO 瑕疵判讀）的總整理，與本版 T-LESS 零件檢驗是不同的資料與題目。寫計畫書時要注意兩者的數字不能混用。</li>
+</ul></div>
+
+<h2 id="s8">8. 實機截圖（步驟 10 r3）</h2>
+<div class="gallery"><figure><img src="img/t16.png" alt="以類別 30 的樣本找零件：藍色大框（823）把整組零件框在一起，又和單一零件框（821）同時被判為已知，結果重複計數。這是連續 3 輪不通過的項目。" loading="lazy"><figcaption><b>T16</b>　以類別 30 的樣本找零件：藍色大框（823）把整組零件框在一起，又和單一零件框（821）同時被判為已知，結果重複計數。這是連續 3 輪不通過的項目。</figcaption></figure><figure><img src="img/t01.png" alt="已知零件詢問類別（改用零件 29，因為零件 01 受裁切尺度落差影響被誤判）" loading="lazy"><figcaption><b>T01</b>　已知零件詢問類別（改用零件 29，因為零件 01 受裁切尺度落差影響被誤判）</figcaption></figure><figure><img src="img/t05.png" alt="核准新類別後，同一零件的相鄰角度再次上傳，歸入新類別（相似度 0.988）" loading="lazy"><figcaption><b>T05</b>　核准新類別後，同一零件的相鄰角度再次上傳，歸入新類別（相似度 0.988）</figcaption></figure><figure><img src="img/t10.png" alt="停用工具後提問：助理說明無法執行" loading="lazy"><figcaption><b>T10</b>　停用工具後提問：助理說明無法執行</figcaption></figure><figure><img src="img/t13.png" alt="切換對話模型後提問" loading="lazy"><figcaption><b>T13</b>　切換對話模型後提問</figcaption></figure><figure><img src="img/t18.png" alt="刪除樣本後重算代表特徵" loading="lazy"><figcaption><b>T18</b>　刪除樣本後重算代表特徵</figcaption></figure><figure><img src="img/t20.png" alt="刪除對話，檢驗與執行紀錄保留" loading="lazy"><figcaption><b>T20</b>　刪除對話，檢驗與執行紀錄保留</figcaption></figure></div>
+<p class="muted">全部 23 張截圖在 <code>docs/evidence/screenshots/</code>；日誌與 SHA-256 在 <code>docs/evidence/</code> 和 <code>docs/summary.md</code> 第 5 節。</p>
+
+</main></body></html>

@@ -1,0 +1,109 @@
+"""檢驗紀錄與報表下載路由（SPEC 7.5）。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import FileResponse
+from pydantic import field_validator
+from app.errors import AppError
+from pydantic import BaseModel, StrictInt
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db.session import get_db
+from app.services.chat_inspections import find_same_in_inspection_service, get_inspection_detail_service
+from app.services.inspection_confirm import confirm_inspection_service
+from app.services.reports import (
+    generate_report_service,
+    get_inspections_summary_service,
+    list_inspections_service,
+)
+
+router = APIRouter(prefix="/api", tags=["inspections"])
+
+
+class ConfirmInspectionBody(BaseModel):
+    confirmed_counts: dict[str, StrictInt] | None = None
+    confirmed_note: str | None = None
+
+    @field_validator("confirmed_counts", mode="before")
+    @classmethod
+    def validate_counts(cls, value):
+        if value is not None and (not isinstance(value, dict) or any(type(v) is not int for v in value.values())):
+            raise AppError("invalid_confirmed_counts", "各類別數量請填寫零或正整數。")
+        return value
+
+
+class FindSameBody(BaseModel):
+    detection_id: int
+
+
+@router.get("/inspections/summary")
+def get_inspections_summary(
+    period: str = Query("today"),
+    start_date: str | None = Query(None),
+    end_date: str | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_inspections_summary_service(
+        db, period=period, start_date=start_date, end_date=end_date
+    )
+
+
+@router.get("/inspections")
+def list_inspections(
+    period: str = Query("today"),
+    start_date: str | None = Query(None),
+    end_date: str | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    return list_inspections_service(
+        db,
+        period=period,
+        start_date=start_date,
+        end_date=end_date,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/reports")
+def download_report(
+    period: str = Query("today"),
+    start_date: str | None = Query(None),
+    end_date: str | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    result = generate_report_service(
+        db, period=period, start_date=start_date, end_date=end_date
+    )
+    out_file = get_settings().data_path / result["file_path"]
+    return FileResponse(
+        out_file,
+        media_type="text/csv; charset=utf-8",
+        filename=result["filename"],
+    )
+
+
+@router.get("/inspections/{inspection_id}")
+def get_inspection_detail(
+    inspection_id: int,
+    db: Session = Depends(get_db),
+):
+    return get_inspection_detail_service(db, inspection_id)
+
+
+@router.post("/inspections/{inspection_id}/find-same")
+def find_same_parts(
+    inspection_id: int,
+    body: FindSameBody,
+    db: Session = Depends(get_db),
+):
+    return find_same_in_inspection_service(db, inspection_id, body.detection_id)
+
+
+@router.post("/inspections/{inspection_id}/confirm")
+def confirm_inspection(inspection_id: int, body: ConfirmInspectionBody, db: Session = Depends(get_db)):
+    return confirm_inspection_service(db, inspection_id, body.confirmed_counts, body.confirmed_note)

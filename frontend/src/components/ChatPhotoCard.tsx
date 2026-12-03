@@ -1,0 +1,179 @@
+import { useState } from "react";
+import { confirmInspection } from "../api/inspections";
+import { ApiClientError } from "../api/client";
+import { InspectionDetailResponse } from "../api/chat";
+import { PageKey, ZH_TW } from "../i18n/zh-TW";
+
+interface ChatPhotoCardProps {
+  inspection: InspectionDetailResponse;
+  selectedDetectionId: number | null;
+  matchedDetectionIds: number[] | null;
+  extraMatchedBoxes: [number, number, number, number][];
+  matchedCount: number | null;
+  findingSame: boolean;
+  onSelectDetection: (detectionId: number) => void;
+  onFindSame: () => void;
+  onClearSelection: () => void;
+  onNavigatePage: (page: PageKey) => void;
+}
+
+export function ChatPhotoCard({
+  inspection,
+  selectedDetectionId,
+  matchedDetectionIds,
+  extraMatchedBoxes,
+  matchedCount,
+  findingSame,
+  onSelectDetection,
+  onFindSame,
+  onClearSelection,
+  onNavigatePage,
+}: ChatPhotoCardProps) {
+  const copy = ZH_TW.chatPage;
+  const [confirmedIds, setConfirmedIds] = useState<Set<number>>(new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const confirmed = Boolean(inspection.confirmed_at) || confirmedIds.has(inspection.inspection_id);
+  async function confirm() {
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      const id = inspection.inspection_id;
+      await confirmInspection(id);
+      setConfirmedIds((prev) => new Set([...prev, id]));
+    } catch (err) {
+      setConfirmError(err instanceof ApiClientError ? err.message : ZH_TW.errors.networkMessage);
+    } finally { setConfirming(false); }
+  }
+  const imgW = Math.max(1, inspection.image_width);
+  const imgH = Math.max(1, inspection.image_height);
+  const viewBox = `0 0 ${imgW} ${imgH}`;
+
+  return (
+    <section className="glass" aria-label={copy.formatFoundPartsTitle(inspection.detections.length)}>
+      <div className="photo-card-head">
+        <h2 className="card-title">
+          {copy.formatFoundPartsTitle(inspection.detections.length)}
+        </h2>
+        <button
+          type="button"
+          className="photo-link-btn"
+          onClick={() => onNavigatePage("classes")}
+        >
+          {copy.viewClassesLink}
+        </button>
+      </div>
+
+      <div className="photo-stage">
+        <img
+          src={inspection.image_url}
+          alt={copy.formatFoundPartsTitle(inspection.detections.length)}
+          className="photo-stage-img"
+        />
+        <svg className="photo-overlay" viewBox={viewBox}>
+          {inspection.detections.map((det) => {
+            const [bx, by, bw, bh] = det.bbox;
+            const isMatched = matchedDetectionIds?.includes(det.detection_id) ?? false;
+            const isSel = selectedDetectionId === det.detection_id;
+            const isUnseen = det.decision !== "known" || det.class_id === null;
+            const rectKind = isMatched
+              ? "bbox-rect-match"
+              : isUnseen
+              ? "bbox-rect-unseen"
+              : "bbox-rect-known";
+            const tagKind = isMatched
+              ? "bbox-tag-bg-match"
+              : isUnseen
+              ? "bbox-tag-bg-unseen"
+              : "bbox-tag-bg-known";
+            const label =
+              det.decision === "known" && det.class_id !== null
+                ? String(det.class_id)
+                : "?";
+            const tagW = Math.max(24, label.length * 10 + 12);
+            const tagY = by >= 22 ? by - 22 : by + 2;
+
+            return (
+              <g
+                key={det.detection_id}
+                role="button"
+                tabIndex={0}
+                className="bbox-group"
+                aria-pressed={isSel}
+                aria-label={copy.formatDetectionAria(det.class_id, det.decision, isMatched)}
+                onClick={() => onSelectDetection(det.detection_id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectDetection(det.detection_id);
+                  }
+                }}
+              >
+                <rect
+                  x={bx}
+                  y={by}
+                  width={bw}
+                  height={bh}
+                  rx={4}
+                  className={`bbox-rect ${rectKind} ${isSel ? "bbox-rect-sel" : ""}`}
+                />
+                <rect x={bx} y={tagY} width={tagW} height={20} rx={5} className={tagKind} />
+                <text x={bx + 6} y={tagY + 14} className="bbox-tag-text">
+                  {label}
+                </text>
+              </g>
+            );
+          })}
+          {extraMatchedBoxes.map((box, idx) => (
+            <rect
+              key={`extra-match-${idx}`}
+              x={box[0]}
+              y={box[1]}
+              width={box[2]}
+              height={box[3]}
+              rx={4}
+              className="bbox-rect bbox-rect-match"
+            />
+          ))}
+        </svg>
+      </div>
+
+      {(inspection.detections.some((det) => det.find_mode === "example" || det.find_mode === "class") || extraMatchedBoxes.length > 0 || matchedCount !== null) ?
+        <p className="search-candidate-tip" role="status">{copy.candidateSearchTip}</p> : null}
+      <p className="photo-caption">{copy.photoSectionHint}</p>
+      <div className="photo-confirm-bar">
+        {confirmed ? <span className="pill pill-success">{copy.confirmed}</span> :
+          <button type="button" className="btn-primary" disabled={confirming} onClick={() => void confirm()}>
+            {confirming ? copy.confirmingInspection : copy.confirmInspection}
+          </button>}
+        {confirmError ? <p role="alert">{confirmError}</p> : null}
+      </div>
+
+      {selectedDetectionId !== null ? (
+        <div className="photo-pick-bar" aria-live="polite">
+          <span className="photo-pick-text">
+            {matchedDetectionIds !== null
+              ? copy.formatMatchedText(matchedCount ?? matchedDetectionIds.length)
+              : copy.selectedExampleText}
+          </span>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={findingSame}
+            onClick={onFindSame}
+          >
+            {findingSame ? copy.findingSameBtn : copy.findSameBtn}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={findingSame}
+            onClick={onClearSelection}
+          >
+            {copy.cancelBtn}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

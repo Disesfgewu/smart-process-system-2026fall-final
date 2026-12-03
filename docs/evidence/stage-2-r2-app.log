@@ -1,0 +1,978 @@
+2026-12-02 22:33:20.078 | INFO | - | [db insert tool_setting]: input={pk='locate_parts'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.082 | INFO | - | [db insert tool_setting]: input={pk='classify_parts'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.085 | INFO | - | [db insert tool_setting]: input={pk='find_similar'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.088 | INFO | - | [db insert tool_setting]: input={pk='get_expected_list'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.090 | INFO | - | [db insert tool_setting]: input={pk='generate_report'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.093 | INFO | - | [db insert tool_setting]: input={pk='query_tool_calls'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.095 | INFO | - | [db insert tool_setting]: input={pk='propose_class'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.097 | INFO | - | [db insert tool_setting]: input={pk='add_sample'}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.108 | INFO | - | [db insert model]: input={pk=1}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.111 | INFO | - | [db insert model]: input={pk=2}, output={status='ok'}, elapsed=0ms
+2026-12-02 22:33:20.123 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 22:33:20.124 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 22:33:31.497 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured='[REDACTED]', anthropic_env_configured=True, ... (+3 keys)}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 22:33:31.506 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=8.2ms
+2026-12-02 22:33:31.509 | INFO | a9ba027b | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 22:33:31.520 | INFO | a9ba027b | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=11.3ms
+2026-12-02 22:33:31.524 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 22:34:27.578 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 22:34:27.579 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 22:34:38.013 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 22:34:38.022 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=7.9ms
+2026-12-02 22:34:38.025 | INFO | 02ac8b54 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 22:34:38.034 | INFO | 02ac8b54 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=9.2ms
+2026-12-02 22:34:38.037 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 22:35:11.691 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 22:35:12.163 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=470.6ms
+2026-12-02 22:35:12.548 | INFO | 6ddc34c5 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 22:35:12.558 | INFO | 6ddc34c5 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=10.0ms
+2026-12-02 22:35:12.618 | INFO | bdc888be | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 22:35:12.622 | INFO | bdc888be | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=4.6ms
+2026-12-02 22:35:16.458 | INFO | 12cc8152 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 22:35:16.464 | INFO | 12cc8152 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=6.3ms
+2026-12-02 22:35:17.048 | INFO | b75e4e5d | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 22:35:17.053 | INFO | b75e4e5d | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=5.5ms
+2026-12-02 23:05:04.025 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 23:05:04.025 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 23:05:14.310 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 23:05:14.318 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=7.6ms
+2026-12-02 23:05:14.321 | INFO | 2eb55740 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:05:14.330 | INFO | 2eb55740 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=9.0ms
+2026-12-02 23:05:14.333 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 23:11:11.506 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 23:11:11.506 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 23:11:20.634 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 23:11:20.643 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=7.5ms
+2026-12-02 23:11:20.646 | INFO | 97a53f0a | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:11:20.655 | INFO | 97a53f0a | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=9.8ms
+2026-12-02 23:11:20.660 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 23:11:32.507 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 23:11:32.906 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=397.8ms
+2026-12-02 23:11:33.435 | INFO | cf8e5216 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:11:33.445 | INFO | cf8e5216 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=9.7ms
+2026-12-02 23:11:33.506 | INFO | 1a83005d | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:11:33.510 | INFO | 1a83005d | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=4.5ms
+2026-12-02 23:11:36.702 | INFO | 08675de2 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:11:36.706 | INFO | 08675de2 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=4.6ms
+2026-12-02 23:11:36.847 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 23:14:14.661 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 23:14:14.662 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 23:14:23.791 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 23:14:23.801 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=8.5ms
+2026-12-02 23:14:23.804 | INFO | 734a2588 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:14:23.814 | INFO | 734a2588 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=10.4ms
+2026-12-02 23:14:23.818 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 23:49:33.377 | INFO | job-import-tless | [job.import_tless.start]: input={data_dir='/mnt/c/Users/martin/smart-process-system-2026fall-final/data'}, output={seed=42}, elapsed=0ms
+2026-12-02 23:49:36.494 | INFO | job-import-tless | [vision.registry.load]: input={model='dinov2_vits14', device='cuda', before_vram={allocated_mib=0.0, reserved_mib=0.0, total_mib=6143.88}}, output={after_vram={allocated_mib=84.14, reserved_mib=110.0, total_mib=6143.88}}, elapsed=1570.5ms
+2026-12-02 23:49:37.781 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=2857.8ms
+2026-12-02 23:49:38.248 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=189.4ms
+2026-12-02 23:49:38.737 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=193.4ms
+2026-12-02 23:49:39.191 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=180.2ms
+2026-12-02 23:49:39.717 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=191.1ms
+2026-12-02 23:49:40.235 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=189.3ms
+2026-12-02 23:49:40.751 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=178.3ms
+2026-12-02 23:49:41.346 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=178.0ms
+2026-12-02 23:49:41.855 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=189.6ms
+2026-12-02 23:49:42.343 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.3ms
+2026-12-02 23:49:42.821 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.2ms
+2026-12-02 23:49:43.292 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.4ms
+2026-12-02 23:49:43.769 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.8ms
+2026-12-02 23:49:44.224 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=178.4ms
+2026-12-02 23:49:44.688 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.0ms
+2026-12-02 23:49:45.167 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.0ms
+2026-12-02 23:49:45.654 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.3ms
+2026-12-02 23:49:46.183 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=179.3ms
+2026-12-02 23:49:46.652 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.9ms
+2026-12-02 23:49:47.181 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=191.0ms
+2026-12-02 23:49:47.651 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.4ms
+2026-12-02 23:49:48.141 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=188.3ms
+2026-12-02 23:49:48.505 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.5ms
+2026-12-02 23:49:48.805 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.6ms
+2026-12-02 23:49:49.093 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.4ms
+2026-12-02 23:49:49.378 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.7ms
+2026-12-02 23:49:49.709 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=190.8ms
+2026-12-02 23:49:50.007 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.3ms
+2026-12-02 23:49:50.304 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.5ms
+2026-12-02 23:49:50.587 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.1ms
+2026-12-02 23:49:50.590 | INFO | job-import-tless | [job.import_tless.unseen_selected]: input={fixed=[2, 8, 18, 22]}, output={chosen_two=[28, 30], all_unseen=[2, 8, 18, 22, 28, 30]}, elapsed=0ms
+2026-12-02 23:49:50.872 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.8ms
+2026-12-02 23:49:51.186 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=180.1ms
+2026-12-02 23:49:51.497 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.0ms
+2026-12-02 23:49:51.829 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.4ms
+2026-12-02 23:49:52.173 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.0ms
+2026-12-02 23:49:52.530 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=177.8ms
+2026-12-02 23:49:52.876 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.7ms
+2026-12-02 23:49:53.251 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=194.1ms
+2026-12-02 23:49:53.567 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.7ms
+2026-12-02 23:49:53.892 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.9ms
+2026-12-02 23:49:54.210 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=191.7ms
+2026-12-02 23:49:54.538 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.7ms
+2026-12-02 23:49:54.847 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.8ms
+2026-12-02 23:49:55.168 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.8ms
+2026-12-02 23:49:55.520 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=190.7ms
+2026-12-02 23:49:55.834 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=180.4ms
+2026-12-02 23:49:56.172 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.1ms
+2026-12-02 23:49:56.507 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=188.5ms
+2026-12-02 23:49:56.875 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.9ms
+2026-12-02 23:49:57.195 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.7ms
+2026-12-02 23:49:57.516 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=177.3ms
+2026-12-02 23:49:57.843 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.4ms
+2026-12-02 23:49:58.201 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.7ms
+2026-12-02 23:49:58.540 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.8ms
+2026-12-02 23:50:16.891 | INFO | job-import-tless | [job.import_tless.start]: input={data_dir='/mnt/c/Users/martin/smart-process-system-2026fall-final/data'}, output={seed=42}, elapsed=0ms
+2026-12-02 23:50:19.429 | INFO | job-import-tless | [vision.registry.load]: input={model='dinov2_vits14', device='cuda', before_vram={allocated_mib=0.0, reserved_mib=0.0, total_mib=6143.88}}, output={after_vram={allocated_mib=84.14, reserved_mib=110.0, total_mib=6143.88}}, elapsed=2026.7ms
+2026-12-02 23:50:19.976 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=2574.5ms
+2026-12-02 23:50:20.253 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.5ms
+2026-12-02 23:50:20.528 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=188.1ms
+2026-12-02 23:50:20.800 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=188.2ms
+2026-12-02 23:50:21.110 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=190.3ms
+2026-12-02 23:50:21.414 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=190.2ms
+2026-12-02 23:50:21.740 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.0ms
+2026-12-02 23:50:22.107 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=199.4ms
+2026-12-02 23:50:49.286 | INFO | job-import-tless | [job.import_tless.start]: input={data_dir='/mnt/c/Users/martin/smart-process-system-2026fall-final/data'}, output={seed=42}, elapsed=0ms
+2026-12-02 23:50:50.421 | INFO | job-import-tless | [vision.registry.load]: input={model='dinov2_vits14', device='cuda', before_vram={allocated_mib=0.0, reserved_mib=0.0, total_mib=6143.88}}, output={after_vram={allocated_mib=84.14, reserved_mib=110.0, total_mib=6143.88}}, elapsed=647.7ms
+2026-12-02 23:50:50.973 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=1200.0ms
+2026-12-02 23:50:51.266 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=190.4ms
+2026-12-02 23:50:51.546 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.3ms
+2026-12-02 23:50:51.833 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=188.2ms
+2026-12-02 23:50:52.121 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.3ms
+2026-12-02 23:50:52.424 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.3ms
+2026-12-02 23:50:52.763 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.8ms
+2026-12-02 23:50:53.112 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.4ms
+2026-12-02 23:50:53.433 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=193.0ms
+2026-12-02 23:50:53.709 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.4ms
+2026-12-02 23:50:53.990 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.8ms
+2026-12-02 23:50:54.273 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.0ms
+2026-12-02 23:50:54.544 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.5ms
+2026-12-02 23:50:54.827 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.9ms
+2026-12-02 23:50:55.101 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.9ms
+2026-12-02 23:50:55.386 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=188.0ms
+2026-12-02 23:50:55.682 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.1ms
+2026-12-02 23:50:56.000 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.5ms
+2026-12-02 23:50:56.297 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=192.6ms
+2026-12-02 23:50:56.590 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=191.7ms
+2026-12-02 23:50:56.874 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.1ms
+2026-12-02 23:50:57.188 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=189.1ms
+2026-12-02 23:50:57.479 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.5ms
+2026-12-02 23:50:57.750 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.5ms
+2026-12-02 23:50:58.061 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.7ms
+2026-12-02 23:50:58.376 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.8ms
+2026-12-02 23:50:58.682 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=178.8ms
+2026-12-02 23:50:58.982 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.0ms
+2026-12-02 23:50:59.277 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.5ms
+2026-12-02 23:50:59.565 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=180.7ms
+2026-12-02 23:50:59.568 | INFO | job-import-tless | [job.import_tless.unseen_selected]: input={fixed=[2, 8, 18, 22]}, output={chosen_two=[28, 30], all_unseen=[2, 8, 18, 22, 28, 30]}, elapsed=0ms
+2026-12-02 23:50:59.841 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.8ms
+2026-12-02 23:51:00.166 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=189.1ms
+2026-12-02 23:51:00.478 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.6ms
+2026-12-02 23:51:00.826 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.1ms
+2026-12-02 23:51:01.167 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=189.0ms
+2026-12-02 23:51:01.541 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.9ms
+2026-12-02 23:51:01.919 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.8ms
+2026-12-02 23:51:02.249 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.1ms
+2026-12-02 23:51:02.577 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.2ms
+2026-12-02 23:51:02.904 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=186.3ms
+2026-12-02 23:51:03.225 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=188.3ms
+2026-12-02 23:51:03.540 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.9ms
+2026-12-02 23:51:03.852 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.5ms
+2026-12-02 23:51:04.198 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=191.9ms
+2026-12-02 23:51:04.554 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.5ms
+2026-12-02 23:51:04.869 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=182.2ms
+2026-12-02 23:51:05.195 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.3ms
+2026-12-02 23:51:05.549 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=181.9ms
+2026-12-02 23:51:05.890 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=187.0ms
+2026-12-02 23:51:06.229 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=193.2ms
+2026-12-02 23:51:06.583 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=191.9ms
+2026-12-02 23:51:06.918 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=185.3ms
+2026-12-02 23:51:07.267 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=183.0ms
+2026-12-02 23:51:07.623 | INFO | job-import-tless | [vision.embed.extract_embeddings]: input={count=24, model='dinov2_vits14'}, output={shape=(24, 384), dtype='float32'}, elapsed=184.2ms
+2026-12-02 23:51:08.488 | INFO | job-import-tless | [db insert part_class]: input={pk=25}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.489 | INFO | job-import-tless | [db insert sample_image]: input={pk=577}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.490 | INFO | job-import-tless | [db insert sample_image]: input={pk=578}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.491 | INFO | job-import-tless | [db insert sample_image]: input={pk=579}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.492 | INFO | job-import-tless | [db insert sample_image]: input={pk=580}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.492 | INFO | job-import-tless | [db insert sample_image]: input={pk=581}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.493 | INFO | job-import-tless | [db insert sample_image]: input={pk=582}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.494 | INFO | job-import-tless | [db insert sample_image]: input={pk=583}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.495 | INFO | job-import-tless | [db insert sample_image]: input={pk=584}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.495 | INFO | job-import-tless | [db insert sample_image]: input={pk=585}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.496 | INFO | job-import-tless | [db insert sample_image]: input={pk=586}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.497 | INFO | job-import-tless | [db insert sample_image]: input={pk=587}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.497 | INFO | job-import-tless | [db insert sample_image]: input={pk=588}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.498 | INFO | job-import-tless | [db insert sample_image]: input={pk=589}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.498 | INFO | job-import-tless | [db insert sample_image]: input={pk=590}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.499 | INFO | job-import-tless | [db insert sample_image]: input={pk=591}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.500 | INFO | job-import-tless | [db insert sample_image]: input={pk=592}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.501 | INFO | job-import-tless | [db insert sample_image]: input={pk=593}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.501 | INFO | job-import-tless | [db insert sample_image]: input={pk=594}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.502 | INFO | job-import-tless | [db insert sample_image]: input={pk=595}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.503 | INFO | job-import-tless | [db insert sample_image]: input={pk=596}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.504 | INFO | job-import-tless | [db insert sample_image]: input={pk=597}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.504 | INFO | job-import-tless | [db insert sample_image]: input={pk=598}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.505 | INFO | job-import-tless | [db insert sample_image]: input={pk=599}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.506 | INFO | job-import-tless | [db insert sample_image]: input={pk=600}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.506 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=25}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.507 | INFO | job-import-tless | [db insert part_class]: input={pk=26}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.508 | INFO | job-import-tless | [db insert sample_image]: input={pk=601}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.508 | INFO | job-import-tless | [db insert sample_image]: input={pk=602}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.509 | INFO | job-import-tless | [db insert sample_image]: input={pk=603}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.509 | INFO | job-import-tless | [db insert sample_image]: input={pk=604}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.510 | INFO | job-import-tless | [db insert sample_image]: input={pk=605}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.511 | INFO | job-import-tless | [db insert sample_image]: input={pk=606}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.511 | INFO | job-import-tless | [db insert sample_image]: input={pk=607}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.512 | INFO | job-import-tless | [db insert sample_image]: input={pk=608}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.512 | INFO | job-import-tless | [db insert sample_image]: input={pk=609}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.513 | INFO | job-import-tless | [db insert sample_image]: input={pk=610}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.514 | INFO | job-import-tless | [db insert sample_image]: input={pk=611}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.514 | INFO | job-import-tless | [db insert sample_image]: input={pk=612}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.515 | INFO | job-import-tless | [db insert sample_image]: input={pk=613}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.515 | INFO | job-import-tless | [db insert sample_image]: input={pk=614}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.516 | INFO | job-import-tless | [db insert sample_image]: input={pk=615}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.516 | INFO | job-import-tless | [db insert sample_image]: input={pk=616}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.517 | INFO | job-import-tless | [db insert sample_image]: input={pk=617}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.518 | INFO | job-import-tless | [db insert sample_image]: input={pk=618}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.518 | INFO | job-import-tless | [db insert sample_image]: input={pk=619}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.519 | INFO | job-import-tless | [db insert sample_image]: input={pk=620}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.520 | INFO | job-import-tless | [db insert sample_image]: input={pk=621}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.520 | INFO | job-import-tless | [db insert sample_image]: input={pk=622}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.521 | INFO | job-import-tless | [db insert sample_image]: input={pk=623}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.521 | INFO | job-import-tless | [db insert sample_image]: input={pk=624}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.522 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=26}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.523 | INFO | job-import-tless | [db insert part_class]: input={pk=27}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.524 | INFO | job-import-tless | [db insert sample_image]: input={pk=625}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.524 | INFO | job-import-tless | [db insert sample_image]: input={pk=626}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.525 | INFO | job-import-tless | [db insert sample_image]: input={pk=627}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.526 | INFO | job-import-tless | [db insert sample_image]: input={pk=628}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.526 | INFO | job-import-tless | [db insert sample_image]: input={pk=629}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.527 | INFO | job-import-tless | [db insert sample_image]: input={pk=630}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.527 | INFO | job-import-tless | [db insert sample_image]: input={pk=631}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.528 | INFO | job-import-tless | [db insert sample_image]: input={pk=632}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.529 | INFO | job-import-tless | [db insert sample_image]: input={pk=633}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.529 | INFO | job-import-tless | [db insert sample_image]: input={pk=634}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.530 | INFO | job-import-tless | [db insert sample_image]: input={pk=635}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.531 | INFO | job-import-tless | [db insert sample_image]: input={pk=636}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.531 | INFO | job-import-tless | [db insert sample_image]: input={pk=637}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.532 | INFO | job-import-tless | [db insert sample_image]: input={pk=638}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.532 | INFO | job-import-tless | [db insert sample_image]: input={pk=639}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.533 | INFO | job-import-tless | [db insert sample_image]: input={pk=640}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.534 | INFO | job-import-tless | [db insert sample_image]: input={pk=641}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.534 | INFO | job-import-tless | [db insert sample_image]: input={pk=642}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.535 | INFO | job-import-tless | [db insert sample_image]: input={pk=643}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.535 | INFO | job-import-tless | [db insert sample_image]: input={pk=644}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.536 | INFO | job-import-tless | [db insert sample_image]: input={pk=645}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.536 | INFO | job-import-tless | [db insert sample_image]: input={pk=646}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.537 | INFO | job-import-tless | [db insert sample_image]: input={pk=647}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.538 | INFO | job-import-tless | [db insert sample_image]: input={pk=648}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.538 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=27}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.539 | INFO | job-import-tless | [db insert part_class]: input={pk=28}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.540 | INFO | job-import-tless | [db insert sample_image]: input={pk=649}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.540 | INFO | job-import-tless | [db insert sample_image]: input={pk=650}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.541 | INFO | job-import-tless | [db insert sample_image]: input={pk=651}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.541 | INFO | job-import-tless | [db insert sample_image]: input={pk=652}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.542 | INFO | job-import-tless | [db insert sample_image]: input={pk=653}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.543 | INFO | job-import-tless | [db insert sample_image]: input={pk=654}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.543 | INFO | job-import-tless | [db insert sample_image]: input={pk=655}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.544 | INFO | job-import-tless | [db insert sample_image]: input={pk=656}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.544 | INFO | job-import-tless | [db insert sample_image]: input={pk=657}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.545 | INFO | job-import-tless | [db insert sample_image]: input={pk=658}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.546 | INFO | job-import-tless | [db insert sample_image]: input={pk=659}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.546 | INFO | job-import-tless | [db insert sample_image]: input={pk=660}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.547 | INFO | job-import-tless | [db insert sample_image]: input={pk=661}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.548 | INFO | job-import-tless | [db insert sample_image]: input={pk=662}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.548 | INFO | job-import-tless | [db insert sample_image]: input={pk=663}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.549 | INFO | job-import-tless | [db insert sample_image]: input={pk=664}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.549 | INFO | job-import-tless | [db insert sample_image]: input={pk=665}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.550 | INFO | job-import-tless | [db insert sample_image]: input={pk=666}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.550 | INFO | job-import-tless | [db insert sample_image]: input={pk=667}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.551 | INFO | job-import-tless | [db insert sample_image]: input={pk=668}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.552 | INFO | job-import-tless | [db insert sample_image]: input={pk=669}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.552 | INFO | job-import-tless | [db insert sample_image]: input={pk=670}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.553 | INFO | job-import-tless | [db insert sample_image]: input={pk=671}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.554 | INFO | job-import-tless | [db insert sample_image]: input={pk=672}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.554 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=28}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.555 | INFO | job-import-tless | [db insert part_class]: input={pk=29}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.555 | INFO | job-import-tless | [db insert sample_image]: input={pk=673}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.556 | INFO | job-import-tless | [db insert sample_image]: input={pk=674}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.557 | INFO | job-import-tless | [db insert sample_image]: input={pk=675}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.557 | INFO | job-import-tless | [db insert sample_image]: input={pk=676}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.558 | INFO | job-import-tless | [db insert sample_image]: input={pk=677}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.559 | INFO | job-import-tless | [db insert sample_image]: input={pk=678}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.559 | INFO | job-import-tless | [db insert sample_image]: input={pk=679}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.560 | INFO | job-import-tless | [db insert sample_image]: input={pk=680}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.560 | INFO | job-import-tless | [db insert sample_image]: input={pk=681}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.561 | INFO | job-import-tless | [db insert sample_image]: input={pk=682}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.561 | INFO | job-import-tless | [db insert sample_image]: input={pk=683}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.562 | INFO | job-import-tless | [db insert sample_image]: input={pk=684}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.563 | INFO | job-import-tless | [db insert sample_image]: input={pk=685}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.563 | INFO | job-import-tless | [db insert sample_image]: input={pk=686}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.564 | INFO | job-import-tless | [db insert sample_image]: input={pk=687}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.564 | INFO | job-import-tless | [db insert sample_image]: input={pk=688}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.565 | INFO | job-import-tless | [db insert sample_image]: input={pk=689}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.566 | INFO | job-import-tless | [db insert sample_image]: input={pk=690}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.566 | INFO | job-import-tless | [db insert sample_image]: input={pk=691}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.567 | INFO | job-import-tless | [db insert sample_image]: input={pk=692}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.568 | INFO | job-import-tless | [db insert sample_image]: input={pk=693}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.568 | INFO | job-import-tless | [db insert sample_image]: input={pk=694}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.569 | INFO | job-import-tless | [db insert sample_image]: input={pk=695}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.570 | INFO | job-import-tless | [db insert sample_image]: input={pk=696}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.571 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=29}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.571 | INFO | job-import-tless | [db insert part_class]: input={pk=30}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.572 | INFO | job-import-tless | [db insert sample_image]: input={pk=697}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.572 | INFO | job-import-tless | [db insert sample_image]: input={pk=698}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.573 | INFO | job-import-tless | [db insert sample_image]: input={pk=699}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.573 | INFO | job-import-tless | [db insert sample_image]: input={pk=700}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.574 | INFO | job-import-tless | [db insert sample_image]: input={pk=701}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.574 | INFO | job-import-tless | [db insert sample_image]: input={pk=702}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.575 | INFO | job-import-tless | [db insert sample_image]: input={pk=703}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.575 | INFO | job-import-tless | [db insert sample_image]: input={pk=704}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.576 | INFO | job-import-tless | [db insert sample_image]: input={pk=705}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.576 | INFO | job-import-tless | [db insert sample_image]: input={pk=706}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.577 | INFO | job-import-tless | [db insert sample_image]: input={pk=707}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.577 | INFO | job-import-tless | [db insert sample_image]: input={pk=708}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.578 | INFO | job-import-tless | [db insert sample_image]: input={pk=709}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.578 | INFO | job-import-tless | [db insert sample_image]: input={pk=710}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.579 | INFO | job-import-tless | [db insert sample_image]: input={pk=711}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.579 | INFO | job-import-tless | [db insert sample_image]: input={pk=712}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.580 | INFO | job-import-tless | [db insert sample_image]: input={pk=713}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.580 | INFO | job-import-tless | [db insert sample_image]: input={pk=714}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.581 | INFO | job-import-tless | [db insert sample_image]: input={pk=715}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.581 | INFO | job-import-tless | [db insert sample_image]: input={pk=716}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.582 | INFO | job-import-tless | [db insert sample_image]: input={pk=717}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.582 | INFO | job-import-tless | [db insert sample_image]: input={pk=718}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.583 | INFO | job-import-tless | [db insert sample_image]: input={pk=719}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.583 | INFO | job-import-tless | [db insert sample_image]: input={pk=720}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.584 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=30}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.584 | INFO | job-import-tless | [db insert part_class]: input={pk=31}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.585 | INFO | job-import-tless | [db insert sample_image]: input={pk=721}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.585 | INFO | job-import-tless | [db insert sample_image]: input={pk=722}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.586 | INFO | job-import-tless | [db insert sample_image]: input={pk=723}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.586 | INFO | job-import-tless | [db insert sample_image]: input={pk=724}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.587 | INFO | job-import-tless | [db insert sample_image]: input={pk=725}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.587 | INFO | job-import-tless | [db insert sample_image]: input={pk=726}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.588 | INFO | job-import-tless | [db insert sample_image]: input={pk=727}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.588 | INFO | job-import-tless | [db insert sample_image]: input={pk=728}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.588 | INFO | job-import-tless | [db insert sample_image]: input={pk=729}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.589 | INFO | job-import-tless | [db insert sample_image]: input={pk=730}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.589 | INFO | job-import-tless | [db insert sample_image]: input={pk=731}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.590 | INFO | job-import-tless | [db insert sample_image]: input={pk=732}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.590 | INFO | job-import-tless | [db insert sample_image]: input={pk=733}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.591 | INFO | job-import-tless | [db insert sample_image]: input={pk=734}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.591 | INFO | job-import-tless | [db insert sample_image]: input={pk=735}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.592 | INFO | job-import-tless | [db insert sample_image]: input={pk=736}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.592 | INFO | job-import-tless | [db insert sample_image]: input={pk=737}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.593 | INFO | job-import-tless | [db insert sample_image]: input={pk=738}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.593 | INFO | job-import-tless | [db insert sample_image]: input={pk=739}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.594 | INFO | job-import-tless | [db insert sample_image]: input={pk=740}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.594 | INFO | job-import-tless | [db insert sample_image]: input={pk=741}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.595 | INFO | job-import-tless | [db insert sample_image]: input={pk=742}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.595 | INFO | job-import-tless | [db insert sample_image]: input={pk=743}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.596 | INFO | job-import-tless | [db insert sample_image]: input={pk=744}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.596 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=31}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.597 | INFO | job-import-tless | [db insert part_class]: input={pk=32}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.598 | INFO | job-import-tless | [db insert sample_image]: input={pk=745}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.598 | INFO | job-import-tless | [db insert sample_image]: input={pk=746}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.599 | INFO | job-import-tless | [db insert sample_image]: input={pk=747}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.599 | INFO | job-import-tless | [db insert sample_image]: input={pk=748}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.600 | INFO | job-import-tless | [db insert sample_image]: input={pk=749}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.600 | INFO | job-import-tless | [db insert sample_image]: input={pk=750}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.601 | INFO | job-import-tless | [db insert sample_image]: input={pk=751}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.601 | INFO | job-import-tless | [db insert sample_image]: input={pk=752}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.602 | INFO | job-import-tless | [db insert sample_image]: input={pk=753}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.602 | INFO | job-import-tless | [db insert sample_image]: input={pk=754}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.603 | INFO | job-import-tless | [db insert sample_image]: input={pk=755}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.603 | INFO | job-import-tless | [db insert sample_image]: input={pk=756}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.604 | INFO | job-import-tless | [db insert sample_image]: input={pk=757}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.604 | INFO | job-import-tless | [db insert sample_image]: input={pk=758}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.605 | INFO | job-import-tless | [db insert sample_image]: input={pk=759}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.605 | INFO | job-import-tless | [db insert sample_image]: input={pk=760}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.606 | INFO | job-import-tless | [db insert sample_image]: input={pk=761}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.606 | INFO | job-import-tless | [db insert sample_image]: input={pk=762}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.607 | INFO | job-import-tless | [db insert sample_image]: input={pk=763}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.607 | INFO | job-import-tless | [db insert sample_image]: input={pk=764}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.608 | INFO | job-import-tless | [db insert sample_image]: input={pk=765}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.608 | INFO | job-import-tless | [db insert sample_image]: input={pk=766}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.609 | INFO | job-import-tless | [db insert sample_image]: input={pk=767}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.609 | INFO | job-import-tless | [db insert sample_image]: input={pk=768}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.610 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=32}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.610 | INFO | job-import-tless | [db insert part_class]: input={pk=33}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.611 | INFO | job-import-tless | [db insert sample_image]: input={pk=769}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.611 | INFO | job-import-tless | [db insert sample_image]: input={pk=770}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.612 | INFO | job-import-tless | [db insert sample_image]: input={pk=771}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.612 | INFO | job-import-tless | [db insert sample_image]: input={pk=772}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.613 | INFO | job-import-tless | [db insert sample_image]: input={pk=773}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.613 | INFO | job-import-tless | [db insert sample_image]: input={pk=774}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.614 | INFO | job-import-tless | [db insert sample_image]: input={pk=775}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.614 | INFO | job-import-tless | [db insert sample_image]: input={pk=776}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.615 | INFO | job-import-tless | [db insert sample_image]: input={pk=777}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.615 | INFO | job-import-tless | [db insert sample_image]: input={pk=778}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.615 | INFO | job-import-tless | [db insert sample_image]: input={pk=779}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.616 | INFO | job-import-tless | [db insert sample_image]: input={pk=780}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.616 | INFO | job-import-tless | [db insert sample_image]: input={pk=781}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.617 | INFO | job-import-tless | [db insert sample_image]: input={pk=782}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.617 | INFO | job-import-tless | [db insert sample_image]: input={pk=783}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.617 | INFO | job-import-tless | [db insert sample_image]: input={pk=784}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.618 | INFO | job-import-tless | [db insert sample_image]: input={pk=785}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.618 | INFO | job-import-tless | [db insert sample_image]: input={pk=786}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.619 | INFO | job-import-tless | [db insert sample_image]: input={pk=787}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.619 | INFO | job-import-tless | [db insert sample_image]: input={pk=788}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.620 | INFO | job-import-tless | [db insert sample_image]: input={pk=789}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.620 | INFO | job-import-tless | [db insert sample_image]: input={pk=790}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.621 | INFO | job-import-tless | [db insert sample_image]: input={pk=791}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.621 | INFO | job-import-tless | [db insert sample_image]: input={pk=792}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.622 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=33}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.622 | INFO | job-import-tless | [db insert part_class]: input={pk=34}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.623 | INFO | job-import-tless | [db insert sample_image]: input={pk=793}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.623 | INFO | job-import-tless | [db insert sample_image]: input={pk=794}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.624 | INFO | job-import-tless | [db insert sample_image]: input={pk=795}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.624 | INFO | job-import-tless | [db insert sample_image]: input={pk=796}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.625 | INFO | job-import-tless | [db insert sample_image]: input={pk=797}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.626 | INFO | job-import-tless | [db insert sample_image]: input={pk=798}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.626 | INFO | job-import-tless | [db insert sample_image]: input={pk=799}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.627 | INFO | job-import-tless | [db insert sample_image]: input={pk=800}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.627 | INFO | job-import-tless | [db insert sample_image]: input={pk=801}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.628 | INFO | job-import-tless | [db insert sample_image]: input={pk=802}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.629 | INFO | job-import-tless | [db insert sample_image]: input={pk=803}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.629 | INFO | job-import-tless | [db insert sample_image]: input={pk=804}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.630 | INFO | job-import-tless | [db insert sample_image]: input={pk=805}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.630 | INFO | job-import-tless | [db insert sample_image]: input={pk=806}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.631 | INFO | job-import-tless | [db insert sample_image]: input={pk=807}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.631 | INFO | job-import-tless | [db insert sample_image]: input={pk=808}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.632 | INFO | job-import-tless | [db insert sample_image]: input={pk=809}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.632 | INFO | job-import-tless | [db insert sample_image]: input={pk=810}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.633 | INFO | job-import-tless | [db insert sample_image]: input={pk=811}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.633 | INFO | job-import-tless | [db insert sample_image]: input={pk=812}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.633 | INFO | job-import-tless | [db insert sample_image]: input={pk=813}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.634 | INFO | job-import-tless | [db insert sample_image]: input={pk=814}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.634 | INFO | job-import-tless | [db insert sample_image]: input={pk=815}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.635 | INFO | job-import-tless | [db insert sample_image]: input={pk=816}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.635 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=34}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.636 | INFO | job-import-tless | [db insert part_class]: input={pk=35}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.636 | INFO | job-import-tless | [db insert sample_image]: input={pk=817}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.637 | INFO | job-import-tless | [db insert sample_image]: input={pk=818}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.637 | INFO | job-import-tless | [db insert sample_image]: input={pk=819}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.638 | INFO | job-import-tless | [db insert sample_image]: input={pk=820}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.638 | INFO | job-import-tless | [db insert sample_image]: input={pk=821}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.639 | INFO | job-import-tless | [db insert sample_image]: input={pk=822}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.639 | INFO | job-import-tless | [db insert sample_image]: input={pk=823}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.640 | INFO | job-import-tless | [db insert sample_image]: input={pk=824}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.641 | INFO | job-import-tless | [db insert sample_image]: input={pk=825}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.641 | INFO | job-import-tless | [db insert sample_image]: input={pk=826}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.642 | INFO | job-import-tless | [db insert sample_image]: input={pk=827}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.643 | INFO | job-import-tless | [db insert sample_image]: input={pk=828}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.643 | INFO | job-import-tless | [db insert sample_image]: input={pk=829}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.644 | INFO | job-import-tless | [db insert sample_image]: input={pk=830}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.644 | INFO | job-import-tless | [db insert sample_image]: input={pk=831}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.645 | INFO | job-import-tless | [db insert sample_image]: input={pk=832}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.645 | INFO | job-import-tless | [db insert sample_image]: input={pk=833}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.646 | INFO | job-import-tless | [db insert sample_image]: input={pk=834}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.647 | INFO | job-import-tless | [db insert sample_image]: input={pk=835}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.647 | INFO | job-import-tless | [db insert sample_image]: input={pk=836}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.648 | INFO | job-import-tless | [db insert sample_image]: input={pk=837}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.648 | INFO | job-import-tless | [db insert sample_image]: input={pk=838}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.649 | INFO | job-import-tless | [db insert sample_image]: input={pk=839}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.649 | INFO | job-import-tless | [db insert sample_image]: input={pk=840}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.650 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=35}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.650 | INFO | job-import-tless | [db insert part_class]: input={pk=36}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.651 | INFO | job-import-tless | [db insert sample_image]: input={pk=841}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.651 | INFO | job-import-tless | [db insert sample_image]: input={pk=842}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.652 | INFO | job-import-tless | [db insert sample_image]: input={pk=843}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.652 | INFO | job-import-tless | [db insert sample_image]: input={pk=844}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.652 | INFO | job-import-tless | [db insert sample_image]: input={pk=845}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.653 | INFO | job-import-tless | [db insert sample_image]: input={pk=846}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.653 | INFO | job-import-tless | [db insert sample_image]: input={pk=847}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.654 | INFO | job-import-tless | [db insert sample_image]: input={pk=848}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.654 | INFO | job-import-tless | [db insert sample_image]: input={pk=849}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.655 | INFO | job-import-tless | [db insert sample_image]: input={pk=850}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.655 | INFO | job-import-tless | [db insert sample_image]: input={pk=851}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.656 | INFO | job-import-tless | [db insert sample_image]: input={pk=852}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.656 | INFO | job-import-tless | [db insert sample_image]: input={pk=853}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.656 | INFO | job-import-tless | [db insert sample_image]: input={pk=854}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.657 | INFO | job-import-tless | [db insert sample_image]: input={pk=855}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.658 | INFO | job-import-tless | [db insert sample_image]: input={pk=856}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.658 | INFO | job-import-tless | [db insert sample_image]: input={pk=857}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.659 | INFO | job-import-tless | [db insert sample_image]: input={pk=858}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.660 | INFO | job-import-tless | [db insert sample_image]: input={pk=859}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.660 | INFO | job-import-tless | [db insert sample_image]: input={pk=860}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.661 | INFO | job-import-tless | [db insert sample_image]: input={pk=861}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.661 | INFO | job-import-tless | [db insert sample_image]: input={pk=862}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.662 | INFO | job-import-tless | [db insert sample_image]: input={pk=863}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.662 | INFO | job-import-tless | [db insert sample_image]: input={pk=864}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.663 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=36}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.664 | INFO | job-import-tless | [db insert part_class]: input={pk=37}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.664 | INFO | job-import-tless | [db insert sample_image]: input={pk=865}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.665 | INFO | job-import-tless | [db insert sample_image]: input={pk=866}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.665 | INFO | job-import-tless | [db insert sample_image]: input={pk=867}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.666 | INFO | job-import-tless | [db insert sample_image]: input={pk=868}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.667 | INFO | job-import-tless | [db insert sample_image]: input={pk=869}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.667 | INFO | job-import-tless | [db insert sample_image]: input={pk=870}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.668 | INFO | job-import-tless | [db insert sample_image]: input={pk=871}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.668 | INFO | job-import-tless | [db insert sample_image]: input={pk=872}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.669 | INFO | job-import-tless | [db insert sample_image]: input={pk=873}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.669 | INFO | job-import-tless | [db insert sample_image]: input={pk=874}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.670 | INFO | job-import-tless | [db insert sample_image]: input={pk=875}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.671 | INFO | job-import-tless | [db insert sample_image]: input={pk=876}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.672 | INFO | job-import-tless | [db insert sample_image]: input={pk=877}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.672 | INFO | job-import-tless | [db insert sample_image]: input={pk=878}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.673 | INFO | job-import-tless | [db insert sample_image]: input={pk=879}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.673 | INFO | job-import-tless | [db insert sample_image]: input={pk=880}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.674 | INFO | job-import-tless | [db insert sample_image]: input={pk=881}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.675 | INFO | job-import-tless | [db insert sample_image]: input={pk=882}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.675 | INFO | job-import-tless | [db insert sample_image]: input={pk=883}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.676 | INFO | job-import-tless | [db insert sample_image]: input={pk=884}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.676 | INFO | job-import-tless | [db insert sample_image]: input={pk=885}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.677 | INFO | job-import-tless | [db insert sample_image]: input={pk=886}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.678 | INFO | job-import-tless | [db insert sample_image]: input={pk=887}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.678 | INFO | job-import-tless | [db insert sample_image]: input={pk=888}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.679 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=37}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.679 | INFO | job-import-tless | [db insert part_class]: input={pk=38}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.680 | INFO | job-import-tless | [db insert sample_image]: input={pk=889}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.680 | INFO | job-import-tless | [db insert sample_image]: input={pk=890}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.681 | INFO | job-import-tless | [db insert sample_image]: input={pk=891}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.682 | INFO | job-import-tless | [db insert sample_image]: input={pk=892}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.682 | INFO | job-import-tless | [db insert sample_image]: input={pk=893}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.683 | INFO | job-import-tless | [db insert sample_image]: input={pk=894}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.683 | INFO | job-import-tless | [db insert sample_image]: input={pk=895}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.684 | INFO | job-import-tless | [db insert sample_image]: input={pk=896}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.684 | INFO | job-import-tless | [db insert sample_image]: input={pk=897}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.685 | INFO | job-import-tless | [db insert sample_image]: input={pk=898}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.686 | INFO | job-import-tless | [db insert sample_image]: input={pk=899}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.686 | INFO | job-import-tless | [db insert sample_image]: input={pk=900}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.687 | INFO | job-import-tless | [db insert sample_image]: input={pk=901}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.688 | INFO | job-import-tless | [db insert sample_image]: input={pk=902}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.688 | INFO | job-import-tless | [db insert sample_image]: input={pk=903}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.689 | INFO | job-import-tless | [db insert sample_image]: input={pk=904}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.690 | INFO | job-import-tless | [db insert sample_image]: input={pk=905}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.690 | INFO | job-import-tless | [db insert sample_image]: input={pk=906}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.691 | INFO | job-import-tless | [db insert sample_image]: input={pk=907}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.692 | INFO | job-import-tless | [db insert sample_image]: input={pk=908}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.692 | INFO | job-import-tless | [db insert sample_image]: input={pk=909}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.693 | INFO | job-import-tless | [db insert sample_image]: input={pk=910}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.693 | INFO | job-import-tless | [db insert sample_image]: input={pk=911}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.694 | INFO | job-import-tless | [db insert sample_image]: input={pk=912}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.694 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=38}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.695 | INFO | job-import-tless | [db insert part_class]: input={pk=39}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.696 | INFO | job-import-tless | [db insert sample_image]: input={pk=913}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.696 | INFO | job-import-tless | [db insert sample_image]: input={pk=914}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.697 | INFO | job-import-tless | [db insert sample_image]: input={pk=915}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.697 | INFO | job-import-tless | [db insert sample_image]: input={pk=916}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.698 | INFO | job-import-tless | [db insert sample_image]: input={pk=917}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.699 | INFO | job-import-tless | [db insert sample_image]: input={pk=918}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.699 | INFO | job-import-tless | [db insert sample_image]: input={pk=919}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.700 | INFO | job-import-tless | [db insert sample_image]: input={pk=920}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.700 | INFO | job-import-tless | [db insert sample_image]: input={pk=921}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.701 | INFO | job-import-tless | [db insert sample_image]: input={pk=922}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.702 | INFO | job-import-tless | [db insert sample_image]: input={pk=923}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.702 | INFO | job-import-tless | [db insert sample_image]: input={pk=924}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.703 | INFO | job-import-tless | [db insert sample_image]: input={pk=925}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.703 | INFO | job-import-tless | [db insert sample_image]: input={pk=926}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.704 | INFO | job-import-tless | [db insert sample_image]: input={pk=927}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.705 | INFO | job-import-tless | [db insert sample_image]: input={pk=928}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.705 | INFO | job-import-tless | [db insert sample_image]: input={pk=929}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.706 | INFO | job-import-tless | [db insert sample_image]: input={pk=930}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.706 | INFO | job-import-tless | [db insert sample_image]: input={pk=931}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.707 | INFO | job-import-tless | [db insert sample_image]: input={pk=932}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.707 | INFO | job-import-tless | [db insert sample_image]: input={pk=933}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.708 | INFO | job-import-tless | [db insert sample_image]: input={pk=934}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.708 | INFO | job-import-tless | [db insert sample_image]: input={pk=935}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.709 | INFO | job-import-tless | [db insert sample_image]: input={pk=936}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.710 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=39}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.710 | INFO | job-import-tless | [db insert part_class]: input={pk=40}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.711 | INFO | job-import-tless | [db insert sample_image]: input={pk=937}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.711 | INFO | job-import-tless | [db insert sample_image]: input={pk=938}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.712 | INFO | job-import-tless | [db insert sample_image]: input={pk=939}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.712 | INFO | job-import-tless | [db insert sample_image]: input={pk=940}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.713 | INFO | job-import-tless | [db insert sample_image]: input={pk=941}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.714 | INFO | job-import-tless | [db insert sample_image]: input={pk=942}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.714 | INFO | job-import-tless | [db insert sample_image]: input={pk=943}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.715 | INFO | job-import-tless | [db insert sample_image]: input={pk=944}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.715 | INFO | job-import-tless | [db insert sample_image]: input={pk=945}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.716 | INFO | job-import-tless | [db insert sample_image]: input={pk=946}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.716 | INFO | job-import-tless | [db insert sample_image]: input={pk=947}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.717 | INFO | job-import-tless | [db insert sample_image]: input={pk=948}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.718 | INFO | job-import-tless | [db insert sample_image]: input={pk=949}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.718 | INFO | job-import-tless | [db insert sample_image]: input={pk=950}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.719 | INFO | job-import-tless | [db insert sample_image]: input={pk=951}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.720 | INFO | job-import-tless | [db insert sample_image]: input={pk=952}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.720 | INFO | job-import-tless | [db insert sample_image]: input={pk=953}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.721 | INFO | job-import-tless | [db insert sample_image]: input={pk=954}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.721 | INFO | job-import-tless | [db insert sample_image]: input={pk=955}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.722 | INFO | job-import-tless | [db insert sample_image]: input={pk=956}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.722 | INFO | job-import-tless | [db insert sample_image]: input={pk=957}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.723 | INFO | job-import-tless | [db insert sample_image]: input={pk=958}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.724 | INFO | job-import-tless | [db insert sample_image]: input={pk=959}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.724 | INFO | job-import-tless | [db insert sample_image]: input={pk=960}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.725 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=40}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.725 | INFO | job-import-tless | [db insert part_class]: input={pk=41}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.726 | INFO | job-import-tless | [db insert sample_image]: input={pk=961}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.727 | INFO | job-import-tless | [db insert sample_image]: input={pk=962}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.727 | INFO | job-import-tless | [db insert sample_image]: input={pk=963}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.728 | INFO | job-import-tless | [db insert sample_image]: input={pk=964}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.728 | INFO | job-import-tless | [db insert sample_image]: input={pk=965}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.729 | INFO | job-import-tless | [db insert sample_image]: input={pk=966}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.729 | INFO | job-import-tless | [db insert sample_image]: input={pk=967}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.730 | INFO | job-import-tless | [db insert sample_image]: input={pk=968}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.731 | INFO | job-import-tless | [db insert sample_image]: input={pk=969}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.731 | INFO | job-import-tless | [db insert sample_image]: input={pk=970}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.732 | INFO | job-import-tless | [db insert sample_image]: input={pk=971}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.732 | INFO | job-import-tless | [db insert sample_image]: input={pk=972}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.733 | INFO | job-import-tless | [db insert sample_image]: input={pk=973}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.734 | INFO | job-import-tless | [db insert sample_image]: input={pk=974}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.734 | INFO | job-import-tless | [db insert sample_image]: input={pk=975}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.735 | INFO | job-import-tless | [db insert sample_image]: input={pk=976}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.735 | INFO | job-import-tless | [db insert sample_image]: input={pk=977}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.736 | INFO | job-import-tless | [db insert sample_image]: input={pk=978}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.736 | INFO | job-import-tless | [db insert sample_image]: input={pk=979}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.737 | INFO | job-import-tless | [db insert sample_image]: input={pk=980}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.737 | INFO | job-import-tless | [db insert sample_image]: input={pk=981}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.738 | INFO | job-import-tless | [db insert sample_image]: input={pk=982}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.739 | INFO | job-import-tless | [db insert sample_image]: input={pk=983}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.739 | INFO | job-import-tless | [db insert sample_image]: input={pk=984}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.740 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=41}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.740 | INFO | job-import-tless | [db insert part_class]: input={pk=42}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.741 | INFO | job-import-tless | [db insert sample_image]: input={pk=985}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.741 | INFO | job-import-tless | [db insert sample_image]: input={pk=986}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.742 | INFO | job-import-tless | [db insert sample_image]: input={pk=987}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.742 | INFO | job-import-tless | [db insert sample_image]: input={pk=988}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.743 | INFO | job-import-tless | [db insert sample_image]: input={pk=989}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.744 | INFO | job-import-tless | [db insert sample_image]: input={pk=990}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.744 | INFO | job-import-tless | [db insert sample_image]: input={pk=991}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.745 | INFO | job-import-tless | [db insert sample_image]: input={pk=992}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.745 | INFO | job-import-tless | [db insert sample_image]: input={pk=993}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.746 | INFO | job-import-tless | [db insert sample_image]: input={pk=994}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.746 | INFO | job-import-tless | [db insert sample_image]: input={pk=995}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.747 | INFO | job-import-tless | [db insert sample_image]: input={pk=996}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.748 | INFO | job-import-tless | [db insert sample_image]: input={pk=997}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.748 | INFO | job-import-tless | [db insert sample_image]: input={pk=998}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.749 | INFO | job-import-tless | [db insert sample_image]: input={pk=999}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.749 | INFO | job-import-tless | [db insert sample_image]: input={pk=1000}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.750 | INFO | job-import-tless | [db insert sample_image]: input={pk=1001}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.750 | INFO | job-import-tless | [db insert sample_image]: input={pk=1002}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.751 | INFO | job-import-tless | [db insert sample_image]: input={pk=1003}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.752 | INFO | job-import-tless | [db insert sample_image]: input={pk=1004}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.752 | INFO | job-import-tless | [db insert sample_image]: input={pk=1005}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.753 | INFO | job-import-tless | [db insert sample_image]: input={pk=1006}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.753 | INFO | job-import-tless | [db insert sample_image]: input={pk=1007}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.754 | INFO | job-import-tless | [db insert sample_image]: input={pk=1008}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.754 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=42}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.755 | INFO | job-import-tless | [db insert part_class]: input={pk=43}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.755 | INFO | job-import-tless | [db insert sample_image]: input={pk=1009}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.756 | INFO | job-import-tless | [db insert sample_image]: input={pk=1010}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.757 | INFO | job-import-tless | [db insert sample_image]: input={pk=1011}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.757 | INFO | job-import-tless | [db insert sample_image]: input={pk=1012}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.758 | INFO | job-import-tless | [db insert sample_image]: input={pk=1013}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.758 | INFO | job-import-tless | [db insert sample_image]: input={pk=1014}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.759 | INFO | job-import-tless | [db insert sample_image]: input={pk=1015}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.759 | INFO | job-import-tless | [db insert sample_image]: input={pk=1016}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.760 | INFO | job-import-tless | [db insert sample_image]: input={pk=1017}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.761 | INFO | job-import-tless | [db insert sample_image]: input={pk=1018}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.761 | INFO | job-import-tless | [db insert sample_image]: input={pk=1019}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.762 | INFO | job-import-tless | [db insert sample_image]: input={pk=1020}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.762 | INFO | job-import-tless | [db insert sample_image]: input={pk=1021}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.763 | INFO | job-import-tless | [db insert sample_image]: input={pk=1022}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.764 | INFO | job-import-tless | [db insert sample_image]: input={pk=1023}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.764 | INFO | job-import-tless | [db insert sample_image]: input={pk=1024}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.765 | INFO | job-import-tless | [db insert sample_image]: input={pk=1025}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.766 | INFO | job-import-tless | [db insert sample_image]: input={pk=1026}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.766 | INFO | job-import-tless | [db insert sample_image]: input={pk=1027}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.767 | INFO | job-import-tless | [db insert sample_image]: input={pk=1028}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.767 | INFO | job-import-tless | [db insert sample_image]: input={pk=1029}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.768 | INFO | job-import-tless | [db insert sample_image]: input={pk=1030}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.768 | INFO | job-import-tless | [db insert sample_image]: input={pk=1031}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.769 | INFO | job-import-tless | [db insert sample_image]: input={pk=1032}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.770 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=43}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.771 | INFO | job-import-tless | [db insert part_class]: input={pk=44}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.771 | INFO | job-import-tless | [db insert sample_image]: input={pk=1033}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.772 | INFO | job-import-tless | [db insert sample_image]: input={pk=1034}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.772 | INFO | job-import-tless | [db insert sample_image]: input={pk=1035}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.773 | INFO | job-import-tless | [db insert sample_image]: input={pk=1036}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.774 | INFO | job-import-tless | [db insert sample_image]: input={pk=1037}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.774 | INFO | job-import-tless | [db insert sample_image]: input={pk=1038}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.775 | INFO | job-import-tless | [db insert sample_image]: input={pk=1039}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.775 | INFO | job-import-tless | [db insert sample_image]: input={pk=1040}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.776 | INFO | job-import-tless | [db insert sample_image]: input={pk=1041}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.776 | INFO | job-import-tless | [db insert sample_image]: input={pk=1042}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.777 | INFO | job-import-tless | [db insert sample_image]: input={pk=1043}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.778 | INFO | job-import-tless | [db insert sample_image]: input={pk=1044}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.778 | INFO | job-import-tless | [db insert sample_image]: input={pk=1045}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.779 | INFO | job-import-tless | [db insert sample_image]: input={pk=1046}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.779 | INFO | job-import-tless | [db insert sample_image]: input={pk=1047}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.780 | INFO | job-import-tless | [db insert sample_image]: input={pk=1048}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.781 | INFO | job-import-tless | [db insert sample_image]: input={pk=1049}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.781 | INFO | job-import-tless | [db insert sample_image]: input={pk=1050}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.782 | INFO | job-import-tless | [db insert sample_image]: input={pk=1051}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.782 | INFO | job-import-tless | [db insert sample_image]: input={pk=1052}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.783 | INFO | job-import-tless | [db insert sample_image]: input={pk=1053}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.783 | INFO | job-import-tless | [db insert sample_image]: input={pk=1054}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.784 | INFO | job-import-tless | [db insert sample_image]: input={pk=1055}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.785 | INFO | job-import-tless | [db insert sample_image]: input={pk=1056}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.785 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=44}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.786 | INFO | job-import-tless | [db insert part_class]: input={pk=45}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.786 | INFO | job-import-tless | [db insert sample_image]: input={pk=1057}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.787 | INFO | job-import-tless | [db insert sample_image]: input={pk=1058}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.787 | INFO | job-import-tless | [db insert sample_image]: input={pk=1059}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.788 | INFO | job-import-tless | [db insert sample_image]: input={pk=1060}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.789 | INFO | job-import-tless | [db insert sample_image]: input={pk=1061}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.789 | INFO | job-import-tless | [db insert sample_image]: input={pk=1062}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.790 | INFO | job-import-tless | [db insert sample_image]: input={pk=1063}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.791 | INFO | job-import-tless | [db insert sample_image]: input={pk=1064}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.791 | INFO | job-import-tless | [db insert sample_image]: input={pk=1065}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.792 | INFO | job-import-tless | [db insert sample_image]: input={pk=1066}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.795 | INFO | job-import-tless | [db insert sample_image]: input={pk=1067}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.799 | INFO | job-import-tless | [db insert sample_image]: input={pk=1068}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.799 | INFO | job-import-tless | [db insert sample_image]: input={pk=1069}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.800 | INFO | job-import-tless | [db insert sample_image]: input={pk=1070}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.801 | INFO | job-import-tless | [db insert sample_image]: input={pk=1071}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.802 | INFO | job-import-tless | [db insert sample_image]: input={pk=1072}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.803 | INFO | job-import-tless | [db insert sample_image]: input={pk=1073}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.804 | INFO | job-import-tless | [db insert sample_image]: input={pk=1074}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.805 | INFO | job-import-tless | [db insert sample_image]: input={pk=1075}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.806 | INFO | job-import-tless | [db insert sample_image]: input={pk=1076}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.806 | INFO | job-import-tless | [db insert sample_image]: input={pk=1077}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.807 | INFO | job-import-tless | [db insert sample_image]: input={pk=1078}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.808 | INFO | job-import-tless | [db insert sample_image]: input={pk=1079}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.808 | INFO | job-import-tless | [db insert sample_image]: input={pk=1080}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.809 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=45}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.810 | INFO | job-import-tless | [db insert part_class]: input={pk=46}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.810 | INFO | job-import-tless | [db insert sample_image]: input={pk=1081}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.811 | INFO | job-import-tless | [db insert sample_image]: input={pk=1082}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.812 | INFO | job-import-tless | [db insert sample_image]: input={pk=1083}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.812 | INFO | job-import-tless | [db insert sample_image]: input={pk=1084}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.813 | INFO | job-import-tless | [db insert sample_image]: input={pk=1085}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.813 | INFO | job-import-tless | [db insert sample_image]: input={pk=1086}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.814 | INFO | job-import-tless | [db insert sample_image]: input={pk=1087}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.814 | INFO | job-import-tless | [db insert sample_image]: input={pk=1088}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.815 | INFO | job-import-tless | [db insert sample_image]: input={pk=1089}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.815 | INFO | job-import-tless | [db insert sample_image]: input={pk=1090}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.816 | INFO | job-import-tless | [db insert sample_image]: input={pk=1091}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.816 | INFO | job-import-tless | [db insert sample_image]: input={pk=1092}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.817 | INFO | job-import-tless | [db insert sample_image]: input={pk=1093}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.817 | INFO | job-import-tless | [db insert sample_image]: input={pk=1094}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.818 | INFO | job-import-tless | [db insert sample_image]: input={pk=1095}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.818 | INFO | job-import-tless | [db insert sample_image]: input={pk=1096}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.819 | INFO | job-import-tless | [db insert sample_image]: input={pk=1097}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.819 | INFO | job-import-tless | [db insert sample_image]: input={pk=1098}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.819 | INFO | job-import-tless | [db insert sample_image]: input={pk=1099}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.820 | INFO | job-import-tless | [db insert sample_image]: input={pk=1100}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.820 | INFO | job-import-tless | [db insert sample_image]: input={pk=1101}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.821 | INFO | job-import-tless | [db insert sample_image]: input={pk=1102}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.822 | INFO | job-import-tless | [db insert sample_image]: input={pk=1103}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.822 | INFO | job-import-tless | [db insert sample_image]: input={pk=1104}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.823 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=46}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.823 | INFO | job-import-tless | [db insert part_class]: input={pk=47}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.824 | INFO | job-import-tless | [db insert sample_image]: input={pk=1105}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.824 | INFO | job-import-tless | [db insert sample_image]: input={pk=1106}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.825 | INFO | job-import-tless | [db insert sample_image]: input={pk=1107}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.826 | INFO | job-import-tless | [db insert sample_image]: input={pk=1108}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.826 | INFO | job-import-tless | [db insert sample_image]: input={pk=1109}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.827 | INFO | job-import-tless | [db insert sample_image]: input={pk=1110}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.827 | INFO | job-import-tless | [db insert sample_image]: input={pk=1111}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.828 | INFO | job-import-tless | [db insert sample_image]: input={pk=1112}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.828 | INFO | job-import-tless | [db insert sample_image]: input={pk=1113}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.829 | INFO | job-import-tless | [db insert sample_image]: input={pk=1114}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.829 | INFO | job-import-tless | [db insert sample_image]: input={pk=1115}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.830 | INFO | job-import-tless | [db insert sample_image]: input={pk=1116}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.830 | INFO | job-import-tless | [db insert sample_image]: input={pk=1117}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.831 | INFO | job-import-tless | [db insert sample_image]: input={pk=1118}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.831 | INFO | job-import-tless | [db insert sample_image]: input={pk=1119}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.832 | INFO | job-import-tless | [db insert sample_image]: input={pk=1120}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.832 | INFO | job-import-tless | [db insert sample_image]: input={pk=1121}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.833 | INFO | job-import-tless | [db insert sample_image]: input={pk=1122}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.834 | INFO | job-import-tless | [db insert sample_image]: input={pk=1123}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.834 | INFO | job-import-tless | [db insert sample_image]: input={pk=1124}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.835 | INFO | job-import-tless | [db insert sample_image]: input={pk=1125}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.835 | INFO | job-import-tless | [db insert sample_image]: input={pk=1126}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.836 | INFO | job-import-tless | [db insert sample_image]: input={pk=1127}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.836 | INFO | job-import-tless | [db insert sample_image]: input={pk=1128}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.837 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=47}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.837 | INFO | job-import-tless | [db insert part_class]: input={pk=48}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.838 | INFO | job-import-tless | [db insert sample_image]: input={pk=1129}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.838 | INFO | job-import-tless | [db insert sample_image]: input={pk=1130}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.839 | INFO | job-import-tless | [db insert sample_image]: input={pk=1131}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.839 | INFO | job-import-tless | [db insert sample_image]: input={pk=1132}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.840 | INFO | job-import-tless | [db insert sample_image]: input={pk=1133}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.840 | INFO | job-import-tless | [db insert sample_image]: input={pk=1134}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.841 | INFO | job-import-tless | [db insert sample_image]: input={pk=1135}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.842 | INFO | job-import-tless | [db insert sample_image]: input={pk=1136}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.843 | INFO | job-import-tless | [db insert sample_image]: input={pk=1137}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.843 | INFO | job-import-tless | [db insert sample_image]: input={pk=1138}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.844 | INFO | job-import-tless | [db insert sample_image]: input={pk=1139}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.844 | INFO | job-import-tless | [db insert sample_image]: input={pk=1140}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.845 | INFO | job-import-tless | [db insert sample_image]: input={pk=1141}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.846 | INFO | job-import-tless | [db insert sample_image]: input={pk=1142}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.846 | INFO | job-import-tless | [db insert sample_image]: input={pk=1143}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.847 | INFO | job-import-tless | [db insert sample_image]: input={pk=1144}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.847 | INFO | job-import-tless | [db insert sample_image]: input={pk=1145}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.848 | INFO | job-import-tless | [db insert sample_image]: input={pk=1146}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.848 | INFO | job-import-tless | [db insert sample_image]: input={pk=1147}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.849 | INFO | job-import-tless | [db insert sample_image]: input={pk=1148}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.849 | INFO | job-import-tless | [db insert sample_image]: input={pk=1149}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.850 | INFO | job-import-tless | [db insert sample_image]: input={pk=1150}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.850 | INFO | job-import-tless | [db insert sample_image]: input={pk=1151}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.851 | INFO | job-import-tless | [db insert sample_image]: input={pk=1152}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.851 | INFO | job-import-tless | [db insert class_prototype_vits14]: input={pk=48}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.852 | INFO | job-import-tless | [db insert expected_list]: input={pk=2}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.852 | INFO | job-import-tless | [db insert expected_item]: input={pk='2:45'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.853 | INFO | job-import-tless | [db insert expected_item]: input={pk='2:48'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.853 | INFO | job-import-tless | [db insert expected_list]: input={pk=3}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.854 | INFO | job-import-tless | [db insert expected_item]: input={pk='3:28'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.855 | INFO | job-import-tless | [db insert expected_item]: input={pk='3:29'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.855 | INFO | job-import-tless | [db insert expected_item]: input={pk='3:30'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.856 | INFO | job-import-tless | [db insert expected_list]: input={pk=4}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.857 | INFO | job-import-tless | [db insert expected_item]: input={pk='4:28'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.857 | INFO | job-import-tless | [db insert expected_item]: input={pk='4:33'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.858 | INFO | job-import-tless | [db insert expected_item]: input={pk='4:34'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.858 | INFO | job-import-tless | [db insert expected_list]: input={pk=5}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.859 | INFO | job-import-tless | [db insert expected_item]: input={pk='5:28'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.860 | INFO | job-import-tless | [db insert expected_item]: input={pk='5:46'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.860 | INFO | job-import-tless | [db insert expected_list]: input={pk=6}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.861 | INFO | job-import-tless | [db insert expected_item]: input={pk='6:25'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.862 | INFO | job-import-tless | [db insert expected_item]: input={pk='6:27'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.862 | INFO | job-import-tless | [db insert expected_item]: input={pk='6:31'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.863 | INFO | job-import-tless | [db insert expected_item]: input={pk='6:32'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.863 | INFO | job-import-tless | [db insert expected_item]: input={pk='6:47'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.864 | INFO | job-import-tless | [db insert expected_list]: input={pk=7}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.865 | INFO | job-import-tless | [db insert expected_item]: input={pk='7:29'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.865 | INFO | job-import-tless | [db insert expected_item]: input={pk='7:30'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.866 | INFO | job-import-tless | [db insert expected_item]: input={pk='7:33'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.867 | INFO | job-import-tless | [db insert expected_item]: input={pk='7:34'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.867 | INFO | job-import-tless | [db insert expected_list]: input={pk=8}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.868 | INFO | job-import-tless | [db insert expected_item]: input={pk='8:25'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.869 | INFO | job-import-tless | [db insert expected_item]: input={pk='8:26'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.869 | INFO | job-import-tless | [db insert expected_item]: input={pk='8:35'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.870 | INFO | job-import-tless | [db insert expected_item]: input={pk='8:36'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.871 | INFO | job-import-tless | [db insert expected_item]: input={pk='8:37'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.871 | INFO | job-import-tless | [db insert expected_item]: input={pk='8:38'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.872 | INFO | job-import-tless | [db insert expected_item]: input={pk='8:39'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.872 | INFO | job-import-tless | [db insert expected_list]: input={pk=9}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.873 | INFO | job-import-tless | [db insert expected_item]: input={pk='9:40'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.874 | INFO | job-import-tless | [db insert expected_item]: input={pk='9:41'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.874 | INFO | job-import-tless | [db insert expected_item]: input={pk='9:42'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.875 | INFO | job-import-tless | [db insert expected_item]: input={pk='9:43'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.876 | INFO | job-import-tless | [db insert expected_item]: input={pk='9:44'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.876 | INFO | job-import-tless | [db insert expected_list]: input={pk=10}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.877 | INFO | job-import-tless | [db insert expected_item]: input={pk='10:25'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.878 | INFO | job-import-tless | [db insert expected_item]: input={pk='10:26'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.878 | INFO | job-import-tless | [db insert expected_item]: input={pk='10:27'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.879 | INFO | job-import-tless | [db insert expected_list]: input={pk=11}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.879 | INFO | job-import-tless | [db insert expected_item]: input={pk='11:40'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.880 | INFO | job-import-tless | [db insert expected_item]: input={pk='11:41'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.881 | INFO | job-import-tless | [db insert expected_item]: input={pk='11:42'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.881 | INFO | job-import-tless | [db insert expected_item]: input={pk='11:43'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.882 | INFO | job-import-tless | [db insert expected_item]: input={pk='11:44'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.882 | INFO | job-import-tless | [db insert expected_list]: input={pk=12}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.883 | INFO | job-import-tless | [db insert expected_item]: input={pk='12:28'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.884 | INFO | job-import-tless | [db insert expected_item]: input={pk='12:31'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.884 | INFO | job-import-tless | [db insert expected_item]: input={pk='12:32'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.885 | INFO | job-import-tless | [db insert expected_list]: input={pk=13}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.885 | INFO | job-import-tless | [db insert expected_item]: input={pk='13:26'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.886 | INFO | job-import-tless | [db insert expected_item]: input={pk='13:30'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.887 | INFO | job-import-tless | [db insert expected_item]: input={pk='13:31'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.887 | INFO | job-import-tless | [db insert expected_list]: input={pk=14}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.888 | INFO | job-import-tless | [db insert expected_item]: input={pk='14:40'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.888 | INFO | job-import-tless | [db insert expected_item]: input={pk='14:41'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.889 | INFO | job-import-tless | [db insert expected_item]: input={pk='14:42'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.889 | INFO | job-import-tless | [db insert expected_item]: input={pk='14:43'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.890 | INFO | job-import-tless | [db insert expected_list]: input={pk=15}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.890 | INFO | job-import-tless | [db insert expected_item]: input={pk='15:40'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.891 | INFO | job-import-tless | [db insert expected_item]: input={pk='15:41'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.891 | INFO | job-import-tless | [db insert expected_item]: input={pk='15:43'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.892 | INFO | job-import-tless | [db insert expected_item]: input={pk='15:44'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.893 | INFO | job-import-tless | [db insert expected_list]: input={pk=16}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.893 | INFO | job-import-tless | [db insert expected_item]: input={pk='16:45'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.894 | INFO | job-import-tless | [db insert expected_item]: input={pk='16:46'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.894 | INFO | job-import-tless | [db insert expected_item]: input={pk='16:47'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.895 | INFO | job-import-tless | [db insert expected_item]: input={pk='16:48'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.895 | INFO | job-import-tless | [db insert expected_list]: input={pk=17}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.896 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:32'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.896 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:33'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.897 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:34'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.898 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:35'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.898 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:36'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.899 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:37'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.900 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:38'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.901 | INFO | job-import-tless | [db insert expected_item]: input={pk='17:39'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.901 | INFO | job-import-tless | [db insert expected_list]: input={pk=18}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.902 | INFO | job-import-tless | [db insert expected_item]: input={pk='18:25'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.903 | INFO | job-import-tless | [db insert expected_item]: input={pk='18:27'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.904 | INFO | job-import-tless | [db insert expected_item]: input={pk='18:30'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.904 | INFO | job-import-tless | [db insert expected_item]: input={pk='18:31'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.905 | INFO | job-import-tless | [db insert expected_list]: input={pk=19}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.906 | INFO | job-import-tless | [db insert expected_item]: input={pk='19:25'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.906 | INFO | job-import-tless | [db insert expected_item]: input={pk='19:27'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.907 | INFO | job-import-tless | [db insert expected_item]: input={pk='19:30'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.907 | INFO | job-import-tless | [db insert expected_item]: input={pk='19:31'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.908 | INFO | job-import-tless | [db insert expected_list]: input={pk=20}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.909 | INFO | job-import-tless | [db insert expected_item]: input={pk='20:35'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.909 | INFO | job-import-tless | [db insert expected_item]: input={pk='20:36'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.910 | INFO | job-import-tless | [db insert expected_item]: input={pk='20:37'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.910 | INFO | job-import-tless | [db insert expected_item]: input={pk='20:38'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.911 | INFO | job-import-tless | [db insert expected_item]: input={pk='20:39'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.912 | INFO | job-import-tless | [db insert expected_item]: input={pk='20:44'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.912 | INFO | job-import-tless | [db insert expected_list]: input={pk=21}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.913 | INFO | job-import-tless | [db insert expected_item]: input={pk='21:25'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.913 | INFO | job-import-tless | [db insert expected_item]: input={pk='21:26'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.914 | INFO | job-import-tless | [db insert expected_item]: input={pk='21:27'}, output={status='ok'}, elapsed=0ms
+2026-12-02 23:51:08.922 | INFO | job-import-tless | [job.import_tless.done]: input={manifest='/mnt/c/Users/martin/smart-process-system-2026fall-final/data/tless/eval_manifest.json'}, output={skipped_already_imported=False, classes_created=24, samples_created=576, prototypes_created=24, expected_lists_created=20, expected_items_created=82, single_test_images=600, scene_test_images=200, unseen_object_ids=[2, 8, 18, 22, 28, 30], vram={allocated_mib=92.26, reserved_mib=276.0, total_mib=6143.88}}, elapsed=19636.5ms
+2026-12-02 23:51:26.449 | INFO | job-import-tless | [job.import_tless.start]: input={data_dir='/mnt/c/Users/martin/smart-process-system-2026fall-final/data'}, output={seed=42}, elapsed=0ms
+2026-12-02 23:51:26.816 | INFO | job-import-tless | [job.import_tless.done]: input={idempotent=True}, output={skipped_already_imported=True, classes=24, samples=576, prototypes=24, expected_lists=20}, elapsed=367.4ms
+2026-12-02 23:52:10.776 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 23:52:10.777 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 23:52:10.989 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 23:52:10.997 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=7.1ms
+2026-12-02 23:52:10.999 | INFO | 5fd95f2d | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:52:11.021 | INFO | 5fd95f2d | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=21.7ms
+2026-12-02 23:52:11.024 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 23:55:12.376 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 23:55:12.377 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 23:55:12.481 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 23:55:12.488 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=6.7ms
+2026-12-02 23:55:12.491 | INFO | 8defdd30 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:55:12.500 | INFO | 8defdd30 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=9.0ms
+2026-12-02 23:55:12.502 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 23:59:35.307 | INFO | tstlog01 | [test.redaction]: input={api_key='[REDACTED]', payload='[REDACTED]'}, output={ok=True}, elapsed=12.3ms
+2026-12-02 23:59:35.308 | ERROR | tstlog01 | [test.traceback]: input={step=1}, error=ValueError: 故意測試失敗紀錄, elapsed=1.5ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage1_env.py", line 138, in test_applog_format_secret_redaction_and_traceback
+    raise ValueError("故意測試失敗紀錄")
+ValueError: 故意測試失敗紀錄
+2026-12-02 23:59:35.419 | INFO | - | [startup versions_and_config]: input={config={backend_host='127.0.0.1', backend_port=28401, frontend_port=28402, database_target='127.0.0.1:28432/part_inspector', data_dir='data', log_dir='logs', ollama_base_url='http://127.0.0.1:11434', ollama_default_model='qwen2.5:7b', embedding_url='https://integrate.api.nvidia.com/v1', embedding_model='nvidia/nemotron-3.5-embed-1b', app_encryption_key_configured=True, anthropic_env_configured=True, nvidia_env_configured=True, google_env_configured=True, embedding_api_configured=True}}, output={python='3.11.18', torch='2.5.1+cu121', torchvision='0.20.1+cu121', numpy='1.26.4', transformers='4.46.3', timm='1.0.11', disesfgewu-agent='1.7.0', fastapi='0.165.0', cuda_available=True, gpu_name='NVIDIA GeForce GTX 1060 6GB', gpu_total_mib=6143.9, gpu_allocated_mib=0.0}, elapsed=0ms
+2026-12-02 23:59:35.426 | INFO | - | [startup db_ready]: input={target='127.0.0.1:28432/part_inspector'}, output={inserted_tools=0, inserted_models=0}, elapsed=6.6ms
+2026-12-02 23:59:35.429 | INFO | 54c3ab80 | [API GET /api/health]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-02 23:59:35.437 | INFO | 54c3ab80 | [API GET /api/health]: input={query={}}, output={status_code=200}, elapsed=8.5ms
+2026-12-02 23:59:35.440 | INFO | - | [shutdown]: input=(), output={status='stopped'}, elapsed=0ms
+2026-12-02 23:59:35.592 | INFO | job-import-tless | [job.import_tless.start]: input={data_dir='/tmp/pytest-of-martin/pytest-2/test_import_tless_logs_error_w0/missing_data'}, output={seed=42}, elapsed=0ms
+2026-12-02 23:59:35.593 | ERROR | job-import-tless | [job.import_tless.error]: input={data_dir='/tmp/pytest-of-martin/pytest-2/test_import_tless_logs_error_w0/missing_data'}, error=FileNotFoundError: 找不到 T-LESS 資料目錄: /tmp/pytest-of-martin/pytest-2/test_import_tless_logs_error_w0/missing_data/tless/train_primesense 或 /tmp/pytest-of-martin/pytest-2/test_import_tless_logs_error_w0/missing_data/tless/test_primesense, elapsed=0.7ms
+Traceback (most recent call last):
+  File "/mnt/c/Users/martin/smart-process-system-2026fall-final/backend/scripts/import_tless.py", line 60, in run_import
+    raise FileNotFoundError(f"找不到 T-LESS 資料目錄: {train_root} 或 {test_root}")
+FileNotFoundError: 找不到 T-LESS 資料目錄: /tmp/pytest-of-martin/pytest-2/test_import_tless_logs_error_w0/missing_data/tless/train_primesense 或 /tmp/pytest-of-martin/pytest-2/test_import_tless_logs_error_w0/missing_data/tless/test_primesense
+2026-12-02 23:59:53.484 | INFO | job-import-tless | [job.import_tless.start]: input={data_dir='/mnt/c/Users/martin/smart-process-system-2026fall-final/data'}, output={seed=42}, elapsed=0ms
+2026-12-02 23:59:53.538 | INFO | job-import-tless | [job.import_tless.done]: input={idempotent=True}, output={skipped_already_imported=True, classes=24, samples=576, prototypes=24, expected_lists=20}, elapsed=351.5ms

@@ -1,0 +1,113 @@
+:root {
+  /* Design tokens */
+  --bg-page: #0f172a;
+  --bg-page-gradient:
+    radial-gradient(1100px 520px at 85% -10%, rgba(34, 197, 94, 0.1), transparent 60%),
+    radial-gradient(900px 520px at -10% 110%, rgba(59, 130, 246, 0.1), transparent 60%),
+    #0f172a;
+  --bg-sidebar: rgba(15, 23, 42, 0.6);
+  --bg-card: rgba(27, 35, 54, 0.72);
+  --bg-inner: rgba(15, 23, 42, 0.45);
+  --bg-canvas: #0b1220;
+  --bg-nav-hover: rgba(148, 163, 184, 0.12);
+  --bg-primary-selected: rgba(34, 197, 94, 0.08);
+
+  /* Borders and glass effects */
+  --border-sidebar: rgba(148, 163, 184, 0.14);
+  --border-card: rgba(148, 163, 184, 0.18);
+  --border-inner: rgba(148, 163, 184, 0.16);
+  --border-write-tool: rgba(245, 158, 11, 0.35);
+  --border-primary-selected: rgba(34, 197, 94, 0.55);
+  --border-dashed-muted: rgba(148, 163, 184, 0.4);
+  --border-secondary-btn: #475569;
+  --blur-card: 14px;
+
+  /* Text colors */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-table-note: #e2e8f0;
+
+  /* Accent colors */
+  --color-primary: #22c55e;
+  --color-primary-ink: #0f172a;
+  --color-primary-soft: #86efac;
+  --color-primary-hover: #bbf7d0;
+  --color-primary-bg: rgba(34, 197, 94, 0.14);
+  --color-primary-card-bg: rgba(34, 197, 94, 0.1);
+  --color-primary-border: rgba(34, 197, 94, 0.6);
+  --color-primary-pill-border: rgba(34, 197, 94, 0.4);
+
+  --color-warn: #f59e0b;
+  --color-warn-ink: #0f172a;
+  --color-warn-soft: #fcd34d;
+  --color-warn-bg: rgba(245, 158, 11, 0.15);
+  --color-warn-border: rgba(245, 158, 11, 0.5);
+  --color-warn-pill-border: rgba(245, 158, 11, 0.45);
+
+  --color-error: #ef4444;
+  --color-error-soft: #fca5a5;
+  --color-error-bg: rgba(239, 68, 68, 0.16);
+  --color-error-border: rgba(239, 68, 68, 0.55);
+  --color-error-pill-border: rgba(239, 68, 68, 0.45);
+
+  --color-info: #38bdf8;
+  --color-info-bg: rgba(56, 189, 248, 0.15);
+
+  --bg-bar-track: rgba(148, 163, 184, 0.15);
+  --bar-neutral: #64748b;
+  --bg-neutral-pill: rgba(148, 163, 184, 0.1);
+  --border-neutral-pill: rgba(148, 163, 184, 0.3);
+  --border-img-frame: rgba(148, 163, 184, 0.25);
+  --range-active-bg: #f8fafc;
+  --range-active-ink: #0f172a;
+
+  /* Component surfaces and state colors */
+  --bg-input: rgba(15, 23, 42, 0.7);
+  --bg-photo-chip: rgba(15, 23, 42, 0.6);
+  --bg-trace-panel: rgba(15, 23, 42, 0.5);
+  --bg-trace-err: rgba(239, 68, 68, 0.08);
+  --bg-trace-hold: rgba(245, 158, 11, 0.08);
+  --bg-line-ok: rgba(148, 163, 184, 0.08);
+  --bg-line-bad: rgba(239, 68, 68, 0.1);
+  --bg-line-new: rgba(245, 158, 11, 0.1);
+  --bg-danger-banner: rgba(239, 68, 68, 0.1);
+  --bg-warn-card: rgba(245, 158, 11, 0.1);
+  --border-trace: rgba(148, 163, 184, 0.22);
+  --border-photo-chip: rgba(148, 163, 184, 0.3);
+  --border-line-ok: rgba(148, 163, 184, 0.2);
+  --border-line-bad: rgba(239, 68, 68, 0.35);
+  --border-line-new: rgba(245, 158, 11, 0.4);
+  --border-warn-card: rgba(245, 158, 11, 0.55);
+  --border-bbox-known: rgba(56, 189, 248, 0.85);
+  --shadow-warn-ring: 0 0 0 4px rgba(245, 158, 11, 0.08);
+  --shadow-focus-box: 0 0 0 2px #0b1220, 0 0 0 4px #f8fafc;
+
+  /* Typography */
+  --font-sans: "Fira Sans", "Noto Sans TC", sans-serif;
+  --font-mono: "Fira Code", monospace;
+  --text-page-title: 24px;
+  --text-card-title: 15px;
+  --text-body: 14px;
+  --text-caption: 12px;
+
+  /* Spacing and layout */
+  --sidebar-width: 240px;
+  --sidebar-padding: 22px 14px;
+  --sidebar-gap: 22px;
+  --brand-icon-size: 34px;
+  --status-dot-size: 8px;
+  --radius-card: 14px;
+  --radius-inner: 10px;
+  --radius-btn: 10px;
+  --radius-pill: 999px;
+  --space-page: 26px;
+  --space-page-compact: 18px;
+  --space-gap: 20px;
+  --space-card: 20px;
+  --space-panel-y: 14px;
+  --space-panel-x: 16px;
+  --space-nav-y: 11px;
+  --space-nav-x: 12px;
+  --btn-height: 44px;
+}

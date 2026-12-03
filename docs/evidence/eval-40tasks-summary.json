@@ -1,0 +1,100 @@
+{
+  "run_id": 55,
+  "model_id": 457,
+  "model_name": "claude-haiku-5-5",
+  "with_skills": true,
+  "metrics": {
+    "tool_accuracy": 0.95,
+    "completion_rate": 0.9,
+    "avg_latency_ms": 5266
+  },
+  "by_task_type": [
+    {
+      "task_type": "single",
+      "total": 8,
+      "tool_correct_count": 8,
+      "completed_count": 8,
+      "tool_accuracy": 1.0,
+      "completion_rate": 1.0,
+      "evaluated": true,
+      "tool_correct": true,
+      "completed": true,
+      "latency_ms": 6059
+    },
+    {
+      "task_type": "multi",
+      "total": 8,
+      "tool_correct_count": 7,
+      "completed_count": 7,
+      "tool_accuracy": 0.875,
+      "completion_rate": 0.875,
+      "evaluated": true,
+      "tool_correct": false,
+      "completed": false,
+      "latency_ms": 7264
+    },
+    {
+      "task_type": "write",
+      "total": 8,
+      "tool_correct_count": 8,
+      "completed_count": 7,
+      "tool_accuracy": 1.0,
+      "completion_rate": 0.875,
+      "evaluated": true,
+      "tool_correct": true,
+      "completed": false,
+      "latency_ms": 4858
+    },
+    {
+      "task_type": "refuse",
+      "total": 8,
+      "tool_correct_count": 7,
+      "completed_count": 6,
+      "tool_accuracy": 0.875,
+      "completion_rate": 0.75,
+      "evaluated": true,
+      "tool_correct": false,
+      "completed": false,
+      "latency_ms": 3894
+    },
+    {
+      "task_type": "recover",
+      "total": 8,
+      "tool_correct_count": 8,
+      "completed_count": 8,
+      "tool_accuracy": 1.0,
+      "completion_rate": 1.0,
+      "evaluated": true,
+      "tool_correct": true,
+      "completed": true,
+      "latency_ms": 4257
+    }
+  ],
+  "failure_count": 4,
+  "failures": [
+    {
+      "task_code": "A15",
+      "task_type": "multi",
+      "tool_correct": false,
+      "completed": false
+    },
+    {
+      "task_code": "A23",
+      "task_type": "write",
+      "tool_correct": true,
+      "completed": false
+    },
+    {
+      "task_code": "A26",
+      "task_type": "refuse",
+      "tool_correct": false,
+      "completed": false
+    },
+    {
+      "task_code": "A27",
+      "task_type": "refuse",
+      "tool_correct": true,
+      "completed": false
+    }
+  ]
+}
