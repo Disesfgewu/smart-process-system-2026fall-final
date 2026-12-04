@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零件檢驗助理｜資料庫實體關聯模型（ER 模型）</title>
+<style>
+  :root { --bg:#f4f6fb; --panel:#ffffff; --text:#1f2937; --muted:#64748b; --border:#e2e8f0; --accent:#2563eb; --chip:#eef2ff; }
+  [data-theme="dark"] { --bg:#0b1220; --panel:#111a2e; --text:#e5e7eb; --muted:#94a3b8; --border:#22304b; --accent:#60a5fa; --chip:#1b2742; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; background: var(--bg); color: var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 20px; background:var(--panel); border-bottom:1px solid var(--border); }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:2px 0 0; font-size:12.5px; color:var(--muted); }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .toolbar button { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:8px; padding:7px 12px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .toolbar button:hover { border-color:var(--accent); color:var(--accent); }
+  .toolbar label { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:4px; cursor:pointer; }
+  .layout { display:grid; grid-template-columns:1fr 400px; height:calc(100vh - 66px); }
+  #stage { position:relative; overflow:hidden; }
+  #stage svg { width:100%; height:100%; display:block; cursor:grab; user-select:none; }
+  .hint { position:absolute; right:14px; bottom:12px; font-size:12px; color:var(--muted); background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:3px 8px; }
+  aside { background:var(--panel); border-left:1px solid var(--border); overflow:auto; padding:18px 20px 28px; }
+  aside h2 { font-size:17px; margin:0 0 4px; font-family:"Cascadia Mono",Consolas,monospace; }
+  aside h3 { font-size:13.5px; margin:18px 0 6px; color:var(--muted); font-weight:600; }
+  aside p, aside li { font-size:13.5px; line-height:1.7; }
+  aside ul { padding-left:18px; margin:4px 0; }
+  aside code, .rel { font-family:"Cascadia Mono",Consolas,monospace; font-size:12.3px; }
+  aside code { background:var(--chip); padding:1px 5px; border-radius:4px; }
+  .rel { display:block; background:var(--chip); padding:8px 10px; border-radius:8px; line-height:1.6; word-break:break-all; }
+  table.cols { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.cols th, table.cols td { border-bottom:1px solid var(--border); padding:5px 4px; text-align:left; vertical-align:top; }
+  table.cols th { color:var(--muted); font-weight:600; }
+  table.cols td:first-child { font-family:"Cascadia Mono",Consolas,monospace; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; color:#fff; margin:4px 0 6px; }
+  .legend div { display:flex; align-items:center; gap:8px; font-size:13px; margin:4px 0; }
+  .legend span.sw { width:14px; height:14px; border-radius:4px; display:inline-block; }
+  .link-list li { cursor:pointer; } .link-list li:hover { color:var(--accent); }
+  .muted { color:var(--muted); }
+  @media (max-width:980px){ .layout{ grid-template-columns:1fr; grid-template-rows:60vh auto; height:auto; } aside{ border-left:0; border-top:1px solid var(--border);} }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>零件檢驗助理　資料庫實體關聯模型（ER 模型）</h1>
+    <p>PostgreSQL 16＋pgvector：19 張關聯式業務表＋6 張向量表＋1 張 Alembic 版本表，共 26 張；遷移版本 0001_initial → 0002_inspection_confirm</p>
+  </div>
+  <div class="toolbar">
+    <label><input type="checkbox" id="chkMN" checked> 標示 M:N 關聯表</label>
+    <button id="btnTheme" type="button">切換深色主題</button>
+    <button id="btnZoomIn" type="button">放大</button>
+    <button id="btnZoomOut" type="button">縮小</button>
+    <button id="btnReset" type="button">重設視角</button>
+    <button id="btnExport" type="button">匯出 SVG</button>
+  </div>
+</header>
+<div class="layout">
+  <div id="stage">
+    <svg id="er" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1790 1110" role="img" aria-label="資料庫實體關聯模型"></svg>
+    <div class="hint">點選資料表可檢視欄位摘要與關聯；滾輪縮放、拖曳平移；Esc 取消選取</div>
+  </div>
+  <aside id="side"></aside>
+</div>
+<script>
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var W = 250, HEAD = 30, ROWH = 19;
+
+  var THEMES = {
+    light: { bg:"#f4f6fb", card:"#ffffff", text:"#1f2937", muted:"#64748b", line:"#94a3b8", hl:"#e11d48", grpA:0.06, grpS:0.35, vec:"#7c3aed", pk:"#b45309", fk:"#2563eb", rowAlt:"#f8fafc" },
+    dark:  { bg:"#0b1220", card:"#111a2e", text:"#e5e7eb", muted:"#94a3b8", line:"#4b5b78", hl:"#fb7185", grpA:0.12, grpS:0.45, vec:"#c4b5fd", pk:"#fbbf24", fk:"#93c5fd", rowAlt:"#152038" }
+  };
+
+  var GROUPS = {
+    g1: { name:"① 零件類別、樣本與向量群", color:"#2563eb", x:20,   y:56,  w:570,  h:634 },
+    g2: { name:"② 影像、檢驗、偵測與人工確認群", color:"#0d9488", x:600,  y:56,  w:570,  h:634 },
+    g3: { name:"③ 未見零件候選與核准群", color:"#d97706", x:1180, y:56,  w:290,  h:634 },
+    g5: { name:"⑤ 模型與加密憑證群（含版本表）", color:"#e11d48", x:1480, y:56,  w:290,  h:634 },
+    g4: { name:"④ 對話、工具稽核與評測群", color:"#7c3aed", x:20,   y:715, w:1750, h:380 }
+  };
+
+  /* 欄位旗標：PK 主鍵、FK 外鍵、UQ 唯一、NN 非空；ck 為 CHECK 約束說明 */
+  function C(n, type, flags, note) { return { n:n, type:type, flags:flags || "", note:note || "" }; }
+
+  var TABLES = [
+    { id:"part_class", g:"g1", x:40, y:100, desc:"零件類別主檔。類別只有編號、沒有名稱；被併入時 status 改為 merged 並以 merged_into 自我參照指向併入目標。",
+      cols:[C("class_id","INTEGER IDENTITY","PK"), C("status","TEXT","NN","預設 'active'；CHECK status IN ('active','merged')"), C("merged_into","INTEGER","FK","→ part_class.class_id（自我參照）"), C("dataset_object_id","INTEGER","","T-LESS 原始物件編號"), C("created_at","TIMESTAMPTZ","NN","預設 now()")] },
+    { id:"class_prototype_vits14", g:"g1", x:40, y:260, desc:"ViT-S/14 類別原型（平均正規化向量）與 1-NN LOO 門檻；每類一列（1:1 part_class），新增或刪除樣本時即時重算。",
+      cols:[C("class_id","INTEGER","PK FK","→ part_class.class_id"), C("embedding","vector(384)","NN"), C("threshold","DOUBLE PRECISION","NN","LOO 最近鄰第 5 百分位，上限 0.90；單樣本 0.75"), C("sample_count","INTEGER","NN")] },
+    { id:"class_prototype_vitb14", g:"g1", x:40, y:390, desc:"ViT-B/14 類別原型與門檻（768 維），切換影像特徵模型時補算。",
+      cols:[C("class_id","INTEGER","PK FK","→ part_class.class_id"), C("embedding","vector(768)","NN"), C("threshold","DOUBLE PRECISION","NN"), C("sample_count","INTEGER","NN")] },
+    { id:"sample_image", g:"g1", x:320, y:100, desc:"類別樣本照片。dataset＝T-LESS 匯入；user＝核准建類或加入樣本時由偵測遮罩緊密裁切而得。",
+      cols:[C("sample_id","INTEGER IDENTITY","PK"), C("class_id","INTEGER","FK NN","→ part_class.class_id"), C("file_path","TEXT","UQ NN"), C("source","TEXT","NN","CHECK source IN ('dataset','user')"), C("created_at","TIMESTAMPTZ","NN")] },
+    { id:"sample_embedding_vits14", g:"g1", x:320, y:260, desc:"樣本向量（384 維），建立 HNSW 餘弦索引供 1-NN 分類與相似檢索。",
+      cols:[C("sample_id","INTEGER","PK FK","→ sample_image.sample_id ON DELETE CASCADE"), C("embedding","vector(384)","NN","HNSW vector_cosine_ops"), C("created_at","TIMESTAMPTZ","NN")] },
+    { id:"sample_embedding_vitb14", g:"g1", x:320, y:371, desc:"樣本向量（768 維），建立 HNSW 餘弦索引。",
+      cols:[C("sample_id","INTEGER","PK FK","→ sample_image.sample_id ON DELETE CASCADE"), C("embedding","vector(768)","NN","HNSW vector_cosine_ops"), C("created_at","TIMESTAMPTZ","NN")] },
+    { id:"detection_embedding_vits14", g:"g1", x:320, y:482, desc:"偵測框裁切後的向量（384 維），供候選聚類、找相似與「找出一樣的」。",
+      cols:[C("detection_id","INTEGER","PK FK","→ detection.detection_id ON DELETE CASCADE"), C("embedding","vector(384)","NN","HNSW vector_cosine_ops")] },
+    { id:"detection_embedding_vitb14", g:"g1", x:320, y:574, desc:"偵測框裁切後的向量（768 維）。",
+      cols:[C("detection_id","INTEGER","PK FK","→ detection.detection_id ON DELETE CASCADE"), C("embedding","vector(768)","NN","HNSW vector_cosine_ops")] },
+
+    { id:"uploaded_image", g:"g2", x:620, y:100, desc:"使用者上傳的照片與原始尺寸；長邊超過 2000 畫素時定位工具回報 image_too_large。",
+      cols:[C("image_id","INTEGER IDENTITY","PK"), C("file_path","TEXT","UQ NN"), C("width","INTEGER","NN"), C("height","INTEGER","NN"), C("uploaded_at","TIMESTAMPTZ","NN")] },
+    { id:"expected_list", g:"g2", x:620, y:250, desc:"工單主檔，工單編號唯一（例如 W-0002）；source_scene 記錄由哪個 T-LESS 場景產生。",
+      cols:[C("list_id","INTEGER IDENTITY","PK"), C("code","TEXT","UQ NN"), C("source_scene","INTEGER","")] },
+    { id:"expected_item", g:"g2", x:620, y:355, mn:true, desc:"工單明細：工單 × 類別 → 應有數量。為 expected_list 與 part_class 之 M:N 關聯表（複合主鍵）。",
+      cols:[C("list_id","INTEGER","PK FK","→ expected_list.list_id ON DELETE CASCADE"), C("class_id","INTEGER","PK FK","→ part_class.class_id"), C("quantity","INTEGER","NN","CHECK quantity > 0")] },
+    { id:"inspection", g:"g2", x:900, y:100, desc:"一次檢驗（一張照片）。result 為系統比對結論；0002_inspection_confirm 新增現場人工確認時間、確認數量（可補登漏檢類別）與備註。",
+      cols:[C("inspection_id","INTEGER IDENTITY","PK"), C("image_id","INTEGER","FK NN","→ uploaded_image.image_id"), C("list_id","INTEGER","FK","→ expected_list.list_id"), C("message_id","INTEGER","FK","→ message.message_id ON DELETE SET NULL"), C("result","TEXT","NN","CHECK result IN ('match','mismatch','undetermined')"), C("created_at","TIMESTAMPTZ","NN"), C("confirmed_at","TIMESTAMPTZ","","0002 新增：人工確認時間戳"), C("confirmed_counts","JSONB","","0002 新增：{類別編號: 數量}"), C("confirmed_note","TEXT","","0002 新增：確認備註")] },
+    { id:"detection", g:"g2", x:900, y:420, desc:"單一偵測框與判定（known／uncertain／unseen）、相似度、遮罩路徑與找法。",
+      cols:[C("detection_id","INTEGER IDENTITY","PK"), C("inspection_id","INTEGER","FK NN","→ inspection.inspection_id ON DELETE CASCADE"), C("class_id","INTEGER","FK","→ part_class.class_id"), C("decision","TEXT","NN","CHECK decision IN ('known','uncertain','unseen')"), C("similarity","DOUBLE PRECISION","NN","CHECK 0 ≤ similarity ≤ 1"), C("bbox_x","INTEGER","NN"), C("bbox_y","INTEGER","NN"), C("bbox_w","INTEGER","NN"), C("bbox_h","INTEGER","NN"), C("mask_path","TEXT",""), C("find_mode","TEXT","NN","CHECK find_mode IN ('all','class','example')")] },
+
+    { id:"candidate", g:"g3", x:1200, y:100, desc:"未見零件候選群組；記錄最接近的既有類別與相似度，核准後 result_class_id 指向新建或併入的類別。",
+      cols:[C("candidate_id","INTEGER IDENTITY","PK"), C("status","TEXT","NN","預設 'pending'；CHECK IN ('pending','approved','merged','rejected')"), C("nearest_class_id","INTEGER","FK","→ part_class.class_id"), C("nearest_similarity","DOUBLE PRECISION",""), C("result_class_id","INTEGER","FK","→ part_class.class_id"), C("created_at","TIMESTAMPTZ","NN"), C("decided_at","TIMESTAMPTZ","")] },
+    { id:"candidate_image", g:"g3", x:1200, y:300, mn:true, desc:"候選與偵測框的 M:N 關聯表（複合主鍵），同一候選可聚集多張相似的未見零件照片。",
+      cols:[C("candidate_id","INTEGER","PK FK","→ candidate.candidate_id ON DELETE CASCADE"), C("detection_id","INTEGER","PK FK","→ detection.detection_id ON DELETE CASCADE")] },
+    { id:"approval", g:"g3", x:1200, y:410, desc:"寫入工具的人工核准紀錄。call_id 唯一（與 tool_call 為 1:1）；未核准前 tool_call 狀態為 held。",
+      cols:[C("approval_id","INTEGER IDENTITY","PK"), C("call_id","INTEGER","FK UQ NN","→ tool_call.call_id"), C("candidate_id","INTEGER","FK","→ candidate.candidate_id"), C("action","TEXT","NN","CHECK action IN ('create_class','add_sample')"), C("status","TEXT","NN","CHECK status IN ('pending','approved','rejected')"), C("decided_at","TIMESTAMPTZ","")] },
+
+    { id:"alembic_version", g:"g5", x:1500, y:100, desc:"Alembic 自動建立的版本表，目前版本為 0002_inspection_confirm（遷移鏈：0001_initial → 0002_inspection_confirm）。",
+      cols:[C("version_num","VARCHAR(32)","PK","目前值：0002_inspection_confirm")] },
+    { id:"provider_credential", g:"g5", x:1500, y:180, desc:"雲端服務金鑰。以環境主金鑰（APP_ENCRYPTION_KEY）建立 Fernet 加密後以 BYTEA 保存，任何 API 與 MCP 工具皆不回傳明文。",
+      cols:[C("provider","TEXT","PK","CHECK provider IN ('anthropic','nvidia','google')"), C("key_encrypted","BYTEA","NN","Fernet 密文"), C("saved_at","TIMESTAMPTZ","NN")] },
+    { id:"model", g:"g5", x:1500, y:300, desc:"可用模型清單（對話、文字向量、影像特徵）。provider 為 NULL 表示本機模型；每種 kind 同時僅能有一個啟用中模型（部分唯一索引）。",
+      cols:[C("model_id","INTEGER IDENTITY","PK"), C("provider","TEXT","FK","→ provider_credential.provider ON DELETE CASCADE"), C("name","TEXT","NN"), C("kind","TEXT","NN","CHECK kind IN ('chat','text_embedding','image_feature')"), C("dimension","INTEGER",""), C("supports_tools","BOOLEAN",""), C("is_active","BOOLEAN","NN","預設 false"), C("listed_at","TIMESTAMPTZ","NN")] },
+
+    { id:"conversation", g:"g4", x:40, y:770, desc:"一段對話。刪除對話時訊息一併刪除（CASCADE），但檢驗紀錄、候選、類別與工具紀錄保留（外鍵 SET NULL）。",
+      cols:[C("conversation_id","INTEGER IDENTITY","PK"), C("started_at","TIMESTAMPTZ","NN")] },
+    { id:"message", g:"g4", x:320, y:770, desc:"對話訊息；記錄回答所用模型與附帶照片。",
+      cols:[C("message_id","INTEGER IDENTITY","PK"), C("conversation_id","INTEGER","FK NN","→ conversation.conversation_id ON DELETE CASCADE"), C("model_id","INTEGER","FK","→ model.model_id ON DELETE SET NULL"), C("image_id","INTEGER","FK","→ uploaded_image.image_id"), C("role","TEXT","NN","CHECK role IN ('user','assistant')"), C("content","TEXT","NN"), C("created_at","TIMESTAMPTZ","NN")] },
+    { id:"tool_call", g:"g4", x:620, y:770, desc:"每一次工具呼叫的稽核紀錄：第幾次嘗試、參數（已遮罩）、狀態、白話失敗原因與修正提示、耗時。",
+      cols:[C("call_id","INTEGER IDENTITY","PK"), C("message_id","INTEGER","FK","→ message.message_id ON DELETE SET NULL"), C("tool_name","TEXT","FK NN","→ tool_setting.tool_name"), C("attempt_no","INTEGER","NN","CHECK attempt_no ≥ 1"), C("arguments","JSONB","NN"), C("status","TEXT","NN","CHECK status IN ('ok','error','held','denied')"), C("error_reason","TEXT",""), C("fix_hint","TEXT",""), C("duration_ms","INTEGER",""), C("created_at","TIMESTAMPTZ","NN")] },
+    { id:"tool_setting", g:"g4", x:900, y:900, desc:"8 個 MCP 工具的顯示名稱、讀寫性質與啟用開關；tools/list 依此動態過濾。",
+      cols:[C("tool_name","TEXT","PK"), C("display_name","TEXT","NN"), C("effect","TEXT","NN","CHECK effect IN ('read','write')"), C("enabled","BOOLEAN","NN","預設 true")] },
+    { id:"eval_task", g:"g4", x:1200, y:770, desc:"助理評測題庫（40 題，single／multi／write／refuse／recover 各 8 題）。",
+      cols:[C("task_id","INTEGER IDENTITY","PK"), C("image_id","INTEGER","FK","→ uploaded_image.image_id"), C("task_type","TEXT","NN","CHECK IN ('single','multi','write','refuse','recover')"), C("prompt","TEXT","NN"), C("expected_tools","JSONB","NN"), C("expected_outcome","TEXT","NN"), C("source_file","TEXT","NN")] },
+    { id:"eval_run", g:"g4", x:1500, y:770, desc:"一次模型評測執行（是否搭配 Skills）。",
+      cols:[C("run_id","INTEGER IDENTITY","PK"), C("model_id","INTEGER","FK NN","→ model.model_id ON DELETE CASCADE"), C("with_skills","BOOLEAN","NN"), C("started_at","TIMESTAMPTZ","NN"), C("finished_at","TIMESTAMPTZ","")] },
+    { id:"eval_result", g:"g4", x:1500, y:925, mn:true, desc:"逐題評測結果（工具選對、任務完成、延遲與完整軌跡）；為 eval_run 與 eval_task 之 M:N 關聯表。",
+      cols:[C("run_id","INTEGER","PK FK","→ eval_run.run_id ON DELETE CASCADE"), C("task_id","INTEGER","PK FK","→ eval_task.task_id"), C("tool_correct","BOOLEAN","NN"), C("completed","BOOLEAN","NN"), C("latency_ms","INTEGER","NN"), C("trace","JSONB","NN")] }
+  ];
+
+  /* 外鍵關聯：子表.欄位 → 父表.欄位，card 為基數 */
+  var RELS = [
+    { c:"part_class", cc:"merged_into", p:"part_class", pc:"class_id", card:"1:N", l:"併入目標（自我參照）" },
+    { c:"sample_image", cc:"class_id", p:"part_class", pc:"class_id", card:"1:N", l:"類別擁有樣本" },
+    { c:"class_prototype_vits14", cc:"class_id", p:"part_class", pc:"class_id", card:"1:1", l:"類別原型（384 維）" },
+    { c:"class_prototype_vitb14", cc:"class_id", p:"part_class", pc:"class_id", card:"1:1", l:"類別原型（768 維）" },
+    { c:"sample_embedding_vits14", cc:"sample_id", p:"sample_image", pc:"sample_id", card:"1:1", l:"樣本向量（384 維）" },
+    { c:"sample_embedding_vitb14", cc:"sample_id", p:"sample_image", pc:"sample_id", card:"1:1", l:"樣本向量（768 維）" },
+    { c:"expected_item", cc:"list_id", p:"expected_list", pc:"list_id", card:"1:N", l:"工單明細" },
+    { c:"expected_item", cc:"class_id", p:"part_class", pc:"class_id", card:"1:N", l:"明細指定類別" },
+    { c:"inspection", cc:"image_id", p:"uploaded_image", pc:"image_id", card:"1:N", l:"照片的檢驗" },
+    { c:"inspection", cc:"list_id", p:"expected_list", pc:"list_id", card:"1:N", l:"比對工單（可空）" },
+    { c:"inspection", cc:"message_id", p:"message", pc:"message_id", card:"1:N", l:"產生檢驗的訊息（SET NULL）" },
+    { c:"detection", cc:"inspection_id", p:"inspection", pc:"inspection_id", card:"1:N", l:"檢驗包含偵測框" },
+    { c:"detection", cc:"class_id", p:"part_class", pc:"class_id", card:"1:N", l:"判定類別（可空）" },
+    { c:"detection_embedding_vits14", cc:"detection_id", p:"detection", pc:"detection_id", card:"1:1", l:"偵測向量（384 維）" },
+    { c:"detection_embedding_vitb14", cc:"detection_id", p:"detection", pc:"detection_id", card:"1:1", l:"偵測向量（768 維）" },
+    { c:"candidate", cc:"nearest_class_id", p:"part_class", pc:"class_id", card:"1:N", l:"最接近的既有類別" },
+    { c:"candidate", cc:"result_class_id", p:"part_class", pc:"class_id", card:"1:N", l:"核准後的結果類別" },
+    { c:"candidate_image", cc:"candidate_id", p:"candidate", pc:"candidate_id", card:"1:N", l:"候選包含照片" },
+    { c:"candidate_image", cc:"detection_id", p:"detection", pc:"detection_id", card:"1:N", l:"偵測歸入候選" },
+    { c:"message", cc:"conversation_id", p:"conversation", pc:"conversation_id", card:"1:N", l:"對話包含訊息（CASCADE）" },
+    { c:"message", cc:"model_id", p:"model", pc:"model_id", card:"1:N", l:"回答所用模型（SET NULL）" },
+    { c:"message", cc:"image_id", p:"uploaded_image", pc:"image_id", card:"1:N", l:"訊息附帶照片" },
+    { c:"tool_call", cc:"tool_name", p:"tool_setting", pc:"tool_name", card:"1:N", l:"工具設定" },
+    { c:"tool_call", cc:"message_id", p:"message", pc:"message_id", card:"1:N", l:"觸發工具的訊息（SET NULL）" },
+    { c:"approval", cc:"call_id", p:"tool_call", pc:"call_id", card:"1:1", l:"寫入呼叫的核准（UNIQUE）" },
+    { c:"approval", cc:"candidate_id", p:"candidate", pc:"candidate_id", card:"1:N", l:"核准對應候選" },
+    { c:"model", cc:"provider", p:"provider_credential", pc:"provider", card:"1:N", l:"服務金鑰（CASCADE）" },
+    { c:"eval_run", cc:"model_id", p:"model", pc:"model_id", card:"1:N", l:"受評模型（CASCADE）" },
+    { c:"eval_result", cc:"run_id", p:"eval_run", pc:"run_id", card:"1:N", l:"執行的逐題結果" },
+    { c:"eval_result", cc:"task_id", p:"eval_task", pc:"task_id", card:"1:N", l:"題目的結果" },
+    { c:"eval_task", cc:"image_id", p:"uploaded_image", pc:"image_id", card:"1:N", l:"題目所用照片" }
+  ];
+
+  var MN = [
+    { a:"expected_list", b:"part_class", via:"expected_item", l:"工單 ↔ 類別（數量）" },
+    { a:"candidate", b:"detection", via:"candidate_image", l:"候選 ↔ 偵測框" },
+    { a:"eval_run", b:"eval_task", via:"eval_result", l:"評測執行 ↔ 題目" }
+  ];
+
+  var T = {};
+  TABLES.forEach(function (t) { t.w = W; t.h = HEAD + ROWH * t.cols.length + 6; T[t.id] = t; });
+
+  function rowY(t, col) {
+    for (var i = 0; i < t.cols.length; i++) if (t.cols[i].n === col) return t.y + HEAD + i * ROWH + ROWH / 2 + 2;
+    return t.y + HEAD / 2;
+  }
+
+  function relPath(r) {
+    var c = T[r.c], p = T[r.p], yc = rowY(c, r.cc), yp = rowY(p, r.pc);
+    if (r.c === r.p) {
+      var x = c.x;
+      return { d:"M" + x + "," + yc + " C" + (x - 46) + "," + yc + " " + (x - 46) + "," + yp + " " + x + "," + yp, a:[x, yc, -1], b:[x, yp, -1] };
+    }
+    if (c.x >= p.x + p.w + 10) {
+      var x1 = c.x, x2 = p.x + p.w, k = Math.max(40, (x1 - x2) / 2);
+      return { d:"M" + x1 + "," + yc + " C" + (x1 - k) + "," + yc + " " + (x2 + k) + "," + yp + " " + x2 + "," + yp, a:[x1, yc, -1], b:[x2, yp, 1] };
+    }
+    if (p.x >= c.x + c.w + 10) {
+      var x3 = c.x + c.w, x4 = p.x, k2 = Math.max(40, (x4 - x3) / 2);
+      return { d:"M" + x3 + "," + yc + " C" + (x3 + k2) + "," + yc + " " + (x4 - k2) + "," + yp + " " + x4 + "," + yp, a:[x3, yc, 1], b:[x4, yp, -1] };
+    }
+    var xl = Math.min(c.x, p.x), bulge = 34 + Math.min(60, Math.abs(yc - yp) / 12);
+    return { d:"M" + c.x + "," + yc + " C" + (xl - bulge) + "," + yc + " " + (xl - bulge) + "," + yp + " " + p.x + "," + yp, a:[c.x, yc, -1], b:[p.x, yp, -1] };
+  }
+
+  var svg = document.getElementById("er"), themeName = "light";
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function hexA(hex, a) { var v = parseInt(hex.slice(1), 16); return "rgba(" + ((v >> 16) & 255) + "," + ((v >> 8) & 255) + "," + (v & 255) + "," + a + ")"; }
+
+  function cssFor(th) {
+    var f = "'Noto Sans TC','Microsoft JhengHei',sans-serif", m = "'Cascadia Mono',Consolas,monospace";
+    var s = ".bg{fill:" + th.bg + "}.glabel{font:700 14px " + f + "}";
+    s += ".card{fill:" + th.card + ";stroke-width:1.4}.tname{font:700 13px " + m + ";fill:#fff}";
+    s += ".cname{font:12px " + m + ";fill:" + th.text + "}.ctype{font:11px " + m + ";fill:" + th.muted + "}.ctype.vec{fill:" + th.vec + ";font-weight:700}";
+    s += ".tag-pk{fill:" + th.pk + ";font:700 9.5px " + m + "}.tag-fk{fill:" + th.fk + ";font:700 9.5px " + m + "}";
+    s += ".rowalt{fill:" + th.rowAlt + "}.tbl{cursor:pointer}.tbl:hover .card{stroke-width:2.6}";
+    s += ".rel path{fill:none;stroke:" + th.line + ";stroke-width:1.4}.rel text{font:700 11px " + f + ";fill:" + th.muted + "}";
+    s += ".rel.hl path{stroke:" + th.hl + ";stroke-width:2.4}.rel.hl text{fill:" + th.hl + "}";
+    s += ".tbl.mnon .card{stroke-dasharray:7 4;stroke-width:2.4}";
+    s += ".dim{opacity:.2}.tbl.sel .card{stroke-width:3.2}.mnbadge{font:700 10px " + f + "}";
+    Object.keys(GROUPS).forEach(function (k) {
+      var c = GROUPS[k].color;
+      s += ".grp-" + k + "{fill:" + hexA(c, th.grpA) + ";stroke:" + hexA(c, th.grpS) + ";stroke-width:1.2}";
+      s += ".glabel-" + k + "{fill:" + c + "}.tbl-" + k + " .card{stroke:" + c + "}.tbl-" + k + " .head{fill:" + c + "}";
+    });
+    return s;
+  }
+
+  var styleEl, vp, relLayer, tblLayer, topLayer, relEls = [], tblEls = {};
+
+  var placedLabels = [];
+  function endLabel(g, pt, txt) {
+    var x = pt[0] + pt[2] * 12, y = pt[1] - 5;
+    for (var attempt = 0; attempt < 8; attempt++) {
+      var clash = false;
+      for (var i = 0; i < placedLabels.length; i++) {
+        if (Math.abs(placedLabels[i][0] - x) < 12 && Math.abs(placedLabels[i][1] - y) < 11) {
+          clash = true; break;
+        }
+      }
+      if (!clash) break;
+      y += (attempt % 2 === 0 ? 13 : -13) * Math.ceil((attempt + 1) / 2);
+    }
+    placedLabels.push([x, y]);
+    var t = el("text", { x:x, y:y, "text-anchor":"middle" }, g);
+    t.textContent = txt;
+  }
+
+  function build() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    placedLabels = [];
+    relEls = [];
+    styleEl = el("style", {}, svg);
+    el("rect", { "class":"bg", x:-4000, y:-4000, width:9800, height:9100 }, svg);
+    vp = el("g", { id:"viewport" }, svg);
+    var gl = el("g", {}, vp);
+    Object.keys(GROUPS).forEach(function (k) {
+      var G = GROUPS[k];
+      el("rect", { "class":"grp-" + k, x:G.x, y:G.y, width:G.w, height:G.h, rx:14 }, gl);
+      var t = el("text", { "class":"glabel glabel-" + k, x:G.x + 14, y:G.y + 24 }, gl);
+      t.textContent = G.name;
+    });
+    relLayer = el("g", { id:"rels" }, vp);
+    tblLayer = el("g", { id:"tables" }, vp);
+    topLayer = el("g", { id:"top" }, vp);
+
+    RELS.forEach(function (r, i) {
+      var pp = relPath(r), g = el("g", { "class":"rel" }, relLayer);
+      el("path", { d:pp.d }, g);
+      var card = r.card.split(":");
+      endLabel(g, pp.b, card[0]);
+      endLabel(g, pp.a, card[1]);
+      var tt = el("title", {}, g);
+      tt.textContent = r.p + "." + r.pc + " → " + r.c + "." + r.cc + "（" + r.card + "）：" + r.l;
+      relEls.push({ r:r, g:g });
+    });
+
+    TABLES.forEach(function (t) {
+      var g = el("g", { "class":"tbl tbl-" + t.g, tabindex:"0" }, tblLayer);
+      el("rect", { "class":"card", x:t.x, y:t.y, width:t.w, height:t.h, rx:8 }, g);
+      el("path", { "class":"head", d:"M" + t.x + "," + (t.y + HEAD) + " V" + (t.y + 8) + " Q" + t.x + "," + t.y + " " + (t.x + 8) + "," + t.y + " H" + (t.x + t.w - 8) + " Q" + (t.x + t.w) + "," + t.y + " " + (t.x + t.w) + "," + (t.y + 8) + " V" + (t.y + HEAD) + " Z" }, g);
+      var tn = el("text", { "class":"tname", x:t.x + 10, y:t.y + 20 }, g); tn.textContent = t.id;
+      if (t.mn) {
+        el("rect", { x:t.x + t.w - 62, y:t.y + 7, width:54, height:16, rx:8, fill:"rgba(255,255,255,.25)" }, g);
+        var mb = el("text", { "class":"mnbadge", x:t.x + t.w - 35, y:t.y + 19, "text-anchor":"middle", fill:"#fff" }, g); mb.textContent = "M:N 表";
+      }
+      t.cols.forEach(function (c, i) {
+        var y = t.y + HEAD + i * ROWH + 2;
+        if (i % 2 === 1) el("rect", { "class":"rowalt", x:t.x + 1, y:y, width:t.w - 2, height:ROWH }, g);
+        var tagTxt = "", tagCls = "";
+        if (/PK/.test(c.flags) && /FK/.test(c.flags)) { tagTxt = "PF"; tagCls = "tag-pk"; }
+        else if (/PK/.test(c.flags)) { tagTxt = "PK"; tagCls = "tag-pk"; }
+        else if (/FK/.test(c.flags)) { tagTxt = "FK"; tagCls = "tag-fk"; }
+        else if (/UQ/.test(c.flags)) { tagTxt = "UQ"; tagCls = "tag-fk"; }
+        if (tagTxt) { var tg = el("text", { "class":tagCls, x:t.x + 8, y:y + 13.5 }, g); tg.textContent = tagTxt; }
+        var cn = el("text", { "class":"cname", x:t.x + 30, y:y + 13.5 }, g); cn.textContent = c.n;
+        var ty = el("text", { "class":"ctype" + (/vector/.test(c.type) ? " vec" : ""), x:t.x + t.w - 8, y:y + 13.5, "text-anchor":"end" }, g);
+        ty.textContent = c.type.replace(" IDENTITY", "").replace("DOUBLE PRECISION", "DOUBLE").replace("TIMESTAMPTZ", "TSTZ");
+      });
+      g.addEventListener("click", function (ev) { ev.stopPropagation(); select(t.id); });
+      g.addEventListener("keydown", function (ev) { if (ev.key === "Enter") select(t.id); });
+      tblEls[t.id] = g;
+    });
+    applyTheme(); applyTransform(); toggleMN();
+  }
+
+  function applyTheme() {
+    styleEl.textContent = cssFor(THEMES[themeName]);
+    document.documentElement.setAttribute("data-theme", themeName);
+    document.getElementById("btnTheme").textContent = themeName === "light" ? "切換深色主題" : "切換淺色主題";
+  }
+  function tblClass(t, extra) {
+    var on = document.getElementById("chkMN").checked;
+    return "tbl tbl-" + t.g + (t.mn && on ? " mnon" : "") + (extra || "");
+  }
+  function toggleMN() {
+    if (selected) select(selected); else TABLES.forEach(function (t) { tblEls[t.id].setAttribute("class", tblClass(t)); });
+  }
+
+  var selected = null;
+  function select(id) {
+    selected = id;
+    var related = {}; related[id] = true;
+    relEls.forEach(function (o) {
+      var on = o.r.c === id || o.r.p === id;
+      if (on) { related[o.r.c] = true; related[o.r.p] = true; topLayer.appendChild(o.g); }
+      else relLayer.appendChild(o.g);
+      o.g.setAttribute("class", "rel" + (on ? " hl" : " dim"));
+    });
+    TABLES.forEach(function (t) { tblEls[t.id].setAttribute("class", tblClass(t, t.id === id ? " sel" : (related[t.id] ? "" : " dim"))); });
+    renderSide(T[id]);
+  }
+  function clearSel() {
+    selected = null;
+    relEls.forEach(function (o) { relLayer.appendChild(o.g); o.g.setAttribute("class", "rel"); });
+    TABLES.forEach(function (t) { tblEls[t.id].setAttribute("class", tblClass(t)); });
+    renderOverview();
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); }
+
+  function notation(t) {
+    return t.id + "(" + t.cols.map(function (c) {
+      var s = c.n;
+      if (/PK/.test(c.flags)) s = "<u>" + s + "</u>";
+      if (/FK/.test(c.flags)) s = s + "<sup>FK</sup>";
+      return s;
+    }).join(", ") + ")";
+  }
+
+  function renderSide(t) {
+    var G = GROUPS[t.g], h = "";
+    h += "<span class='badge' style='background:" + G.color + "'>" + esc(G.name) + "</span>";
+    h += "<h2>" + esc(t.id) + "</h2><p>" + esc(t.desc) + "</p>";
+    h += "<h3>關聯式綱要記法</h3><span class='rel'>" + notation(t) + "</span>";
+    h += "<h3>欄位摘要（" + t.cols.length + " 欄）</h3><table class='cols'><tr><th>欄位</th><th>型別</th><th>約束與說明</th></tr>";
+    t.cols.forEach(function (c) {
+      var f = c.flags.split(" ").filter(Boolean).map(function (x) { return { PK:"主鍵", FK:"外鍵", UQ:"唯一", NN:"非空" }[x] || x; }).join("、");
+      h += "<tr><td>" + esc(c.n) + "</td><td>" + esc(c.type) + "</td><td>" + esc(f + (f && c.note ? "；" : "") + c.note) + "</td></tr>";
+    });
+    h += "</table>";
+    var asChild = RELS.filter(function (r) { return r.c === t.id; }), asParent = RELS.filter(function (r) { return r.p === t.id; });
+    h += "<h3>參照的父表（" + asChild.length + "）</h3><ul class='link-list'>" + (asChild.length ? asChild.map(function (r) { return "<li data-go='" + r.p + "'><code>" + esc(r.cc) + "</code> → " + esc(r.p) + "." + esc(r.pc) + "　<b>" + r.card + "</b> <span class='muted'>" + esc(r.l) + "</span></li>"; }).join("") : "<li class='muted'>無</li>") + "</ul>";
+    h += "<h3>被參照的子表（" + asParent.length + "）</h3><ul class='link-list'>" + (asParent.length ? asParent.map(function (r) { return "<li data-go='" + r.c + "'>" + esc(r.c) + "." + esc(r.cc) + "　<b>" + r.card + "</b> <span class='muted'>" + esc(r.l) + "</span></li>"; }).join("") : "<li class='muted'>無</li>") + "</ul>";
+    var mn = MN.filter(function (m) { return m.a === t.id || m.b === t.id || m.via === t.id; });
+    if (mn.length) h += "<h3>M:N 邏輯關聯</h3><ul>" + mn.map(function (m) { return "<li>" + esc(m.a) + " ↔ " + esc(m.b) + "（經 <code>" + esc(m.via) + "</code>）：" + esc(m.l) + "</li>"; }).join("") + "</ul>";
+    var idx = [];
+    if (/^(sample|detection)_embedding/.test(t.id)) idx.push("ix_" + t.id + "_hnsw：HNSW（vector_cosine_ops）");
+    if (t.id === "model") { idx.push("uq_model_provider_name_kind：UNIQUE (provider, name, kind) NULLS NOT DISTINCT"); idx.push("uq_model_active_kind：UNIQUE (kind) WHERE is_active = true（部分唯一索引）"); }
+    if (idx.length) h += "<h3>索引</h3><ul>" + idx.map(function (x) { return "<li><code>" + esc(x) + "</code></li>"; }).join("") + "</ul>";
+    var side = document.getElementById("side"); side.innerHTML = h;
+    Array.prototype.forEach.call(side.querySelectorAll("[data-go]"), function (li) { li.addEventListener("click", function () { select(li.getAttribute("data-go")); }); });
+  }
+
+  function renderOverview() {
+    var h = "<h2 style='font-family:inherit'>資料庫總覽</h2>";
+    h += "<p>共 <b>26</b> 張資料表：Alembic <code>0001_initial</code> 建立 19 張關聯式業務表與 6 張 pgvector 向量表（合計 25 張），另有 Alembic 自動維護的 <code>alembic_version</code> 版本表；<code>0002_inspection_confirm</code> 於 <code>inspection</code> 新增 <code>confirmed_at</code>、<code>confirmed_counts</code>、<code>confirmed_note</code> 三欄。</p>";
+    h += "<h3>分群圖例</h3><div class='legend'>";
+    ["g1","g2","g3","g4","g5"].forEach(function (k) {
+      var n = TABLES.filter(function (t) { return t.g === k; }).length;
+      h += "<div><span class='sw' style='background:" + GROUPS[k].color + "'></span>" + esc(GROUPS[k].name) + "（" + n + " 張）</div>";
+    });
+    h += "</div><h3>標記說明</h3><ul><li><b>PK</b> 主鍵、<b>FK</b> 外鍵、<b>PF</b> 同時為主鍵與外鍵、<b>UQ</b> 唯一</li><li>連線兩端的 <b>1</b>／<b>N</b> 表示基數（父表端 1、子表端 1 或 N）</li><li>標有「M:N 表」徽章且外框為虛線者，為以複合主鍵實現 <b>M:N</b> 邏輯關聯的關聯表（expected_list ↔ part_class、candidate ↔ detection、eval_run ↔ eval_task）</li><li>紫色型別為 pgvector 向量欄位：<code>vector(384)</code>（DINOv2 ViT-S/14）、<code>vector(768)</code>（ViT-B/14）</li></ul>";
+    h += "<h3>統計</h3><ul><li>外鍵關聯 " + RELS.length + " 條（1:1 共 " + RELS.filter(function (r) { return r.card === "1:1"; }).length + " 條、1:N 共 " + RELS.filter(function (r) { return r.card === "1:N"; }).length + " 條）</li><li>M:N 邏輯關聯 3 組（expected_item、candidate_image、eval_result）</li><li>HNSW 向量索引 4 個；具名 CHECK 約束 17 個</li></ul>";
+    document.getElementById("side").innerHTML = h;
+  }
+
+  var view = { k:1, x:0, y:0 };
+  function applyTransform() { vp.setAttribute("transform", "translate(" + view.x.toFixed(2) + "," + view.y.toFixed(2) + ") scale(" + view.k.toFixed(4) + ")"); }
+  function svgPoint(cx, cy) { var pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+  function zoomAt(f, px, py) { var nk = Math.max(0.35, Math.min(4, view.k * f)), r = nk / view.k; view.x = px - (px - view.x) * r; view.y = py - (py - view.y) * r; view.k = nk; applyTransform(); }
+  svg.addEventListener("wheel", function (ev) { ev.preventDefault(); var p = svgPoint(ev.clientX, ev.clientY); zoomAt(ev.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, { passive:false });
+  var drag = null, moved = false;
+  svg.addEventListener("pointerdown", function (ev) { if (ev.button !== 0) return; drag = { p:svgPoint(ev.clientX, ev.clientY), x:view.x, y:view.y }; moved = false; });
+  window.addEventListener("pointermove", function (ev) { if (!drag) return; var p = svgPoint(ev.clientX, ev.clientY), dx = p.x - drag.p.x, dy = p.y - drag.p.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; view.x = drag.x + dx; view.y = drag.y + dy; applyTransform(); });
+  window.addEventListener("pointerup", function () { drag = null; });
+  svg.addEventListener("click", function () { if (!moved && selected) clearSel(); });
+  window.addEventListener("keydown", function (ev) { if (ev.key === "Escape") clearSel(); });
+  document.getElementById("btnZoomIn").addEventListener("click", function () { zoomAt(1.2, 895, 555); });
+  document.getElementById("btnZoomOut").addEventListener("click", function () { zoomAt(1 / 1.2, 895, 555); });
+  document.getElementById("btnReset").addEventListener("click", function () { view = { k:1, x:0, y:0 }; applyTransform(); clearSel(); });
+  document.getElementById("btnTheme").addEventListener("click", function () { themeName = themeName === "light" ? "dark" : "light"; applyTheme(); });
+  document.getElementById("chkMN").addEventListener("change", toggleMN);
+  document.getElementById("btnExport").addEventListener("click", function () {
+    var clone = svg.cloneNode(true);
+    clone.setAttribute("width", "1790"); clone.setAttribute("height", "1110"); clone.setAttribute("viewBox", "0 0 1790 1110");
+    var v = clone.querySelector("#viewport"); if (v) v.setAttribute("transform", "");
+    var bg = clone.querySelector("rect.bg"); if (bg) { bg.setAttribute("x", "0"); bg.setAttribute("y", "0"); bg.setAttribute("width", "1790"); bg.setAttribute("height", "1110"); }
+    var data = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type:"image/svg+xml;charset=utf-8" })); a.download = "er-diagram.svg";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  build(); renderOverview();
+})();
+</script>
+</body>
+</html>

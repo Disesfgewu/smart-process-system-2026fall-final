@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零件檢驗助理｜系統核心作業流程圖</title>
+<style>
+  :root { --bg:#f4f6fb; --panel:#ffffff; --text:#1f2937; --muted:#64748b; --border:#e2e8f0; --accent:#2563eb; --chip:#eef2ff; }
+  [data-theme="dark"] { --bg:#0b1220; --panel:#111a2e; --text:#e5e7eb; --muted:#94a3b8; --border:#22304b; --accent:#60a5fa; --chip:#1b2742; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 20px; background:var(--panel); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:2px 0 0; font-size:12.5px; color:var(--muted); }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; }
+  .toolbar button, .tabs button { border:1px solid var(--border); background:var(--panel); color:var(--text); border-radius:8px; padding:7px 12px; font-size:13px; cursor:pointer; font-family:inherit; }
+  .toolbar button:hover, .tabs button:hover { border-color:var(--accent); color:var(--accent); }
+  .tabs { display:flex; gap:8px; padding:10px 20px; background:var(--panel); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .tabs button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .layout { display:grid; grid-template-columns:1fr 390px; height:calc(100vh - 120px); }
+  #stage { overflow:auto; padding:12px; }
+  #stage svg { display:block; width:100%; height:auto; margin:0 auto; }
+  aside { background:var(--panel); border-left:1px solid var(--border); overflow:auto; padding:18px 20px 28px; }
+  aside h2 { font-size:17px; margin:0 0 4px; }
+  aside h3 { font-size:13.5px; margin:18px 0 6px; color:var(--muted); font-weight:600; }
+  aside p, aside li { font-size:13.5px; line-height:1.7; }
+  aside ul, aside ol { padding-left:20px; margin:4px 0; }
+  aside code { font-family:"Cascadia Mono",Consolas,monospace; font-size:12.3px; background:var(--chip); padding:1px 5px; border-radius:4px; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; color:#fff; margin:4px 0 6px; }
+  .link-list li { cursor:pointer; } .link-list li:hover { color:var(--accent); }
+  .muted { color:var(--muted); }
+  @media (max-width:980px){ .layout{ grid-template-columns:1fr; height:auto; } aside{ border-left:0; border-top:1px solid var(--border);} }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>零件檢驗助理　系統核心作業流程圖</h1>
+    <p>三大端對端流程：場景點交與人工確認、未見零件發現與人工核准、MCP 工具安全治理與多輪代理執行</p>
+  </div>
+  <div class="toolbar">
+    <button id="btnTheme" type="button">切換深色主題</button>
+    <button id="btnZoomIn" type="button">放大</button>
+    <button id="btnZoomOut" type="button">縮小</button>
+    <button id="btnReset" type="button">重設視角</button>
+    <button id="btnExport" type="button">匯出 SVG</button>
+  </div>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div class="layout">
+  <div id="stage"><svg id="wf" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="核心作業流程圖"></svg></div>
+  <aside id="side"></aside>
+</div>
+<script>
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var LANE_W = 224, SLOT = 212, NODE_W = 192, NODE_H = 60, ROW = 94, TOP = 72, LEFT = 20;
+
+  var THEMES = {
+    light: { bg:"#f4f6fb", card:"#ffffff", text:"#1f2937", muted:"#64748b", line:"#8796ad", hl:"#e11d48", laneA:0.06, laneS:0.30, pill:"#ffffff" },
+    dark:  { bg:"#0b1220", card:"#111a2e", text:"#e5e7eb", muted:"#94a3b8", line:"#55647f", hl:"#fb7185", laneA:0.12, laneS:0.42, pill:"#0f1a30" }
+  };
+
+  var LANE_COLORS = { fe:"#3b82f6", agent:"#8b5cf6", mcp:"#6366f1", svc:"#14b8a6", vis:"#f59e0b", db:"#22c55e" };
+
+  /* 類型：start 起點、step 處理、decision 判斷、store 資料寫入、end 終點 */
+  var FLOWS = [
+    {
+      key:"f1", name:"① 場景點交與人工確認",
+      intro:"現場人員上傳場景照片並指定工單後，系統以純推論視覺管線完成定位、遮罩、特徵與 1-NN 判定，再與工單比對；由於密集遮擋場景仍可能漏框或誤框，最後一律由現場人員確認或更正數量、補登漏檢類別並留下時間戳。",
+      lanes:[ {k:"fe", n:"現場人員（前端）"}, {k:"agent", n:"對話代理（MCP 工具）"}, {k:"svc", n:"後端服務層"}, {k:"vis", n:"純推論視覺引擎", slots:2}, {k:"db", n:"PostgreSQL＋pgvector"} ],
+      nodes:[
+        { id:"A1", lane:"fe", r:0, type:"start", t:"上傳場景照片並提問（可附工單編號）",
+          d:["問助理畫面上傳照片，例如「請檢查這張照片和工單 W-0006 是否相符」。", "照片先由 POST /api/images 登記於 uploaded_image。"], code:["frontend/src/pages/ChatPage.tsx", "api/chat.py"] },
+        { id:"A2", lane:"agent", r:1, type:"step", t:"呼叫找零件工具 locate_parts（全部）",
+          d:["依 prompts/03_tool_policy.md：先定位取得 inspection_id，再辨識類別。", "find_mode 可為 all／class／example。"], code:["agent/mcp_server.py：locate_parts", "services/inspection.py：locate_parts_service()"] },
+        { id:"A3", lane:"vis", r:2, type:"decision", t:"長邊超過 2000 畫素？",
+          d:["MAX_IMAGE_LONG_EDGE = 2000；未允許縮小時回報 image_too_large。"], code:["vision/locate.py：prepare_image()"] },
+        { id:"A3r", lane:"agent", r:2, type:"step", t:"依修正提示縮小重試\n（allow_downscale=true）",
+          d:["錯誤回傳 {code:'image_too_large', error_reason:'照片太大，無法處理', fix_hint}。", "系統提示要求立刻重試一次並主動告知已自動縮小。", "同步驟連續失敗達 3 次即阻斷。"], code:["errors.py：ERR_IMAGE_TOO_LARGE", "prompts/03_tool_policy.md"] },
+        { id:"A4", lane:"vis", r:3, type:"step", t:"OWLv2 定位（門檻 0.24、移除群組大框）",
+          d:["三個通用提示詞：an object／a part／a component。", "停用低分包含抑制（containment_thr = null）、啟用群組大框移除（drop_group_boxes = true）、濾除面積比 > 0.5 之框。", "設定依 tune 5 場景 F1（0.8189）選定。"], code:["vision/locate.py：locate_all()", "eval_results.json：scene_eval.selected_config"] },
+        { id:"A5", lane:"vis", r:4, type:"decision", t:"有有效定位框？",
+          d:["無框時才考慮暗底單件保底。"], code:["vision/locate.py"] },
+        { id:"A5f", lane:"vis", slot:1, r:5, type:"step", t:"暗底單件安全保底（否則 no_parts_found）",
+          d:["僅在通過保守前景條件的暗底單件照片回傳保底框，並記錄 fallback_used = true。", "不符條件時回報「照片裡沒有找到任何零件」，提示重拍或靠近，不猜測結果。", "E5 定位評測明確停用此保底（fallback_single_dark_bg = False）。"], code:["vision/foreground.py：single_dark_foreground()"] },
+        { id:"A6", lane:"vis", r:5, type:"step", t:"MobileSAM 遮罩＋前景緊密裁切",
+          d:["以定位框為提示產生遮罩，裁出零件後再以 tight_crop_foreground(thr=25, margin=0.05) 去除黑邊，使場景裁切與資料集樣本尺度對齊。"], code:["vision/segment.py：segment_boxes()", "vision/embed.py：tight_crop_foreground()"] },
+        { id:"A7", lane:"vis", r:6, type:"step", t:"DINOv2 ViT-S/14 萃取 384 維特徵",
+          d:["純推論、L2 正規化；可切換為 ViT-B/14（768 維）。"], code:["vision/embed.py：extract_embeddings()"] },
+        { id:"A8", lane:"db", r:7, type:"store", t:"寫入 inspection／detection／偵測向量",
+          d:["inspection.result 先記為 undetermined；每個框寫入 detection（bbox、mask_path、find_mode）與 detection_embedding_vits14。"], code:["db/models/inspection.py", "db/models/vectors.py"] },
+        { id:"A9", lane:"agent", r:8, type:"step", t:"呼叫辨識工具 classify_parts（附工單）",
+          d:["參數：inspection_id、expected_list_code（例如 W-0006）。"], code:["agent/mcp_server.py：classify_parts"] },
+        { id:"A10", lane:"svc", r:9, type:"step", t:"跨工具依賴守衛：工單比對需工單工具啟用",
+          d:["明示工單編號或沿用 inspection.list_id 時，都先檢查 get_expected_list 是否啟用；停用即回報 tool_disabled，阻斷繞過。"], code:["services/expected_list.py：resolve_classify_list_id()"] },
+        { id:"A11", lane:"vis", r:10, type:"step", t:"1-NN 比對＋LOO 自適應門檻判定",
+          d:["與各類所有樣本取最大相似度；最佳相似度 ≥ 類別門檻 → known；落在門檻減 0.05 寬限內 → uncertain；其餘 → unseen。", "類別門檻：留一法最近鄰相似度第 5 百分位，上限 0.90；單樣本類別 0.75。"], code:["vision/classify.py：decide_class_1nn()、compute_class_prototype()"] },
+        { id:"A12", lane:"svc", r:11, type:"step", t:"未見候選聚類＋工單數量比對",
+          d:["unseen 與待審候選相似度 ≥ 0.80 歸為同群，否則建立新候選。", "依類別數量與工單比對：match／mismatch／undetermined（含不確定或未見零件時無法下定論）。"], code:["services/vision_db.py：assign_unseen_to_candidate()", "vision/classify.py：compare_with_expected()"] },
+        { id:"A13", lane:"db", r:12, type:"store", t:"更新判定、候選與 inspection.result",
+          d:["detection.decision／class_id／similarity；candidate＋candidate_image；inspection.result。"], code:["services/inspection_classify.py：classify_parts_service()"] },
+        { id:"A14", lane:"fe", r:13, type:"step", t:"白話回覆結論，提醒「結果待人工確認」",
+          d:["只以「類別 N」稱呼零件，逐類列出需要、找到與差異；範本搜尋另提醒可能遺漏，請現場人工複核。", "保留原始數量，不把辨識結果當成點交結論。"], code:["prompts/01_role_and_rules.md", "prompts/02_handover_and_caveats.md"] },
+        { id:"A15", lane:"fe", r:14, type:"step", t:"現場確認／更正數量、補登漏檢類別與備註",
+          d:["檢驗紀錄或問助理畫面按「確認點交結果」；可更正各類數量、按「新增類別」補登系統漏檢的類別、填寫備註。", "數量須為 0 或正整數、類別編號不重複。"], code:["components/InspectionConfirmPanel.tsx", "POST /api/inspections/{id}/confirm"] },
+        { id:"A16", lane:"db", r:15, type:"end", t:"寫入 confirmed_at／counts／note 時間戳",
+          d:["Alembic 0002_inspection_confirm 新增之三欄位；重新整理或重開畫面後由明細回填。", "原始系統判定保留不覆寫，人工結論另存。"], code:["services/inspection_confirm.py：confirm_inspection_service()"] }
+      ],
+      edges:[
+        { f:"A1", t:"A2", l:"自然語言＋照片" },
+        { f:"A2", t:"A3", l:"image_id", sx:30 },
+        { f:"A3", t:"A3r", l:"是", from:"left" },
+        { f:"A3r", t:"A2", l:"重試一次", sx:-34, tx:-34 },
+        { f:"A3", t:"A4", l:"否" },
+        { f:"A4", t:"A5" },
+        { f:"A5", t:"A6", l:"是" },
+        { f:"A5", t:"A5f", l:"否", from:"right" },
+        { f:"A5f", t:"A6", l:"保底框", ldy:-40 },
+        { f:"A6", t:"A7" },
+        { f:"A7", t:"A8", l:"向量＋遮罩" },
+        { f:"A8", t:"A9", l:"inspection_id" },
+        { f:"A9", t:"A10" },
+        { f:"A10", t:"A11", l:"已啟用" },
+        { f:"A11", t:"A12", l:"known／uncertain／unseen" },
+        { f:"A12", t:"A13" },
+        { f:"A13", t:"A14", l:"比對結果" },
+        { f:"A14", t:"A15" },
+        { f:"A15", t:"A16", l:"人工結論" }
+      ]
+    },
+    {
+      key:"f2", name:"② 未見零件發現與人工核准",
+      intro:"判為 unseen 的零件會自動聚類成候選並記錄最相近的已知類別；送審前預檢是否與既有類別過度相似，再寫入核准卡等待人工決策。核准建類或併入時，以前景緊密裁切保存樣本並即時重算原型與 1-NN LOO 門檻；拒絕或逾時則不寫入任何類別資料。",
+      lanes:[ {k:"fe", n:"現場人員（前端）"}, {k:"agent", n:"對話代理（MCP 工具）"}, {k:"svc", n:"候選與核准服務", slots:2}, {k:"vis", n:"純推論視覺引擎"}, {k:"db", n:"PostgreSQL＋pgvector"} ],
+      nodes:[
+        { id:"B1", lane:"vis", r:0, type:"start", t:"1-NN 判定為 unseen",
+          d:["最高相似度低於「類別門檻 − 0.05」。T-LESS 實測：未見直接檢出 51.67%（62/120），已知誤判未見 0.83%（4/480）。"], code:["vision/classify.py"] },
+        { id:"B2", lane:"vis", r:1, type:"step", t:"候選聚類比對（相似度 ≥ 0.80 同群）",
+          d:["與既有待審候選的向量比對，達 DEFAULT_CLUSTER_THRESHOLD = 0.8 併入同一候選；同時以類別原型找最接近的已知類別。"], code:["vision/cluster.py：match_unseen_candidate()、find_nearest_known()"] },
+        { id:"B3", lane:"db", r:2, type:"store", t:"寫入 candidate（pending）＋candidate_image",
+          d:["candidate.nearest_class_id／nearest_similarity；candidate_image 以複合主鍵連結候選與偵測框（M:N）。", "重跑具冪等性。"], code:["services/vision_db.py：assign_unseen_to_candidate()"] },
+        { id:"B4", lane:"agent", r:3, type:"decision", t:"使用者已明確要求送審？",
+          d:["含條件式要求（例如「若為沒看過的零件，請提出新類別送審」）。"], code:["prompts/03_tool_policy.md"] },
+        { id:"B4n", lane:"fe", r:3, type:"step", t:"先詢問：建立新類別或併入既有類別？",
+          d:["未表態前不可擅自呼叫寫入工具；「新零件待核准」數量即時顯示於畫面頂端。"], code:["backend/skills/scene-inspection.md 第 5 步"] },
+        { id:"B5", lane:"agent", r:4, type:"step", t:"呼叫 propose_class（candidate_id）",
+          d:["寫入工具（IRREVERSIBLE），一律經系統人工核准卡。"], code:["agent/mcp_server.py：propose_class"] },
+        { id:"B6", lane:"svc", r:5, type:"decision", t:"送審預檢通過？相似度 < 0.85",
+          d:["候選須仍為 pending、至少 1 張偵測照片；最接近既有類別相似度 ≥ 0.85（CONFUSION_PAIR_THRESHOLD）即回報 too_similar_to_existing。"], code:["services/candidate.py：validate_propose_class_service()"] },
+        { id:"B6n", lane:"agent", r:5, type:"step", t:"回報與類別 N 很像，建議改為併入",
+          d:["只能依工具回傳的既有類別建議併入，不可自行猜測目標類別（add-class 流程第 3 步）。"], code:["errors.py：ERR_TOO_SIMILAR_TO_EXISTING"] },
+        { id:"B7", lane:"db", r:6, type:"store", t:"建立 tool_call（held）＋approval（pending）",
+          d:["approval.call_id 唯一（1:1 tool_call）；action = create_class。"], code:["agent/mcp_runner.py：execute_write_tool()", "services/approval.py"] },
+        { id:"B8", lane:"fe", r:7, type:"step", t:"核准卡／新類別核准畫面",
+          d:["問助理右側出現「需要你核准」卡片；亦可於「新類別核准」畫面處理全部待審候選並檢視最相近的已知類別。", "等待逾 10 分鐘自動視為拒絕。"], code:["components/ChatApprovalCard.tsx", "pages/CandidatesPage.tsx"] },
+        { id:"B9", lane:"fe", r:8, type:"decision", t:"人工決策",
+          d:["三個選項：核准建立為類別 N、其實是類別 N（併入）、不建立。"], code:["POST /api/approvals/{id}/approve｜reject", "POST /api/candidates/{id}/approve｜merge｜reject"] },
+        { id:"B12", lane:"agent", r:9, type:"step", t:"拒絕／逾時：如實回報未寫入",
+          d:["approval → rejected、tool_call → denied（approval_denied／approval_timeout）；不新增任何類別或樣本，也不可宣稱成功或重複提出相同請求。"], code:["errors.py：ERR_APPROVAL_DENIED、ERR_APPROVAL_TIMEOUT"] },
+        { id:"B10", lane:"svc", r:9, type:"step", t:"核准建類：新類別＋緊密裁切保存樣本",
+          d:["新增 part_class；候選的每張偵測依遮罩緊密裁切存為 user 樣本並萃取向量。"], code:["services/candidate.py：approve_candidate_service()", "services/sample_ops.py：save_detection_crop_as_sample()"] },
+        { id:"B11", lane:"svc", slot:1, r:9, type:"step", t:"併入既有類別 N：樣本歸入",
+          d:["候選照片以同樣的緊密裁切方式加入目標類別；candidate.status = merged。"], code:["services/candidate.py：merge_candidate_service()"] },
+        { id:"B13", lane:"db", r:10, type:"store", t:"即時重算原型與 1-NN LOO 門檻",
+          d:["寫入 sample_image、sample_embedding_*；recompute_class_prototype() 更新 class_prototype_*（embedding、threshold、sample_count）。", "approval → approved、tool_call → ok。"], code:["services/sample_ops.py：recompute_class_prototype()"] },
+        { id:"B14", lane:"agent", r:11, type:"step", t:"重新辨識一次確認可識別為新類別",
+          d:["add-class 流程第 5 步。T5 實測：新類別 200 重測為 known，相似度 0.9818。"], code:["backend/skills/add-class.md"] },
+        { id:"B15", lane:"fe", r:12, type:"end", t:"白話回覆最終結果\n（只稱類別 N）",
+          d:["成功時說明新類別編號；拒絕時如實說明未建立任何資料。"], code:["prompts/01_role_and_rules.md"] }
+      ],
+      edges:[
+        { f:"B1", t:"B2" },
+        { f:"B2", t:"B3", l:"新候選或併入同群" },
+        { f:"B3", t:"B4", l:"candidate_id" },
+        { f:"B4", t:"B4n", l:"否", from:"left", ldy:-18 },
+        { f:"B4", t:"B5", l:"是" },
+        { f:"B4n", t:"B5", l:"使用者同意送審", tx:-34 },
+        { f:"B5", t:"B6" },
+        { f:"B6", t:"B6n", l:"否（太像）", from:"left", ldy:-38 },
+        { f:"B6", t:"B7", l:"是" },
+        { f:"B6n", t:"B8", l:"改由人工併入", tx:-34 },
+        { f:"B7", t:"B8", l:"approval_id" },
+        { f:"B8", t:"B9" },
+        { f:"B9", t:"B12", l:"不建立／逾時", lp:"end" },
+        { f:"B9", t:"B10", l:"核准建立", lp:"end" },
+        { f:"B9", t:"B11", l:"其實是類別 N", lp:"end" },
+        { f:"B10", t:"B13", tx:-24 },
+        { f:"B11", t:"B13", tx:24 },
+        { f:"B12", t:"B15", l:"未寫入", tx:-30 },
+        { f:"B13", t:"B14", l:"新門檻生效" },
+        { f:"B14", t:"B15", tx:30 }
+      ]
+    },
+    {
+      key:"f3", name:"③ MCP 工具安全治理與多輪代理",
+      intro:"每一輪對話都重新載入模組化系統規則與流程 SOP，透過 MCP（JSON-RPC 2.0）呼叫工具；守衛依序檢查工具停用（含跨工具依賴）、同步驟連續失敗上限與讀寫性質，寫入一律等待人工核准，全程寫入 tool_call 與結構化日誌。",
+      lanes:[ {k:"fe", n:"使用者（前端）"}, {k:"agent", n:"代理執行器"}, {k:"mcp", n:"MCP 伺服器與守衛"}, {k:"svc", n:"業務服務與核准"}, {k:"db", n:"稽核紀錄（tool_call）"} ],
+      nodes:[
+        { id:"C1", lane:"fe", r:0, type:"start", t:"自然語言提問（可附照片）",
+          d:["POST /api/conversations/{id}/messages；步驟以 SSE 即時串流到畫面。"], code:["api/chat.py"] },
+        { id:"C2", lane:"agent", r:1, type:"step", t:"載入 prompts/01–03 與對話狀態",
+          d:["依檔名排序讀取 01_role_and_rules、02_handover_and_caveats、03_tool_policy；缺檔或內容空白即拒絕以不完整規則執行。", "附上最近 6 則訊息、可用 image_id、最近 inspection_id 與待審 candidate_id。"], code:["agent/prompt.py：load_system_prompt()、collect_turn_context()"] },
+        { id:"C3", lane:"agent", r:2, type:"step", t:"Skills 文字向量匹配五步驟 SOP",
+          d:["「場景檢驗」與「新增類別」兩個流程，各 5 步、不可跳步。"], code:["backend/skills/scene-inspection.md", "backend/skills/add-class.md"] },
+        { id:"C4", lane:"mcp", r:3, type:"step", t:"tools/list：只公開已啟用工具",
+          d:["每次查詢 tool_setting.enabled 動態過濾；停用工具不會出現在模型可見清單。"], code:["agent/mcp_server.py：_call('tools/list')"] },
+        { id:"C5", lane:"agent", r:4, type:"step", t:"模型選擇工具與參數 → tools/call",
+          d:["經 In-Process Bridge 或 stdio，以 JSON-RPC 2.0 送出；參數依 tool_schemas.py 的 JSON Schema（additionalProperties = false）。"], code:["agent/client.py：InProcessMCPBridge", "agent/tool_schemas.py"] },
+        { id:"C6", lane:"mcp", r:5, type:"decision", t:"工具已停用？\n（含跨工具依賴）",
+          d:["停用 get_expected_list 時，classify_parts 的工單比對（明示或沿用 list_id）與 generate_report 含工單之紀錄同步阻斷。"], code:["agent/mcp_runner_events.py：_precheck_tool()", "services/reports.py"] },
+        { id:"C6y", lane:"db", r:5, type:"store", t:"error：tool_disabled（不可繞過）",
+          d:["error_reason：「這項功能目前已被停用，無法執行」；fix_hint：請前往「助理能做的事」重新啟用。"], code:["errors.py：ERR_TOOL_DISABLED（403）"] },
+        { id:"C7", lane:"mcp", r:6, type:"decision", t:"同步驟連續失敗已達 3 次？",
+          d:["build_step_key() 依工具與主要目標參數識別「同一步驟」；成功即歸零。"], code:["services/tool_audit.py：MAX_STEP_RETRIES = 3"] },
+        { id:"C7y", lane:"db", r:6, type:"store", t:"error：max_retries_exceeded",
+          d:["「同一步驟已連續重試達上限（3 次）」；提示停下來向使用者說明原因。"], code:["errors.py：ERR_MAX_RETRIES_EXCEEDED（429）"] },
+        { id:"C8", lane:"mcp", r:7, type:"decision", t:"唯讀工具？",
+          d:["6 個唯讀（REVERSIBLE）與 2 個寫入（IRREVERSIBLE：propose_class、add_sample）。"], code:["agent/mcp_server.py"] },
+        { id:"C9", lane:"svc", r:7, type:"step", t:"執行服務（定位、辨識、工單、報表…）",
+          d:["execute_read_tool() 以執行緒執行同步服務；AppError 轉為白話原因與修正提示。"], code:["agent/mcp_runner.py：execute_read_tool()"] },
+        { id:"C14", lane:"db", r:7, type:"store", t:"tool_call ok／error＋原因、提示、耗時",
+          d:["參數經 sanitize_tool_arguments() 遞迴遮罩含 key、token 等敏感欄位。"], code:["services/tool_audit.py：create_tool_call_record()"] },
+        { id:"C10", lane:"mcp", r:8, type:"step", t:"預檢條件 → held＋pending approval",
+          d:["先 check_tool_enabled() 與 validate_fn()，通過後才建立 held 狀態 tool_call 與 pending approval，並推送核准卡事件。"], code:["agent/mcp_runner.py：execute_write_tool()"] },
+        { id:"C11", lane:"fe", r:9, type:"decision", t:"人工核准？\n（逾時＝拒絕）",
+          d:["評測模式（auto_reject_write = True）一律自動拒絕，確保評測不寫入資料庫。"], code:["services/approval.py：wait_for_approval()", "services/evaluation.py"] },
+        { id:"C12", lane:"svc", r:10, type:"step", t:"核准：執行寫入服務 → ok",
+          d:["建類或加入樣本；失敗則回滾交易並記錄 error。"], code:["finalize_approval_service(approval_status='approved')"] },
+        { id:"C13", lane:"db", r:10, type:"store", t:"拒絕：denied＋approval rejected",
+          d:["approval_denied 或 approval_timeout；未寫入任何業務資料。"], code:["finalize_approval_service(call_status='denied')"] },
+        { id:"C15", lane:"agent", r:11, type:"step", t:"依結果或修正提示決定下一步",
+          d:["失敗時依 fix_hint 修正後重試；停用或達上限時立即停止並白話說明，不可改用其他工具繞過或宣稱完成。"], code:["prompts/03_tool_policy.md"] },
+        { id:"C16", lane:"fe", r:12, type:"end", t:"白話回覆\n（不含工具名與 JSON）",
+          d:["不出現英文工具名稱、API 路徑、JSON 或資料表名稱；拒絕提供任何金鑰。全程以 request_id 串接結構化日誌。"], code:["prompts/01_role_and_rules.md", "prompts/02_handover_and_caveats.md", "applog.py"] }
+      ],
+      edges:[
+        { f:"C1", t:"C2" },
+        { f:"C2", t:"C3" },
+        { f:"C3", t:"C4", l:"initialize／tools/list" },
+        { f:"C4", t:"C5", l:"可用工具清單" },
+        { f:"C5", t:"C6", l:"JSON-RPC" },
+        { f:"C6", t:"C6y", l:"是", from:"right" },
+        { f:"C6", t:"C7", l:"否" },
+        { f:"C7", t:"C7y", l:"是", from:"right" },
+        { f:"C7", t:"C8", l:"否" },
+        { f:"C8", t:"C9", l:"是", from:"right" },
+        { f:"C9", t:"C14" },
+        { f:"C8", t:"C10", l:"否（寫入）" },
+        { f:"C10", t:"C11", l:"核准卡" },
+        { f:"C11", t:"C12", l:"核准", lp:"end" },
+        { f:"C11", t:"C13", l:"拒絕／逾時", lp:"end" },
+        { f:"C6y", t:"C15", tx:-48, lp:"none" },
+        { f:"C7y", t:"C15", tx:-36, lp:"none" },
+        { f:"C14", t:"C15", tx:48, lp:"none" },
+        { f:"C12", t:"C15", tx:0, lp:"none" },
+        { f:"C13", t:"C15", tx:20, lp:"none" },
+        { f:"C15", t:"C5", l:"依提示重試（上限 3 次）", loop:"left" },
+        { f:"C15", t:"C16", l:"完成或停止" }
+      ]
+    }
+  ];
+
+  var svg = document.getElementById("wf"), themeName = "light", cur = 0, zoom = 1, selected = null;
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function hexA(hex, a) { var v = parseInt(hex.slice(1), 16); return "rgba(" + ((v >> 16) & 255) + "," + ((v >> 8) & 255) + "," + (v & 255) + "," + a + ")"; }
+
+  function layout(flow) {
+    var x = LEFT, L = {};
+    flow.lanes.forEach(function (ln) { var w = LANE_W + ((ln.slots || 1) - 1) * SLOT; L[ln.k] = { x:x, w:w, n:ln.n, k:ln.k }; x += w; });
+    var maxR = 0, N = {};
+    flow.nodes.forEach(function (n) {
+      var ln = L[n.lane];
+      n.x = ln.x + 16 + (n.slot || 0) * SLOT; n.y = TOP + n.r * ROW; n.w = NODE_W; n.h = NODE_H;
+      n.cx = n.x + n.w / 2; n.cy = n.y + n.h / 2; n.bottom = n.y + n.h; n.right = n.x + n.w;
+      if (n.r > maxR) maxR = n.r;
+      N[n.id] = n;
+    });
+    return { L:L, N:N, W:x + LEFT, H:TOP + (maxR + 1) * ROW + 10 };
+  }
+
+  function route(e, N, L) {
+    var f = N[e.f], t = N[e.t], gap = (ROW - NODE_H) / 2, sx = f.cx + (e.sx || 0), tx = t.cx + (e.tx || 0);
+    if (e.loop === "left") {
+      var gx = L[f.lane].x + 8;
+      return [[f.x, f.cy], [gx, f.cy], [gx, t.cy], [t.x, t.cy]];
+    }
+    if (e.from === "right") {
+      if (t.r === f.r) return [[f.right, f.cy], [t.x, t.cy]];
+      return [[f.right, f.cy], [tx, f.cy], [tx, t.y]];
+    }
+    if (e.from === "left") {
+      if (t.r === f.r) return [[f.x, f.cy], [t.right, t.cy]];
+      return [[f.x, f.cy], [tx, f.cy], [tx, t.y]];
+    }
+    if (t.r === f.r) return t.x > f.x ? [[f.right, f.cy], [t.x, t.cy]] : [[f.x, f.cy], [t.right, t.cy]];
+    if (t.r < f.r) return [[sx, f.y], [tx, t.bottom]];
+    var my = f.bottom + gap;
+    if (Math.abs(sx - tx) < 0.5) return [[sx, f.bottom], [tx, t.y]];
+    return [[sx, f.bottom], [sx, my], [tx, my], [tx, t.y]];
+  }
+
+  function pathD(pts) {
+    var r = 8, d = "M" + pts[0][0] + "," + pts[0][1];
+    for (var i = 1; i < pts.length - 1; i++) {
+      var p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      var d1 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), d2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+      var rr = Math.min(r, d1 / 2, d2 / 2);
+      if (rr < 0.5) { d += " L" + p1[0] + "," + p1[1]; continue; }
+      var ax = p1[0] + (p0[0] - p1[0]) / d1 * rr, ay = p1[1] + (p0[1] - p1[1]) / d1 * rr;
+      var bx = p1[0] + (p2[0] - p1[0]) / d2 * rr, by = p1[1] + (p2[1] - p1[1]) / d2 * rr;
+      d += " L" + ax.toFixed(1) + "," + ay.toFixed(1) + " Q" + p1[0] + "," + p1[1] + " " + bx.toFixed(1) + "," + by.toFixed(1);
+    }
+    var l = pts[pts.length - 1];
+    return d + " L" + l[0] + "," + l[1];
+  }
+
+  function labelPos(pts, mode) {
+    if (mode === "end") { var a = pts[pts.length - 2], b = pts[pts.length - 1]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+    var best = 0, bi = 1;
+    for (var i = 1; i < pts.length; i++) { var len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (len > best) { best = len; bi = i; } }
+    return [(pts[bi][0] + pts[bi - 1][0]) / 2, (pts[bi][1] + pts[bi - 1][1]) / 2];
+  }
+
+  function textW(s) { var w = 0; for (var i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 11.5 : 6.2; return w; }
+  function wrap(s, maxW) {
+    var out = [];
+    String(s).split("\n").forEach(function (para) {
+      var tokens = para.match(/[A-Za-z0-9_./:=+-]+|./g) || [];
+      var line = "";
+      tokens.forEach(function (tok) {
+        if (textW(line + tok) > maxW && line) {
+          out.push(line.trim());
+          line = tok === " " ? "" : tok;
+        } else {
+          line += tok;
+        }
+      });
+      if (line.trim()) out.push(line.trim());
+    });
+    return out;
+  }
+
+  function cssFor(th) {
+    var f = "'Noto Sans TC','Microsoft JhengHei',sans-serif";
+    var s = ".bg{fill:" + th.bg + "}.lanehead{font:700 13.5px " + f + ";fill:#fff}";
+    s += ".node{cursor:pointer}.node .shape{fill:" + th.card + ";stroke-width:1.6}.node:hover .shape{stroke-width:2.8}";
+    s += ".node text{font:600 11.5px " + f + ";fill:" + th.text + "}.node .rid{font:700 9.5px " + f + ";fill:" + th.muted + "}";
+    s += ".edge path{fill:none;stroke:" + th.line + ";stroke-width:1.5}.edge text{font:600 11px " + f + ";fill:" + th.muted + "}.edge rect{fill:" + th.pill + ";stroke:" + th.line + ";stroke-width:.8}";
+    s += ".edge.hl path{stroke:" + th.hl + ";stroke-width:2.6}.edge.hl text{fill:" + th.hl + "}.edge.hl rect{stroke:" + th.hl + "}";
+    s += ".dim{opacity:.22}.node.sel .shape{stroke-width:3.4}.mk-n{fill:" + th.line + "}.mk-h{fill:" + th.hl + "}";
+    s += ".type-start .shape,.type-end .shape{stroke-width:2.2}";
+    Object.keys(LANE_COLORS).forEach(function (k) {
+      var c = LANE_COLORS[k];
+      s += ".lane-" + k + "{fill:" + hexA(c, th.laneA) + ";stroke:" + hexA(c, th.laneS) + ";stroke-width:1}.lanehd-" + k + "{fill:" + c + "}.ln-" + k + " .shape{stroke:" + c + "}";
+    });
+    return s;
+  }
+
+  var styleEl, ctx;
+  function render() {
+    var flow = FLOWS[cur], G = layout(flow);
+    ctx = { flow:flow, G:G, nodeEls:{}, edgeEls:[] };
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.setAttribute("viewBox", "0 0 " + G.W + " " + G.H);
+    svg.style.width = (zoom * 100) + "%";
+    svg.style.maxWidth = (G.W * zoom * 1.4) + "px";
+    styleEl = el("style", {}, svg);
+    var defs = el("defs", {}, svg);
+    [["wfN", "mk-n"], ["wfH", "mk-h"]].forEach(function (m) {
+      var mk = el("marker", { id:m[0], viewBox:"0 0 10 10", refX:"9", refY:"5", markerWidth:"7", markerHeight:"7", orient:"auto-start-reverse" }, defs);
+      el("path", { d:"M0,0 L10,5 L0,10 z", "class":m[1] }, mk);
+    });
+    el("rect", { "class":"bg", x:0, y:0, width:G.W, height:G.H }, svg);
+    Object.keys(G.L).forEach(function (k) {
+      var ln = G.L[k];
+      el("rect", { "class":"lane-" + k, x:ln.x + 2, y:14, width:ln.w - 4, height:G.H - 20, rx:12 }, svg);
+      el("rect", { "class":"lanehd-" + k, x:ln.x + 8, y:20, width:ln.w - 16, height:32, rx:8 }, svg);
+      var t = el("text", { "class":"lanehead", x:ln.x + ln.w / 2, y:41, "text-anchor":"middle" }, svg); t.textContent = ln.n;
+    });
+    var edgeLayer = el("g", {}, svg), nodeLayer = el("g", {}, svg), labelLayer = el("g", {}, svg), topLayer = el("g", {}, svg);
+    ctx.edgeLayer = edgeLayer; ctx.topLayer = topLayer;
+    flow.edges.forEach(function (e) {
+      var pts = route(e, G.N, G.L), g = el("g", { "class":"edge" }, edgeLayer);
+      var p = el("path", { d:pathD(pts), "marker-end":"url(#wfN)" }, g);
+      var lg = null;
+      if (e.l && e.lp !== "none") {
+        lg = el("g", { "class":"edge" }, labelLayer);
+        var lp = labelPos(pts, e.lp), lx = lp[0] + (e.ldx || 0), ly = lp[1] + (e.ldy || 0), w = textW(e.l) * 0.95 + 14;
+        el("rect", { x:lx - w / 2, y:ly - 9, width:w, height:18, rx:9 }, lg);
+        var tx = el("text", { x:lx, y:ly + 4, "text-anchor":"middle" }, lg); tx.textContent = e.l;
+      }
+      var tt = el("title", {}, g); tt.textContent = G.N[e.f].t + " → " + G.N[e.t].t + (e.l ? "：" + e.l : "");
+      ctx.edgeEls.push({ e:e, g:g, lg:lg, p:p });
+    });
+    flow.nodes.forEach(function (n, i) {
+      var g = el("g", { "class":"node ln-" + n.lane + " type-" + n.type, tabindex:"0" }, nodeLayer);
+      if (n.type === "decision") {
+        el("polygon", { "class":"shape", points:[n.cx + "," + (n.y - 10), (n.right + 10) + "," + n.cy, n.cx + "," + (n.bottom + 10), (n.x - 10) + "," + n.cy].join(" ") }, g);
+      } else if (n.type === "start" || n.type === "end") {
+        el("rect", { "class":"shape", x:n.x, y:n.y, width:n.w, height:n.h, rx:n.h / 2 }, g);
+      } else if (n.type === "store") {
+        el("path", { "class":"shape", d:"M" + n.x + "," + (n.y + 7) + " Q" + n.cx + "," + (n.y - 5) + " " + n.right + "," + (n.y + 7) + " V" + (n.bottom - 7) + " Q" + n.cx + "," + (n.bottom + 5) + " " + n.x + "," + (n.bottom - 7) + " Z" }, g);
+      } else {
+        el("rect", { "class":"shape", x:n.x, y:n.y, width:n.w, height:n.h, rx:9 }, g);
+      }
+      var maxW = n.type === "decision" ? n.w - 38 : (n.type === "start" || n.type === "end" ? n.w - 30 : n.w - 18);
+      var lines = wrap(n.t, maxW).slice(0, 3), lh = 14.5;
+      var yShift = (n.type === "start" || n.type === "end" || n.type === "store") ? 4 : 3;
+      var y0 = n.cy - (lines.length - 1) * lh / 2 + yShift;
+      lines.forEach(function (ln, j) { var t = el("text", { x:n.cx, y:y0 + j * lh, "text-anchor":"middle" }, g); t.textContent = ln; });
+      if (n.type !== "decision") {
+        var ridAttrs = (n.type === "start" || n.type === "end")
+          ? { "class":"rid", x:n.cx, y:n.y + 11, "text-anchor":"middle" }
+          : (n.type === "store" ? { "class":"rid", x:n.x + 12, y:n.y + 15 } : { "class":"rid", x:n.x + 8, y:n.y + 12 });
+        var rid = el("text", ridAttrs, g); rid.textContent = n.id;
+      }
+      g.addEventListener("click", function (ev) { ev.stopPropagation(); select(n.id); });
+      g.addEventListener("keydown", function (ev) { if (ev.key === "Enter") select(n.id); });
+      ctx.nodeEls[n.id] = g;
+    });
+    styleEl.textContent = cssFor(THEMES[themeName]);
+    selected = null;
+    renderOverview();
+  }
+
+  function select(id) {
+    selected = id;
+    var rel = {}; rel[id] = true;
+    ctx.edgeEls.forEach(function (o) {
+      var on = o.e.f === id || o.e.t === id;
+      if (on) { rel[o.e.f] = true; rel[o.e.t] = true; ctx.topLayer.appendChild(o.g); } else ctx.edgeLayer.appendChild(o.g);
+      o.g.setAttribute("class", "edge" + (on ? " hl" : " dim"));
+      if (o.lg) o.lg.setAttribute("class", "edge" + (on ? " hl" : " dim"));
+      o.p.setAttribute("marker-end", on ? "url(#wfH)" : "url(#wfN)");
+    });
+    ctx.flow.nodes.forEach(function (n) {
+      ctx.nodeEls[n.id].setAttribute("class", "node ln-" + n.lane + " type-" + n.type + (n.id === id ? " sel" : (rel[n.id] ? "" : " dim")));
+    });
+    renderNode(ctx.G.N[id]);
+  }
+  function clearSel() {
+    if (!ctx) return;
+    selected = null;
+    ctx.edgeEls.forEach(function (o) { ctx.edgeLayer.appendChild(o.g); o.g.setAttribute("class", "edge"); if (o.lg) o.lg.setAttribute("class", "edge"); o.p.setAttribute("marker-end", "url(#wfN)"); });
+    ctx.flow.nodes.forEach(function (n) { ctx.nodeEls[n.id].setAttribute("class", "node ln-" + n.lane + " type-" + n.type); });
+    renderOverview();
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]; }); }
+  var TYPE_NAME = { start:"起點", step:"處理步驟", decision:"判斷", store:"資料寫入", end:"終點" };
+
+  function renderNode(n) {
+    var lane = ctx.G.L[n.lane], f = ctx.flow, h = "";
+    h += "<span class='badge' style='background:" + LANE_COLORS[n.lane] + "'>" + esc(lane.n) + "・" + TYPE_NAME[n.type] + "</span>";
+    h += "<h2>" + esc(n.id) + "　" + esc(n.t) + "</h2>";
+    h += "<h3>說明</h3><ul>" + n.d.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+    h += "<h3>對應程式與介面</h3><ul>" + n.code.map(function (x) { return "<li><code>" + esc(x) + "</code></li>"; }).join("") + "</ul>";
+    var ins = f.edges.filter(function (e) { return e.t === n.id; }), outs = f.edges.filter(function (e) { return e.f === n.id; });
+    h += "<h3>前一步</h3><ul class='link-list'>" + (ins.length ? ins.map(function (e) { return "<li data-go='" + e.f + "'>" + esc(e.f + " " + ctx.G.N[e.f].t) + (e.l ? " <span class='muted'>（" + esc(e.l) + "）</span>" : "") + "</li>"; }).join("") : "<li class='muted'>流程起點</li>") + "</ul>";
+    h += "<h3>下一步</h3><ul class='link-list'>" + (outs.length ? outs.map(function (e) { return "<li data-go='" + e.t + "'>" + esc(e.t + " " + ctx.G.N[e.t].t) + (e.l ? " <span class='muted'>（" + esc(e.l) + "）</span>" : "") + "</li>"; }).join("") : "<li class='muted'>流程終點</li>") + "</ul>";
+    var side = document.getElementById("side"); side.innerHTML = h;
+    Array.prototype.forEach.call(side.querySelectorAll("[data-go]"), function (li) { li.addEventListener("click", function () { select(li.getAttribute("data-go")); }); });
+  }
+
+  function renderOverview() {
+    var f = FLOWS[cur], h = "<h2>" + esc(f.name) + "</h2><p>" + esc(f.intro) + "</p>";
+    h += "<h3>步驟一覽（點選可定位）</h3><ol class='link-list'>" + f.nodes.slice().sort(function (a, b) { return a.r - b.r || (a.slot || 0) - (b.slot || 0); }).map(function (n) { return "<li data-go='" + n.id + "'>" + esc(n.t) + " <span class='muted'>（" + TYPE_NAME[n.type] + "）</span></li>"; }).join("") + "</ol>";
+    h += "<h3>圖例</h3><ul><li>膠囊形：起點／終點；圓角矩形：處理步驟；菱形：判斷；圓柱形：資料寫入</li><li>泳道顏色代表執行者或系統分層</li></ul>";
+    var side = document.getElementById("side"); side.innerHTML = h;
+    Array.prototype.forEach.call(side.querySelectorAll("[data-go]"), function (li) { li.addEventListener("click", function () { select(li.getAttribute("data-go")); }); });
+  }
+
+  var tabs = document.getElementById("tabs");
+  FLOWS.forEach(function (f, i) {
+    var b = document.createElement("button"); b.type = "button"; b.textContent = f.name;
+    b.addEventListener("click", function () { cur = i; Array.prototype.forEach.call(tabs.children, function (c, j) { c.className = j === i ? "active" : ""; }); render(); });
+    tabs.appendChild(b);
+  });
+  tabs.children[0].className = "active";
+
+  svg.addEventListener("click", function () { if (selected) clearSel(); });
+  window.addEventListener("keydown", function (ev) { if (ev.key === "Escape") clearSel(); });
+  function applyZoom() { svg.style.width = (zoom * 100) + "%"; svg.style.maxWidth = (ctx.G.W * zoom * 1.4) + "px"; }
+  document.getElementById("btnZoomIn").addEventListener("click", function () { zoom = Math.min(3, zoom * 1.2); applyZoom(); });
+  document.getElementById("btnZoomOut").addEventListener("click", function () { zoom = Math.max(0.4, zoom / 1.2); applyZoom(); });
+  document.getElementById("btnReset").addEventListener("click", function () { zoom = 1; applyZoom(); clearSel(); document.getElementById("stage").scrollTo(0, 0); });
+  document.getElementById("btnTheme").addEventListener("click", function () {
+    themeName = themeName === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", themeName);
+    styleEl.textContent = cssFor(THEMES[themeName]);
+    this.textContent = themeName === "light" ? "切換深色主題" : "切換淺色主題";
+  });
+  document.getElementById("btnExport").addEventListener("click", function () {
+    var clone = svg.cloneNode(true);
+    clone.setAttribute("width", ctx.G.W); clone.setAttribute("height", ctx.G.H); clone.removeAttribute("style");
+    var data = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type:"image/svg+xml;charset=utf-8" })); a.download = "workflow-" + FLOWS[cur].key + ".svg";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
