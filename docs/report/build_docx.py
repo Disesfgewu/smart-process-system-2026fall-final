@@ -17,8 +17,8 @@ REPORT_DIR = Path(__file__).resolve().parent
 MD_PATH = REPORT_DIR / "final-report.md"
 OUT_PATH = REPORT_DIR / "final-report.docx"
 
-FONT_CJK = "Microsoft JhengHei"
-FONT_MONO = "Consolas"
+FONT_CJK = "標楷體"
+FONT_LATIN = "Times New Roman"
 
 NAVY = RGBColor(0x1E, 0x3A, 0x5F)
 BLUE = RGBColor(0x25, 0x63, 0xEB)
@@ -27,7 +27,7 @@ MUTED = RGBColor(0x64, 0x74, 0x8B)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 
 
-def set_run_font(run, font_name: str = FONT_CJK, size_pt: float = 10.5, bold: bool = False,
+def set_run_font(run, font_name: str = FONT_LATIN, size_pt: float = 12.0, bold: bool = False,
                  italic: bool = False, color: RGBColor = TEXT_DARK) -> None:
     run.font.name = font_name
     run.font.size = Pt(size_pt)
@@ -119,13 +119,13 @@ INLINE_TOKEN_RE = re.compile(
 )
 
 
-def append_inline_runs(paragraph, text: str, size_pt: float = 10.5,
+def append_inline_runs(paragraph, text: str, size_pt: float = 12.0,
                        default_color: RGBColor = TEXT_DARK, base_bold: bool = False) -> None:
     pos = 0
     for m in INLINE_TOKEN_RE.finditer(text):
         if m.start() > pos:
             r = paragraph.add_run(text[pos:m.start()])
-            set_run_font(r, FONT_CJK, size_pt, bold=base_bold, color=default_color)
+            set_run_font(r, FONT_LATIN, size_pt, bold=base_bold, color=default_color)
         token = m.group(0)
         if token.startswith("**") and token.endswith("**"):
             inner = token[2:-2]
@@ -133,18 +133,18 @@ def append_inline_runs(paragraph, text: str, size_pt: float = 10.5,
                 append_inline_runs(paragraph, inner, size_pt=size_pt, default_color=default_color, base_bold=True)
             else:
                 r = paragraph.add_run(inner)
-                set_run_font(r, FONT_CJK, size_pt, bold=True, color=default_color)
+                set_run_font(r, FONT_LATIN, size_pt, bold=True, color=default_color)
         elif token.startswith("`") and token.endswith("`"):
             r = paragraph.add_run(token[1:-1])
-            set_run_font(r, FONT_MONO, max(size_pt - 1.0, 8.5), bold=base_bold, color=NAVY)
+            set_run_font(r, FONT_LATIN, max(size_pt - 0.5, 9.0), bold=base_bold, color=NAVY)
         elif token.startswith("["):
             label = m.group(2).strip("`")
             r = paragraph.add_run(label)
-            set_run_font(r, FONT_CJK, size_pt, bold=base_bold, color=BLUE)
+            set_run_font(r, FONT_LATIN, size_pt, bold=base_bold, color=BLUE)
         pos = m.end()
     if pos < len(text):
         r = paragraph.add_run(text[pos:])
-        set_run_font(r, FONT_CJK, size_pt, bold=base_bold, color=default_color)
+        set_run_font(r, FONT_LATIN, size_pt, bold=base_bold, color=default_color)
 
 
 def add_cover_page(doc: Document, title: str, meta_rows: list[tuple[str, str]]) -> None:
@@ -154,13 +154,13 @@ def add_cover_page(doc: Document, title: str, meta_rows: list[tuple[str, str]]) 
     p_top.paragraph_format.space_after = Pt(12)
     p_top.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = p_top.add_run("智慧製程系統（2026 秋季）")
-    set_run_font(r, FONT_CJK, 15, bold=True, color=BLUE)
+    set_run_font(r, FONT_LATIN, 16, bold=True, color=BLUE)
 
     p_sub = doc.add_paragraph()
     p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_sub.paragraph_format.space_after = Pt(28)
     r = p_sub.add_run("期末專題報告書")
-    set_run_font(r, FONT_CJK, 24, bold=True, color=NAVY)
+    set_run_font(r, FONT_LATIN, 26, bold=True, color=NAVY)
 
     # 裝飾分隔線
     p_rule = doc.add_paragraph()
@@ -175,14 +175,14 @@ def add_cover_page(doc: Document, title: str, meta_rows: list[tuple[str, str]]) 
     p_title.paragraph_format.line_spacing = 1.35
     parts = title.split("：", 1)
     r1 = p_title.add_run(parts[0])
-    set_run_font(r1, FONT_CJK, 22, bold=True, color=NAVY)
+    set_run_font(r1, FONT_LATIN, 24, bold=True, color=NAVY)
     if len(parts) == 2:
         p_t2 = doc.add_paragraph()
         p_t2.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p_t2.paragraph_format.space_after = Pt(40)
         p_t2.paragraph_format.line_spacing = 1.4
         r2 = p_t2.add_run(parts[1])
-        set_run_font(r2, FONT_CJK, 14, bold=True, color=TEXT_DARK)
+        set_run_font(r2, FONT_LATIN, 15, bold=True, color=TEXT_DARK)
 
     # 基本資訊表
     tbl = doc.add_table(rows=len(meta_rows), cols=2)
@@ -205,17 +205,17 @@ def add_cover_page(doc: Document, title: str, meta_rows: list[tuple[str, str]]) 
         p0.paragraph_format.space_before = Pt(0)
         p0.paragraph_format.space_after = Pt(0)
         rk = p0.add_run(k)
-        set_run_font(rk, FONT_CJK, 10.5, bold=True, color=NAVY)
+        set_run_font(rk, FONT_LATIN, 11.5, bold=True, color=NAVY)
         p1 = c1.paragraphs[0]
         p1.paragraph_format.space_before = Pt(0)
         p1.paragraph_format.space_after = Pt(0)
-        append_inline_runs(p1, v, size_pt=10.5, default_color=TEXT_DARK)
+        append_inline_runs(p1, v, size_pt=11.5, default_color=TEXT_DARK)
 
     p_foot = doc.add_paragraph()
     p_foot.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_foot.paragraph_format.space_before = Pt(56)
     rf = p_foot.add_run("中華民國 115 年 12 月")
-    set_run_font(rf, FONT_CJK, 12, bold=False, color=MUTED)
+    set_run_font(rf, FONT_LATIN, 13, bold=False, color=MUTED)
 
     doc.add_page_break()
 
@@ -227,7 +227,7 @@ def add_markdown_table(doc: Document, headers: list[str], rows: list[list[str]])
     tbl.autofit = True
     set_table_borders(tbl)
 
-    font_size = 9.0 if ncols <= 5 else (8.0 if ncols <= 8 else 7.2)
+    font_size = 10.0 if ncols <= 5 else (9.0 if ncols <= 8 else 8.0)
     pad_lr = 90 if ncols <= 5 else (55 if ncols <= 8 else 40)
 
     # 表頭列
@@ -273,7 +273,7 @@ def add_figure(doc: Document, rel_path: str, alt_text: str) -> None:
     if not img_path.exists():
         p = doc.add_paragraph()
         r = p.add_run(f"[找不到圖檔：{rel_path}]")
-        set_run_font(r, FONT_CJK, 9.5, color=MUTED)
+        set_run_font(r, FONT_LATIN, 10.0, color=MUTED)
         return
 
     with Image.open(img_path) as im:
@@ -332,25 +332,29 @@ def build_docx() -> None:
     hdr = section.header.paragraphs[0]
     hdr.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     rh = hdr.add_run("零件檢驗助理｜智慧製程系統期末專題報告書")
-    set_run_font(rh, FONT_CJK, 8.5, color=MUTED)
+    set_run_font(rh, FONT_LATIN, 9.5, color=MUTED)
     set_paragraph_border_bottom(hdr, color_hex="CBD5E1", sz="4")
 
     ftr = section.footer.paragraphs[0]
     ftr.alignment = WD_ALIGN_PARAGRAPH.CENTER
     rf1 = ftr.add_run("第 ")
-    set_run_font(rf1, FONT_CJK, 8.5, color=MUTED)
+    set_run_font(rf1, FONT_LATIN, 9.5, color=MUTED)
     rf_num = ftr.add_run()
-    set_run_font(rf_num, FONT_CJK, 8.5, color=MUTED)
+    set_run_font(rf_num, FONT_LATIN, 9.5, color=MUTED)
     add_page_number_field(rf_num)
     rf2 = ftr.add_run(" 頁")
-    set_run_font(rf2, FONT_CJK, 8.5, color=MUTED)
+    set_run_font(rf2, FONT_LATIN, 9.5, color=MUTED)
 
-    # 基礎 Normal 樣式
+    # 基礎 Normal 樣式（中文標楷體、英文 Times New Roman）
     normal = doc.styles["Normal"]
-    normal.font.name = FONT_CJK
-    normal.font.size = Pt(10.5)
+    normal.font.name = FONT_LATIN
+    normal.font.size = Pt(12.0)
     normal.font.color.rgb = TEXT_DARK
-    normal._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), FONT_CJK)
+    n_rfonts = normal._element.get_or_add_rPr().get_or_add_rFonts()
+    n_rfonts.set(qn("w:ascii"), FONT_LATIN)
+    n_rfonts.set(qn("w:hAnsi"), FONT_LATIN)
+    n_rfonts.set(qn("w:eastAsia"), FONT_CJK)
+    n_rfonts.set(qn("w:cs"), FONT_LATIN)
 
     # 解析封面標題與基本資訊表（前 14 行）
     title = lines[0].lstrip("# ").strip()
@@ -396,7 +400,7 @@ def build_docx() -> None:
                     p_code.paragraph_format.line_spacing = 1.15
                     set_callout_style(p_code, border_hex="64748B", fill_hex="F8FAFC")
                     r = p_code.add_run("\n".join(code_buf))
-                    set_run_font(r, FONT_MONO, 9.0, color=NAVY)
+                    set_run_font(r, FONT_LATIN, 10.0, color=NAVY)
                 code_lang = ""
                 code_buf = []
             idx += 1
@@ -435,7 +439,7 @@ def build_docx() -> None:
             p.paragraph_format.keep_with_next = True
             set_paragraph_border_bottom(p, color_hex="2563EB", sz="10")
             r = p.add_run(heading_text)
-            set_run_font(r, FONT_CJK, 15.5, bold=True, color=NAVY)
+            set_run_font(r, FONT_LATIN, 16.5, bold=True, color=NAVY)
             idx += 1
             continue
 
@@ -451,7 +455,7 @@ def build_docx() -> None:
             p.paragraph_format.space_after = Pt(5)
             p.paragraph_format.keep_with_next = True
             r = p.add_run(heading_text)
-            set_run_font(r, FONT_CJK, 12.5, bold=True, color=BLUE)
+            set_run_font(r, FONT_LATIN, 13.5, bold=True, color=BLUE)
             idx += 1
             continue
 
@@ -463,7 +467,7 @@ def build_docx() -> None:
             p.paragraph_format.space_after = Pt(4)
             p.paragraph_format.keep_with_next = True
             r = p.add_run(heading_text)
-            set_run_font(r, FONT_CJK, 11.0, bold=True, color=NAVY)
+            set_run_font(r, FONT_LATIN, 12.0, bold=True, color=NAVY)
             idx += 1
             continue
 
@@ -477,7 +481,7 @@ def build_docx() -> None:
             p.paragraph_format.right_indent = Cm(0.3)
             p.paragraph_format.line_spacing = 1.3
             set_callout_style(p, border_hex="2563EB", fill_hex="F1F5F9")
-            append_inline_runs(p, quote_text, size_pt=9.5, default_color=TEXT_DARK)
+            append_inline_runs(p, quote_text, size_pt=10.5, default_color=TEXT_DARK)
             idx += 1
             continue
 
@@ -505,8 +509,8 @@ def build_docx() -> None:
             p.paragraph_format.line_spacing = 1.35
             bullet = "• " if indent_level == 0 else "◦ "
             rb = p.add_run(bullet)
-            set_run_font(rb, FONT_CJK, 10.0, bold=True, color=BLUE)
-            append_inline_runs(p, item_text, size_pt=10.2)
+            set_run_font(rb, FONT_LATIN, 11.5, bold=True, color=BLUE)
+            append_inline_runs(p, item_text, size_pt=11.5)
             idx += 1
             continue
 
@@ -523,8 +527,8 @@ def build_docx() -> None:
             p.paragraph_format.space_after = Pt(3.5)
             p.paragraph_format.line_spacing = 1.35
             rn = p.add_run(f"{num_str}. ")
-            set_run_font(rn, FONT_CJK, 10.2, bold=True, color=NAVY)
-            append_inline_runs(p, item_text, size_pt=10.2)
+            set_run_font(rn, FONT_LATIN, 11.5, bold=True, color=NAVY)
+            append_inline_runs(p, item_text, size_pt=11.5)
             idx += 1
             continue
 
@@ -536,7 +540,7 @@ def build_docx() -> None:
         p.paragraph_format.line_spacing = 1.4
         if is_table_title:
             p.paragraph_format.keep_with_next = True
-        append_inline_runs(p, stripped, size_pt=10.5, default_color=NAVY if is_table_title else TEXT_DARK)
+        append_inline_runs(p, stripped, size_pt=12.0, default_color=NAVY if is_table_title else TEXT_DARK)
         idx += 1
 
     doc.save(str(OUT_PATH))

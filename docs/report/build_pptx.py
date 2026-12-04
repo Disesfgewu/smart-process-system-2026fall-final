@@ -9,6 +9,8 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.oxml.ns import qn
+from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Inches, Pt
 
 REPORT_DIR = Path(__file__).resolve().parent
@@ -16,8 +18,23 @@ FIG_DIR = REPORT_DIR / "figures"
 SHOT_DIR = REPORT_DIR.parent / "evidence" / "screenshots"
 OUT_PATH = REPORT_DIR / "presentation.pptx"
 
-FONT_CJK = "Microsoft JhengHei"
-FONT_MONO = "Consolas"
+FONT_CJK = "標楷體"
+FONT_LATIN = "Times New Roman"
+
+
+def set_run_font_pptx(run, size: float, bold: bool = False, color: RGBColor = RGBColor(0x1E, 0x29, 0x3B),
+                      latin_font: str = FONT_LATIN, ea_font: str = FONT_CJK) -> None:
+    run.font.name = latin_font
+    run.font.size = Pt(size)
+    run.font.bold = bold
+    run.font.color.rgb = color
+    rpr = run._r.get_or_add_rPr()
+    for tag, face in (("a:ea", ea_font), ("a:cs", latin_font)):
+        node = rpr.find(qn(tag))
+        if node is None:
+            node = OxmlElement(tag)
+            rpr.append(node)
+        node.set("typeface", face)
 
 # 統一簡報配色
 C_NAVY = RGBColor(0x0F, 0x29, 0x4A)
@@ -78,7 +95,7 @@ def add_rect(slide, x: float, y: float, w: float, h: float, fill: RGBColor,
 
 def add_text(slide, x: float, y: float, w: float, h: float, text: str,
              size: float = 14, bold: bool = False, color: RGBColor = C_TEXT,
-             align=PP_ALIGN.LEFT, font_name: str = FONT_CJK, valign=MSO_ANCHOR.TOP):
+             align=PP_ALIGN.LEFT, font_name: str = FONT_LATIN, valign=MSO_ANCHOR.TOP):
     tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     tf = tb.text_frame
     tf.word_wrap = True
@@ -91,10 +108,7 @@ def add_text(slide, x: float, y: float, w: float, h: float, text: str,
     p.alignment = align
     r = p.add_run()
     r.text = text
-    r.font.name = font_name
-    r.font.size = Pt(size)
-    r.font.bold = bold
-    r.font.color.rgb = color
+    set_run_font_pptx(r, size=size, bold=bold, color=color, latin_font=font_name, ea_font=FONT_CJK)
     return tb
 
 
@@ -114,24 +128,15 @@ def add_bullets(slide, x: float, y: float, w: float, h: float,
         p.line_spacing = 1.2
         r_dot = p.add_run()
         r_dot.text = "▸ "
-        r_dot.font.name = FONT_CJK
-        r_dot.font.size = Pt(title_size)
-        r_dot.font.bold = True
-        r_dot.font.color.rgb = bullet_color
+        set_run_font_pptx(r_dot, size=title_size, bold=True, color=bullet_color)
         if head:
             r_h = p.add_run()
             r_h.text = head + ("：" if body else "")
-            r_h.font.name = FONT_CJK
-            r_h.font.size = Pt(title_size)
-            r_h.font.bold = True
-            r_h.font.color.rgb = C_NAVY
+            set_run_font_pptx(r_h, size=title_size, bold=True, color=C_NAVY)
         if body:
             r_b = p.add_run()
             r_b.text = body
-            r_b.font.name = FONT_CJK
-            r_b.font.size = Pt(body_size)
-            r_b.font.bold = False
-            r_b.font.color.rgb = C_TEXT
+            set_run_font_pptx(r_b, size=body_size, bold=False, color=C_TEXT)
     return tb
 
 
@@ -193,10 +198,7 @@ def add_styled_table(slide, x: float, y: float, w: float, h: float,
         p.alignment = PP_ALIGN.CENTER if j > 0 else PP_ALIGN.LEFT
         r = p.add_run()
         r.text = htxt
-        r.font.name = FONT_CJK
-        r.font.size = Pt(font_size)
-        r.font.bold = True
-        r.font.color.rgb = C_WHITE
+        set_run_font_pptx(r, size=font_size, bold=True, color=C_WHITE)
 
     for i, rdata in enumerate(rows):
         bg = C_WHITE if i % 2 == 0 else RGBColor(0xF1, 0xF5, 0xF9)
@@ -209,11 +211,13 @@ def add_styled_table(slide, x: float, y: float, w: float, h: float,
             p.alignment = PP_ALIGN.CENTER if j > 0 else PP_ALIGN.LEFT
             r = p.add_run()
             r.text = val
-            r.font.name = FONT_CJK
-            r.font.size = Pt(font_size - 0.5)
             is_pass = val.startswith("達標")
-            r.font.bold = (j == 0 or is_pass)
-            r.font.color.rgb = C_TEAL if is_pass else C_TEXT
+            set_run_font_pptx(
+                r,
+                size=font_size - 0.5,
+                bold=(j == 0 or is_pass),
+                color=C_TEAL if is_pass else C_TEXT,
+            )
 
 
 def build_slides() -> None:
