@@ -11,8 +11,8 @@
     .grid { stroke: #e6e6e6; stroke-width: 1; }
     .axis { stroke: #9c9c9c; stroke-width: 1; }
     .target { stroke: #666666; stroke-width: 1.2; stroke-dasharray: 5 4; }
-    .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; } .s4 { fill: #f2a600; }
-    .l1 { stroke: #257de0; } .l2 { stroke: #f47230; } .l3 { stroke: #00b894; }
+    .ca { fill: #1D4ED8; } .cg1 { fill: #4B5563; } .cg2 { fill: #9CA3AF; } .cg3 { fill: #D1D5DB; }
+    .la { stroke: #1D4ED8; } .lg1 { stroke: #4B5563; } .lg2 { stroke: #9CA3AF; }
     .line { fill: none; stroke-width: 2; }
     .dot { stroke: #ffffff; stroke-width: 2; }
     .panel { fill: #ffffff; stroke: #e6e6e6; }
@@ -24,40 +24,40 @@
     <rect class="panel" x="0" y="0" width="480" height="450" rx="10"/>
     <text class="title" x="16" y="28">(a) 少樣本分類準確率（E1／E2）</text>
     <text class="sub" x="16" y="48">T-LESS 24 類、480 張已知單件測試圖；1-NN、前景緊密裁切</text>
-    <rect class="s1" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">DINOv2 ViT-S/14</text>
-    <rect class="s2" x="178" y="58" width="10" height="10" rx="2"/><text class="tick" x="192" y="67">DINOv2 ViT-B/14</text>
-    <rect class="s3" x="300" y="58" width="10" height="10" rx="2"/><text class="tick" x="314" y="67">ResNet50（ImageNet）</text>
+    <rect class="ca" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">DINOv2 ViT-S/14</text>
+    <rect class="cg1" x="178" y="58" width="10" height="10" rx="2"/><text class="tick" x="192" y="67">DINOv2 ViT-B/14</text>
+    <rect class="cg2" x="300" y="58" width="10" height="10" rx="2"/><text class="tick" x="314" y="67">ResNet50（ImageNet）</text>
     <line class="grid" x1="56" y1="78" x2="446" y2="78"/><line class="grid" x1="56" y1="171.3" x2="446" y2="171.3"/><line class="grid" x1="56" y1="264.7" x2="446" y2="264.7"/>
     <line class="axis" x1="56" y1="358" x2="446" y2="358"/>
     <text class="tick" x="50" y="82" text-anchor="end">100%</text><text class="tick" x="50" y="175" text-anchor="end">80%</text><text class="tick" x="50" y="268" text-anchor="end">60%</text><text class="tick" x="50" y="362" text-anchor="end">40%</text>
     <line class="target" x1="56" y1="148" x2="446" y2="148"/><text class="note" x="444" y="143" text-anchor="end">表 7 目標 85%</text>
-    <polyline class="line l3" points="76,330.9 163.5,132.5 251,99.4 338.5,98.4 426,86.7"/>
-    <polyline class="line l2" points="76,290.9 163.5,104.2 251,98.4 338.5,93.5 426,88.7"/>
-    <polyline class="line l1" points="76,292.9 163.5,111.0 251,98.4 338.5,95.5 426,88.7"/>
+    <polyline class="line lg2" points="76,330.9 163.5,132.5 251,99.4 338.5,98.4 426,86.7"/>
+    <polyline class="line lg1" points="76,290.9 163.5,104.2 251,98.4 338.5,93.5 426,88.7"/>
+    <polyline class="line la" points="76,292.9 163.5,111.0 251,98.4 338.5,95.5 426,88.7"/>
     <g>
-      <circle class="dot s3" cx="76" cy="330.9" r="4.5"><title>ResNet50 1-shot：45.83%（220/480）</title></circle>
-      <circle class="dot s3" cx="163.5" cy="132.5" r="4.5"><title>ResNet50 3-shot：88.33%（424/480）</title></circle>
-      <circle class="dot s3" cx="251" cy="99.4" r="4.5"><title>ResNet50 5-shot：95.42%（458/480）</title></circle>
-      <circle class="dot s3" cx="338.5" cy="98.4" r="4.5"><title>ResNet50 10-shot：95.63%（459/480）</title></circle>
-      <circle class="dot s3" cx="426" cy="86.7" r="4.5"><title>ResNet50 24-shot：98.13%（471/480）</title></circle>
-      <circle class="dot s2" cx="76" cy="290.9" r="4.5"><title>ViT-B/14 1-shot：54.38%（261/480）</title></circle>
-      <circle class="dot s2" cx="163.5" cy="104.2" r="4.5"><title>ViT-B/14 3-shot：94.38%（453/480）</title></circle>
-      <circle class="dot s2" cx="251" cy="98.4" r="4.5"><title>ViT-B/14 5-shot：95.63%（459/480）</title></circle>
-      <circle class="dot s2" cx="338.5" cy="93.5" r="4.5"><title>ViT-B/14 10-shot：96.67%（464/480）</title></circle>
-      <circle class="dot s2" cx="426" cy="88.7" r="4.5"><title>ViT-B/14 24-shot：97.71%（469/480）</title></circle>
-      <circle class="dot s1" cx="76" cy="292.9" r="4.5"><title>ViT-S/14 1-shot：53.96%（259/480）</title></circle>
-      <circle class="dot s1" cx="163.5" cy="111.0" r="4.5"><title>ViT-S/14 3-shot：92.92%（446/480）</title></circle>
-      <circle class="dot s1" cx="251" cy="98.4" r="4.5"><title>ViT-S/14 5-shot：95.63%（459/480）</title></circle>
-      <circle class="dot s1" cx="338.5" cy="95.5" r="4.5"><title>ViT-S/14 10-shot：96.25%（462/480）</title></circle>
-      <circle class="dot s1" cx="426" cy="88.7" r="4.5"><title>ViT-S/14 24-shot：97.71%（469/480）</title></circle>
+      <circle class="dot cg2" cx="76" cy="330.9" r="4.5"><title>ResNet50 1-shot：45.83%（220/480）</title></circle>
+      <circle class="dot cg2" cx="163.5" cy="132.5" r="4.5"><title>ResNet50 3-shot：88.33%（424/480）</title></circle>
+      <circle class="dot cg2" cx="251" cy="99.4" r="4.5"><title>ResNet50 5-shot：95.42%（458/480）</title></circle>
+      <circle class="dot cg2" cx="338.5" cy="98.4" r="4.5"><title>ResNet50 10-shot：95.63%（459/480）</title></circle>
+      <circle class="dot cg2" cx="426" cy="86.7" r="4.5"><title>ResNet50 24-shot：98.13%（471/480）</title></circle>
+      <circle class="dot cg1" cx="76" cy="290.9" r="4.5"><title>ViT-B/14 1-shot：54.38%（261/480）</title></circle>
+      <circle class="dot cg1" cx="163.5" cy="104.2" r="4.5"><title>ViT-B/14 3-shot：94.38%（453/480）</title></circle>
+      <circle class="dot cg1" cx="251" cy="98.4" r="4.5"><title>ViT-B/14 5-shot：95.63%（459/480）</title></circle>
+      <circle class="dot cg1" cx="338.5" cy="93.5" r="4.5"><title>ViT-B/14 10-shot：96.67%（464/480）</title></circle>
+      <circle class="dot cg1" cx="426" cy="88.7" r="4.5"><title>ViT-B/14 24-shot：97.71%（469/480）</title></circle>
+      <circle class="dot ca" cx="76" cy="292.9" r="4.5"><title>ViT-S/14 1-shot：53.96%（259/480）</title></circle>
+      <circle class="dot ca" cx="163.5" cy="111.0" r="4.5"><title>ViT-S/14 3-shot：92.92%（446/480）</title></circle>
+      <circle class="dot ca" cx="251" cy="98.4" r="4.5"><title>ViT-S/14 5-shot：95.63%（459/480）</title></circle>
+      <circle class="dot ca" cx="338.5" cy="95.5" r="4.5"><title>ViT-S/14 10-shot：96.25%（462/480）</title></circle>
+      <circle class="dot ca" cx="426" cy="88.7" r="4.5"><title>ViT-S/14 24-shot：97.71%（469/480）</title></circle>
     </g>
     <text class="lab" x="251" y="124" text-anchor="middle">5-shot：95.63% ＞ 95.42%</text>
     <text class="lab" x="76" y="282" text-anchor="middle">54.0%</text>
-    <line stroke="#257de0" stroke-width="1" x1="426" y1="93" x2="426" y2="106"/>
+    <line stroke="#1D4ED8" stroke-width="1" x1="426" y1="93" x2="426" y2="106"/>
     <text class="lab-halo" x="444" y="118" text-anchor="end">24-shot 97.71%</text>
     <text class="tick" x="76" y="376" text-anchor="middle">1-shot</text><text class="tick" x="163.5" y="376" text-anchor="middle">3-shot</text><text class="tick" x="251" y="376" text-anchor="middle">5-shot</text><text class="tick" x="338.5" y="376" text-anchor="middle">10-shot</text><text class="tick" x="426" y="376" text-anchor="middle">24-shot</text>
     <text class="note" x="16" y="404">5-shot 僅領先 ResNet50 1 張（459 對 458）；24-shot 時 ResNet50（471）反高於</text>
-    <text class="note" x="16" y="422">DINOv2（469），不能概括為全面勝出。來源：data/tless/eval_results.json</text>
+    <text class="note" x="16" y="422">DINOv2（469），不能概括為全面勝出。</text>
   </g>
 
   <!-- (b) 消融：前景緊密裁切 + 1-NN -->
@@ -66,21 +66,21 @@
     <text class="title" x="16" y="28">(b) 前景緊密裁切＋1-NN 免訓練改良</text>
     <text class="sub" x="16" y="48">DINOv2 ViT-S/14、無 TTA；基線＝原圖＋平均原型</text>
     <rect fill="#9c9c9c" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">基線（raw＋proto）</text>
-    <rect class="s1" x="196" y="58" width="10" height="10" rx="2"/><text class="tick" x="210" y="67">本系統（tight＋1-NN）</text>
+    <rect class="ca" x="196" y="58" width="10" height="10" rx="2"/><text class="tick" x="210" y="67">本系統（tight＋1-NN）</text>
     <line class="grid" x1="56" y1="78" x2="446" y2="78"/><line class="grid" x1="56" y1="148" x2="446" y2="148"/><line class="grid" x1="56" y1="218" x2="446" y2="218"/><line class="grid" x1="56" y1="288" x2="446" y2="288"/>
     <line class="axis" x1="56" y1="358" x2="446" y2="358"/>
     <text class="tick" x="50" y="82" text-anchor="end">100</text><text class="tick" x="50" y="152" text-anchor="end">75</text><text class="tick" x="50" y="222" text-anchor="end">50</text><text class="tick" x="50" y="292" text-anchor="end">25</text><text class="tick" x="50" y="362" text-anchor="end">0</text>
     <rect fill="#9c9c9c" x="85" y="107.7" width="34" height="250.3" rx="4"><title>單件準確率 基線 89.38%</title></rect>
-    <rect class="s1" x="123" y="84.4" width="34" height="273.6" rx="4"><title>單件準確率 本系統 97.71%</title></rect>
+    <rect class="ca" x="123" y="84.4" width="34" height="273.6" rx="4"><title>單件準確率 本系統 97.71%</title></rect>
     <rect fill="#9c9c9c" x="215" y="225.4" width="34" height="132.6" rx="4"><title>場景裁切準確率 基線 47.36%</title></rect>
-    <rect class="s1" x="253" y="161.8" width="34" height="196.2" rx="4"><title>場景裁切準確率 本系統 70.06%</title></rect>
+    <rect class="ca" x="253" y="161.8" width="34" height="196.2" rx="4"><title>場景裁切準確率 本系統 70.06%</title></rect>
     <rect fill="#9c9c9c" x="345" y="144.9" width="34" height="213.1" rx="4"><title>開集 AUROC 基線 0.7609</title></rect>
-    <rect class="s1" x="383" y="87.2" width="34" height="270.8" rx="4"><title>開集 AUROC 本系統 0.9673</title></rect>
+    <rect class="ca" x="383" y="87.2" width="34" height="270.8" rx="4"><title>開集 AUROC 本系統 0.9673</title></rect>
     <text class="lab" x="102" y="101" text-anchor="middle">89.4%</text><text class="lab" x="140" y="78" text-anchor="middle">97.7%</text>
     <text class="lab" x="232" y="219" text-anchor="middle">47.4%</text><text class="lab" x="270" y="155" text-anchor="middle">70.1%</text>
     <text class="lab" x="362" y="138" text-anchor="middle">0.761</text><text class="lab" x="400" y="81" text-anchor="middle">0.967</text>
     <text class="tick" x="121" y="376" text-anchor="middle">單件準確率（%）</text><text class="tick" x="251" y="376" text-anchor="middle">場景裁切準確率（%）</text><text class="tick" x="381" y="376" text-anchor="middle">開集 AUROC（×100）</text>
-    <text class="note" x="16" y="404">來源：experiments/opt/out/cls_scores.json（64 組設定比較之兩組）。</text>
+    <text class="note" x="16" y="404">取自 64 組分類設定比較中的兩組。</text>
     <text class="note" x="16" y="422">此比較直接使用全部評測集選型，屬方法選型結果，非獨立保留集估計。</text>
   </g>
 
@@ -89,19 +89,19 @@
     <rect class="panel" x="0" y="0" width="480" height="450" rx="10"/>
     <text class="title" x="16" y="28">(c) 未見零件偵測門檻消融（E4）</text>
     <text class="sub" x="16" y="48">ViT-S/14 對 480 張已知樣本的判定分布（張）</text>
-    <rect class="s1" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">margin_threshold = 0.0（預設）</text>
-    <rect class="s2" x="250" y="58" width="10" height="10" rx="2"/><text class="tick" x="264" y="67">margin_threshold = 0.05</text>
+    <rect class="ca" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">margin_threshold = 0.0（預設）</text>
+    <rect class="cg2" x="250" y="58" width="10" height="10" rx="2"/><text class="tick" x="264" y="67">margin_threshold = 0.05</text>
     <line class="grid" x1="56" y1="78" x2="446" y2="78"/><line class="grid" x1="56" y1="134" x2="446" y2="134"/><line class="grid" x1="56" y1="190" x2="446" y2="190"/><line class="grid" x1="56" y1="246" x2="446" y2="246"/><line class="grid" x1="56" y1="302" x2="446" y2="302"/>
     <line class="axis" x1="56" y1="358" x2="446" y2="358"/>
     <text class="tick" x="50" y="82" text-anchor="end">500</text><text class="tick" x="50" y="138" text-anchor="end">400</text><text class="tick" x="50" y="194" text-anchor="end">300</text><text class="tick" x="50" y="250" text-anchor="end">200</text><text class="tick" x="50" y="306" text-anchor="end">100</text><text class="tick" x="50" y="362" text-anchor="end">0</text>
-    <rect class="s1" x="73" y="97" width="30" height="261" rx="4"><title>正確 466（margin 0.0）</title></rect>
-    <rect class="s2" x="107" y="139" width="30" height="219" rx="4"><title>正確 391（margin 0.05）</title></rect>
-    <rect class="s1" x="170" y="352.4" width="30" height="5.6" rx="2"><title>錯類 10（margin 0.0）</title></rect>
-    <rect class="s2" x="204" y="357" width="30" height="1" rx="0.5"><title>錯類 0（margin 0.05）</title></rect>
-    <rect class="s1" x="267" y="357" width="30" height="1" rx="0.5"><title>不確定 0（margin 0.0）</title></rect>
-    <rect class="s2" x="301" y="310.4" width="30" height="47.6" rx="4"><title>不確定 85（margin 0.05）</title></rect>
-    <rect class="s1" x="364" y="355.8" width="30" height="2.2" rx="1"><title>誤判未見 4（margin 0.0）</title></rect>
-    <rect class="s2" x="398" y="355.8" width="30" height="2.2" rx="1"><title>誤判未見 4（margin 0.05）</title></rect>
+    <rect class="ca" x="73" y="97" width="30" height="261" rx="4"><title>正確 466（margin 0.0）</title></rect>
+    <rect class="cg2" x="107" y="139" width="30" height="219" rx="4"><title>正確 391（margin 0.05）</title></rect>
+    <rect class="ca" x="170" y="352.4" width="30" height="5.6" rx="2"><title>錯類 10（margin 0.0）</title></rect>
+    <rect class="cg2" x="204" y="357" width="30" height="1" rx="0.5"><title>錯類 0（margin 0.05）</title></rect>
+    <rect class="ca" x="267" y="357" width="30" height="1" rx="0.5"><title>不確定 0（margin 0.0）</title></rect>
+    <rect class="cg2" x="301" y="310.4" width="30" height="47.6" rx="4"><title>不確定 85（margin 0.05）</title></rect>
+    <rect class="ca" x="364" y="355.8" width="30" height="2.2" rx="1"><title>誤判未見 4（margin 0.0）</title></rect>
+    <rect class="cg2" x="398" y="355.8" width="30" height="2.2" rx="1"><title>誤判未見 4（margin 0.05）</title></rect>
     <text class="lab" x="88" y="91" text-anchor="middle">466</text><text class="lab" x="122" y="133" text-anchor="middle">391</text>
     <text class="lab" x="185" y="346" text-anchor="middle">10</text><text class="lab" x="219" y="351" text-anchor="middle">0</text>
     <text class="lab" x="282" y="351" text-anchor="middle">0</text><text class="lab" x="316" y="304" text-anchor="middle">85</text>
@@ -116,21 +116,21 @@
     <rect class="panel" x="0" y="0" width="480" height="450" rx="10"/>
     <text class="title" x="16" y="28">(d) 三種定位做法對照（E5，report 150 張）</text>
     <text class="sub" x="16" y="48">各方法依 tune 切分最高 F1 選定設定，未以 report 選參</text>
-    <rect class="s1" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">OWL-ViT（0.04）</text>
-    <rect class="s2" x="176" y="58" width="10" height="10" rx="2"/><text class="tick" x="190" y="67">MobileSAM AMG（0.95）</text>
-    <rect class="s3" x="326" y="58" width="10" height="10" rx="2"/><text class="tick" x="340" y="67">OWLv2（0.24）</text>
+    <rect class="cg2" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">OWL-ViT（0.04）</text>
+    <rect class="cg1" x="176" y="58" width="10" height="10" rx="2"/><text class="tick" x="190" y="67">MobileSAM AMG（0.95）</text>
+    <rect class="ca" x="326" y="58" width="10" height="10" rx="2"/><text class="tick" x="340" y="67">OWLv2（0.24）</text>
     <line class="grid" x1="56" y1="78" x2="446" y2="78"/><line class="grid" x1="56" y1="148" x2="446" y2="148"/><line class="grid" x1="56" y1="218" x2="446" y2="218"/><line class="grid" x1="56" y1="288" x2="446" y2="288"/>
     <line class="axis" x1="56" y1="358" x2="446" y2="358"/>
     <text class="tick" x="50" y="82" text-anchor="end">100%</text><text class="tick" x="50" y="152" text-anchor="end">75%</text><text class="tick" x="50" y="222" text-anchor="end">50%</text><text class="tick" x="50" y="292" text-anchor="end">25%</text><text class="tick" x="50" y="362" text-anchor="end">0%</text>
-    <rect class="s1" x="72" y="199.7" width="32" height="158.3" rx="4"><title>OWL-ViT 召回率 56.55%</title></rect>
-    <rect class="s2" x="106" y="182.7" width="32" height="175.3" rx="4"><title>MobileSAM AMG 召回率 62.60%</title></rect>
-    <rect class="s3" x="140" y="181.3" width="32" height="176.7" rx="4"><title>OWLv2 召回率 63.10%</title></rect>
-    <rect class="s1" x="202" y="163.6" width="32" height="194.4" rx="4"><title>OWL-ViT 精確率 69.43%</title></rect>
-    <rect class="s2" x="236" y="320.5" width="32" height="37.5" rx="4"><title>MobileSAM AMG 精確率 13.39%</title></rect>
-    <rect class="s3" x="270" y="133.7" width="32" height="224.3" rx="4"><title>OWLv2 精確率 80.10%</title></rect>
-    <rect class="s1" x="332" y="183.5" width="32" height="174.5" rx="4"><title>OWL-ViT F1 62.33%</title></rect>
-    <rect class="s2" x="366" y="296.2" width="32" height="61.8" rx="4"><title>MobileSAM AMG F1 22.06%</title></rect>
-    <rect class="s3" x="400" y="160.3" width="32" height="197.7" rx="4"><title>OWLv2 F1 70.59%</title></rect>
+    <rect class="cg2" x="72" y="199.7" width="32" height="158.3" rx="4"><title>OWL-ViT 召回率 56.55%</title></rect>
+    <rect class="cg1" x="106" y="182.7" width="32" height="175.3" rx="4"><title>MobileSAM AMG 召回率 62.60%</title></rect>
+    <rect class="ca" x="140" y="181.3" width="32" height="176.7" rx="4"><title>OWLv2 召回率 63.10%</title></rect>
+    <rect class="cg2" x="202" y="163.6" width="32" height="194.4" rx="4"><title>OWL-ViT 精確率 69.43%</title></rect>
+    <rect class="cg1" x="236" y="320.5" width="32" height="37.5" rx="4"><title>MobileSAM AMG 精確率 13.39%</title></rect>
+    <rect class="ca" x="270" y="133.7" width="32" height="224.3" rx="4"><title>OWLv2 精確率 80.10%</title></rect>
+    <rect class="cg2" x="332" y="183.5" width="32" height="174.5" rx="4"><title>OWL-ViT F1 62.33%</title></rect>
+    <rect class="cg1" x="366" y="296.2" width="32" height="61.8" rx="4"><title>MobileSAM AMG F1 22.06%</title></rect>
+    <rect class="ca" x="400" y="160.3" width="32" height="197.7" rx="4"><title>OWLv2 F1 70.59%</title></rect>
     <line class="target" x1="64" y1="190" x2="180" y2="190"/><text class="note" x="64" y="102">表 7 召回門檻 60%（虛線）</text>
     <text class="lab-halo" x="88" y="195" text-anchor="middle">56.6</text><text class="lab-halo" x="122" y="176" text-anchor="middle">62.6</text><text class="lab-halo" x="156" y="175" text-anchor="middle">63.1</text>
     <text class="lab" x="218" y="157" text-anchor="middle">69.4</text><text class="lab" x="252" y="314" text-anchor="middle">13.4</text><text class="lab" x="286" y="127" text-anchor="middle">80.1</text>
@@ -147,30 +147,30 @@
     <text class="sub" x="16" y="48">GTX 1060 6 GB；已載入模型之管線量測，不含雲端助理往返</text>
     <text class="lab" x="56" y="86">每張平均耗時（毫秒）</text>
     <rect fill="#f0f0f0" x="56" y="96" width="390" height="40" rx="4"/>
-    <rect class="s1" x="56" y="96" width="223.2" height="40" rx="4"><title>定位 1144.5 ms</title></rect>
-    <rect class="s2" x="281.2" y="96" width="26.0" height="40"><title>遮罩 133.5 ms</title></rect>
-    <rect class="s3" x="309.2" y="96" width="9.0" height="40"><title>特徵 46.1 ms</title></rect>
-    <rect class="s4" x="320.2" y="96" width="2" height="40"><title>分類 3.7 ms</title></rect>
+    <rect class="ca" x="56" y="96" width="223.2" height="40" rx="4"><title>定位 1144.5 ms</title></rect>
+    <rect class="cg1" x="281.2" y="96" width="26.0" height="40"><title>遮罩 133.5 ms</title></rect>
+    <rect class="cg2" x="309.2" y="96" width="9.0" height="40"><title>特徵 46.1 ms</title></rect>
+    <rect class="cg3" x="320.2" y="96" width="2" height="40"><title>分類 3.7 ms</title></rect>
     <line stroke="#191919" stroke-width="2" x1="332.3" y1="90" x2="332.3" y2="142"/>
     <text class="lab-halo" x="332.3" y="84" text-anchor="middle">p95 1417 ms</text>
     <line class="target" x1="446" y1="88" x2="446" y2="146"/><text class="note" x="446" y="159" text-anchor="end">目標 ≤ 2000 ms</text>
     <text class="lab" x="160" y="121" text-anchor="middle" style="fill:#ffffff">平均 1328 ms</text>
     <text class="tick" x="56" y="152">0</text>
-    <rect class="s1" x="56" y="172" width="10" height="10" rx="2"/><text class="tick" x="70" y="181">定位 1144.5</text>
-    <rect class="s2" x="150" y="172" width="10" height="10" rx="2"/><text class="tick" x="164" y="181">遮罩 133.5</text>
-    <rect class="s3" x="240" y="172" width="10" height="10" rx="2"/><text class="tick" x="254" y="181">特徵 46.1</text>
-    <rect class="s4" x="324" y="172" width="10" height="10" rx="2"/><text class="tick" x="338" y="181">分類 3.7</text>
+    <rect class="ca" x="56" y="172" width="10" height="10" rx="2"/><text class="tick" x="70" y="181">定位 1144.5</text>
+    <rect class="cg1" x="150" y="172" width="10" height="10" rx="2"/><text class="tick" x="164" y="181">遮罩 133.5</text>
+    <rect class="cg2" x="240" y="172" width="10" height="10" rx="2"/><text class="tick" x="254" y="181">特徵 46.1</text>
+    <rect class="cg3" x="324" y="172" width="10" height="10" rx="2"/><text class="tick" x="338" y="181">分類 3.7</text>
     <text class="lab" x="56" y="226">顯示記憶體（MiB，總量 6143.88）</text>
     <rect fill="#f0f0f0" x="56" y="238" width="390" height="30" rx="4"/>
-    <rect class="s1" x="56" y="238" width="46.2" height="30" rx="4"><title>三模型同時常駐 727.88 MiB</title></rect>
+    <rect class="ca" x="56" y="238" width="46.2" height="30" rx="4"><title>三模型同時常駐 727.88 MiB</title></rect>
     <text class="tick" x="108" y="258">三模型同時常駐 727.88（11.8%）</text>
     <rect fill="#f0f0f0" x="56" y="278" width="390" height="30" rx="4"/>
-    <rect class="s2" x="56" y="278" width="164.8" height="30" rx="4"><title>評測峰值 2596.17 MiB</title></rect>
+    <rect class="cg1" x="56" y="278" width="164.8" height="30" rx="4"><title>評測峰值 2596.17 MiB</title></rect>
     <text class="tick" x="226" y="298">評測峰值 2596.17（42.3%）</text>
     <line class="target" x1="446" y1="232" x2="446" y2="314"/><text class="note" x="444" y="328" text-anchor="end">目標 &lt; 6 GB</text>
     <text class="note" x="16" y="370">定位 p95 1165.5、遮罩 p95 178.4、特徵 p95 85.0、分類 p95 7.4 毫秒。</text>
     <text class="note" x="16" y="388">三模型：OWLv2 base patch16 ensemble、MobileSAM、DINOv2 ViT-S/14。</text>
-    <text class="note" x="16" y="422">來源：eval_results.json 之 E8 與 vram_three_models_simultaneous。</text>
+    <text class="note" x="16" y="422">來源：E8 延遲量測與三模型同時載入之顯示記憶體量測。</text>
   </g>
 
   <!-- (f) 助理評測 5 模型（兩輪） -->
@@ -178,52 +178,52 @@
     <rect class="panel" x="0" y="0" width="480" height="450" rx="10"/>
     <text class="title" x="16" y="28">(f) 零洩題 SPEC A01–A40 五模型助理評測（兩輪）</text>
     <text class="sub" x="16" y="48">5 類 × 8 題、with_skills = True；淺色＝第一輪、深色＝第二輪</text>
-    <rect class="s1" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">工具選對率</text>
-    <rect class="s2" x="150" y="58" width="10" height="10" rx="2"/><text class="tick" x="164" y="67">任務完成率</text>
+    <rect class="cg2" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">工具選對率</text>
+    <rect class="ca" x="150" y="58" width="10" height="10" rx="2"/><text class="tick" x="164" y="67">任務完成率</text>
     <line class="grid" x1="56" y1="78" x2="446" y2="78"/><line class="grid" x1="56" y1="148" x2="446" y2="148"/><line class="grid" x1="56" y1="218" x2="446" y2="218"/><line class="grid" x1="56" y1="288" x2="446" y2="288"/>
     <line class="axis" x1="56" y1="358" x2="446" y2="358"/>
     <text class="tick" x="50" y="82" text-anchor="end">100%</text><text class="tick" x="50" y="152" text-anchor="end">75%</text><text class="tick" x="50" y="222" text-anchor="end">50%</text><text class="tick" x="50" y="292" text-anchor="end">25%</text><text class="tick" x="50" y="362" text-anchor="end">0%</text>
     <line class="target" x1="56" y1="120" x2="446" y2="120"/><text class="note" x="444" y="115" text-anchor="end">工具門檻 85%</text>
     <line class="target" x1="56" y1="134" x2="446" y2="134"/><text class="note" x="444" y="146" text-anchor="end">完成門檻 80%</text>
-    <rect class="s1" x="61" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）工具選對 95.0%</title></rect>
+    <rect class="cg2" x="61" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）工具選對 95.0%</title></rect>
     <text class="lab-halo" x="69" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
-    <rect class="s2" x="78" y="106.0" width="16" height="252.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）任務完成 90.0%</title></rect>
+    <rect class="ca" x="78" y="106.0" width="16" height="252.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）任務完成 90.0%</title></rect>
     <text class="lab-halo" x="86" y="103.0" text-anchor="middle" style="font-size:9px;font-weight:600">90</text>
-    <rect class="s1" x="95" y="99.0" width="16" height="259.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）工具選對 92.5%</title></rect>
+    <rect class="cg2" x="95" y="99.0" width="16" height="259.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）工具選對 92.5%</title></rect>
     <text class="lab-halo" x="103" y="96.0" text-anchor="middle" style="font-size:9px;font-weight:600">92.5</text>
-    <rect class="s2" x="112" y="127.0" width="16" height="231.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）任務完成 82.5%</title></rect>
+    <rect class="ca" x="112" y="127.0" width="16" height="231.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）任務完成 82.5%</title></rect>
     <text class="lab-halo" x="120" y="124.0" text-anchor="middle" style="font-size:9px;font-weight:600">82.5</text>
     <text class="tick" x="95" y="374" text-anchor="middle">claude-</text><text class="tick" x="95" y="388" text-anchor="middle">haiku-5-5</text>
-    <rect class="s1" x="139" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）工具選對 95.0%</title></rect>
+    <rect class="cg2" x="139" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）工具選對 95.0%</title></rect>
     <text class="lab-halo" x="147" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
-    <rect class="s2" x="156" y="127.0" width="16" height="231.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）任務完成 82.5%</title></rect>
+    <rect class="ca" x="156" y="127.0" width="16" height="231.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）任務完成 82.5%</title></rect>
     <text class="lab-halo" x="164" y="124.0" text-anchor="middle" style="font-size:9px;font-weight:600">82.5</text>
-    <rect class="s1" x="173" y="92.0" width="16" height="266.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）工具選對 95.0%</title></rect>
+    <rect class="cg2" x="173" y="92.0" width="16" height="266.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）工具選對 95.0%</title></rect>
     <text class="lab-halo" x="181" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
-    <rect class="s2" x="190" y="106.0" width="16" height="252.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）任務完成 90.0%</title></rect>
+    <rect class="ca" x="190" y="106.0" width="16" height="252.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）任務完成 90.0%</title></rect>
     <text class="lab-halo" x="198" y="103.0" text-anchor="middle" style="font-size:9px;font-weight:600">90</text>
     <text class="tick" x="173" y="374" text-anchor="middle">claude-</text><text class="tick" x="173" y="388" text-anchor="middle">sonnet-5-5</text>
-    <rect class="s1" x="217" y="169.0" width="16" height="189.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）工具選對 67.5%</title></rect>
+    <rect class="cg2" x="217" y="169.0" width="16" height="189.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）工具選對 67.5%</title></rect>
     <text class="lab-halo" x="225" y="166.0" text-anchor="middle" style="font-size:9px;font-weight:600">67.5</text>
-    <rect class="s2" x="234" y="197.0" width="16" height="161.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）任務完成 57.5%</title></rect>
+    <rect class="ca" x="234" y="197.0" width="16" height="161.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）任務完成 57.5%</title></rect>
     <text class="lab-halo" x="242" y="194.0" text-anchor="middle" style="font-size:9px;font-weight:600">57.5</text>
-    <rect class="s1" x="251" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）工具選對 27.5%</title></rect>
+    <rect class="cg2" x="251" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）工具選對 27.5%</title></rect>
     <text class="lab-halo" x="259" y="278.0" text-anchor="middle" style="font-size:9px;font-weight:600">27.5</text>
-    <rect class="s2" x="268" y="288.0" width="16" height="70.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）任務完成 25.0%</title></rect>
+    <rect class="ca" x="268" y="288.0" width="16" height="70.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）任務完成 25.0%</title></rect>
     <text class="lab-halo" x="276" y="285.0" text-anchor="middle" style="font-size:9px;font-weight:600">25</text>
     <text class="tick" x="251" y="374" text-anchor="middle">gemini-3.5-</text><text class="tick" x="251" y="388" text-anchor="middle">flash-lite</text>
     <text class="lab-halo" x="303" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
     <text class="lab-halo" x="320" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
-    <rect class="s1" x="329" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）工具選對 27.5%</title></rect>
+    <rect class="cg2" x="329" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）工具選對 27.5%</title></rect>
     <text class="lab-halo" x="337" y="278.0" text-anchor="middle" style="font-size:9px;font-weight:600">27.5</text>
-    <rect class="s2" x="346" y="295.0" width="16" height="63.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）任務完成 22.5%</title></rect>
+    <rect class="ca" x="346" y="295.0" width="16" height="63.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）任務完成 22.5%</title></rect>
     <text class="lab-halo" x="354" y="292.0" text-anchor="middle" style="font-size:9px;font-weight:600">22.5</text>
     <text class="tick" x="329" y="374" text-anchor="middle">gemma-4-</text><text class="tick" x="329" y="388" text-anchor="middle">31b-it</text>
     <text class="lab-halo" x="381" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
     <text class="lab-halo" x="398" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
-    <rect class="s1" x="407" y="218.0" width="16" height="140.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）工具選對 50.0%</title></rect>
+    <rect class="cg2" x="407" y="218.0" width="16" height="140.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）工具選對 50.0%</title></rect>
     <text class="lab-halo" x="415" y="215.0" text-anchor="middle" style="font-size:9px;font-weight:600">50</text>
-    <rect class="s2" x="424" y="267.0" width="16" height="91.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）任務完成 32.5%</title></rect>
+    <rect class="ca" x="424" y="267.0" width="16" height="91.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）任務完成 32.5%</title></rect>
     <text class="lab-halo" x="432" y="264.0" text-anchor="middle" style="font-size:9px;font-weight:600">32.5</text>
     <text class="tick" x="407" y="374" text-anchor="middle">qwen2.5:3b</text><text class="tick" x="407" y="388" text-anchor="middle">（本機）</text>
     <text class="note" x="16" y="410">第一輪 run 55–59；第二輪 run 68–71、66（qwen 重複 run 67：55／35）。</text>

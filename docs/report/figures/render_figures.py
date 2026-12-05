@@ -3,7 +3,7 @@
 執行方式（於專案根目錄）：
     backend/.venv/bin/python docs/report/figures/render_figures.py
 
-產出：docs/report/figures/{architecture, er-diagram, workflow, exp_charts}.png
+產出：docs/report/figures/{er-diagram, workflow, exp_charts}.png（圖 1 架構藍圖由 build_slides.py 產生）
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ REPORT = HERE.parent
 
 # (HTML 檔, SVG 選擇器, 輸出檔, 寬, 高, 切換分頁的按鈕索引)
 TARGETS = [
-    ("architecture.html", "#diagram", "architecture.png", 1400, 700, None),
     ("er-diagram.html", "#er", "er-diagram.png", 1790, 1110, None),
 ]
 

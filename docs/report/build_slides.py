@@ -16,6 +16,7 @@ SHOTS = HERE.parent / "evidence" / "screenshots"
 W, H = 13.333, 7.5          # 16:9，單位英吋
 INK, MUTED, LINE, SOFT, ACCENT, WHITE = "111827", "6B7280", "E5E7EB", "F3F4F6", "1D4ED8", "FFFFFF"
 GRAY = "9CA3AF"
+BORDER = "D1D5DB"
 FONT = "Microsoft JhengHei"
 MX = 0.7                    # 左右邊界
 FOOT = "零件檢驗助理｜P76154278 陳羿錦"
@@ -31,6 +32,9 @@ class Canvas:
 
     def text(self, x, y, w, h, s, size=16, color=INK, bold=False, align="l", valign="t"):
         self.ops.append(("text", x, y, w, h, s, size, color, bold, align, valign))
+
+    def oval(self, x, y, w, h, fill):
+        self.ops.append(("oval", x, y, w, h, fill))
 
     def line(self, x1, y1, x2, y2, color=LINE, width=1.0, dash=False):
         self.ops.append(("line", x1, y1, x2, y2, color, width, dash))
@@ -126,27 +130,122 @@ def s_pipeline(c: Canvas):
     c.text(MX + 0.3, 5.6, W - 2 * MX - 0.6, 0.7, "新增料號 ＝ 拍少量樣本 ＋ 人工核准，不需要標註，也不需要訓練。", 16, INK, True, valign="m")
 
 
-def s_arch(c: Canvas):
-    header(c, "03　系統", "對話代理只能透過 8 個 MCP 工具存取系統")
-    layers = ["現場人員：照片＋自然語言", "React 前端（六個畫面）", "FastAPI 後端＋即時步驟推送",
-              "對話代理（雲端或本機模型）", "MCP 工具層（8 個工具）", "視覺管線　｜　PostgreSQL＋pgvector（26 張表）"]
-    lw, y0, lh, g = 6.0, 1.95, 0.56, 0.16
-    for i, s in enumerate(layers):
-        y = y0 + i * (lh + g)
-        hi = i == 4
-        c.rect(MX, y, lw, lh, ACCENT if hi else WHITE, line=None if hi else LINE)
-        c.text(MX + 0.25, y, lw - 0.5, lh, s, 15, WHITE if hi else INK, hi, valign="m")
-        if i < len(layers) - 1:
-            c.text(MX + lw / 2 - 0.2, y + lh - 0.04, 0.4, g + 0.08, "↓", 10, GRAY, align="c", valign="m")
-    x = MX + lw + 0.7
-    c.text(x, 1.95, 5, 0.35, "唯讀工具（6）", 14, MUTED, True)
-    ro = ["locate_parts　找零件", "classify_parts　辨識與比對工單", "find_similar　找相似樣本",
+def _box(c, x, y, w, h, name, sub="", style="n"):
+    """藍圖方塊：n 一般、a 強調外框、f 強調實心。"""
+    fill = ACCENT if style == "f" else WHITE
+    c.rect(x, y, w, h, fill, line=None if style == "f" else (ACCENT if style == "a" else BORDER))
+    tc, sc = (WHITE, "DBEAFE") if style == "f" else (INK, MUTED)
+    if sub:
+        c.text(x + 0.05, y + 0.08, w - 0.1, 0.25, name, 11.5, tc, True, align="c")
+        c.text(x + 0.05, y + 0.35, w - 0.1, 0.22, sub, 9, sc, align="c")
+    else:
+        c.text(x + 0.05, y, w - 0.1, h, name, 11.5, tc, True, align="c", valign="m")
+    return (x, y, w, h)
+
+
+def _row(c, x, y, w, h, items, arrow=None):
+    g = 0.32 if arrow else 0.12
+    bw = (w - (len(items) - 1) * g) / len(items)
+    boxes = []
+    for i, it in enumerate(items):
+        bx = x + i * (bw + g)
+        boxes.append(_box(c, bx, y, bw, h, *it))
+        if arrow and i < len(items) - 1:
+            c.text(bx + bw, y, g, h, arrow, 13, MUTED, align="c", valign="m")
+    return boxes
+
+
+def _badge(c, cx, cy, n, d=0.27):
+    c.oval(cx - d / 2, cy - d / 2, d, d, ACCENT)
+    c.text(cx - d / 2, cy - d / 2, d, d, str(n), 10, WHITE, True, align="c", valign="m")
+
+
+def _link(c, a, b):
+    """由方塊 a 底部連到方塊 b 頂部；左右範圍重疊時畫直線，否則在兩列之間折線。"""
+    ay, by = a[1] + a[3], b[1]
+    lo, hi = max(a[0], b[0]), min(a[0] + a[2], b[0] + b[2])
+    if hi - lo > 0.2:
+        ax = bx = (lo + hi) / 2
+        pts = [(ax, ay), (bx, by)]
+    else:
+        ax, bx, my = a[0] + a[2] / 2, b[0] + b[2] / 2, (ay + by) / 2
+        pts = [(ax, ay), (ax, my), (bx, my), (bx, by)]
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        c.line(x1, y1, x2, y2, ACCENT, 1.5)
+    c.line(bx - 0.06, by - 0.09, bx, by, ACCENT, 1.5)
+    c.line(bx + 0.06, by - 0.09, bx, by, ACCENT, 1.5)
+
+
+BLUEPRINT_H = 5.02
+
+
+def blueprint(c: Canvas, X: float, Y: float, Wd: float) -> None:
+    """系統架構藍圖：六層＋外部模型服務，編號 1–7 為一次點交請求的路徑（簡報與報告書共用）。"""
+    rh, g, lw, ew = 0.62, 0.26, 1.55, 2.1
+    mx, mw = X + lw + 0.12, Wd - lw - 0.12 - 0.4 - ew
+    layers = [("使用者", "現場與管理"), ("前端介面", "React 18＋TypeScript"), ("後端服務", "FastAPI＋SQLAlchemy"),
+              ("代理與治理", "MCP（JSON-RPC 2.0）"), ("視覺引擎", "純推論，不訓練"), ("資料儲存", "PostgreSQL＋pgvector")]
+    ys = [Y + i * (rh + g) for i in range(6)]
+    for i, (a, b) in enumerate(layers):
+        c.text(X, ys[i] + 0.09, lw, 0.28, a, 12.5, ACCENT if i == 3 else INK, True)
+        c.text(X, ys[i] + 0.36, lw, 0.22, b, 9, MUTED)
+    c.line(X + lw + 0.02, Y, X + lw + 0.02, Y + BLUEPRINT_H, LINE)
+    r1 = _row(c, mx, ys[0], mw, rh, [("現場人員", "拍照、提問、確認數量"), ("核准與管理", "核准寫入、工具開關、模型設定")])
+    r2 = _row(c, mx, ys[1], mw, rh, [("問助理",), ("零件類別",), ("新類別核准",), ("檢驗紀錄",), ("助理能做的事",), ("模型設定",)])
+    r3 = _row(c, mx, ys[2], mw, rh, [("API 路由", "6 組"), ("業務服務", "交易與規則"), ("即時步驟推送", "串流回應"),
+                                     ("結構化日誌", "request_id")])
+    r4 = _row(c, mx, ys[3], mw, rh, [("人工核准閘門", "寫入先暫停", "f"), ("工具協調守衛", "停用、依賴、重試", "a"),
+                                     ("MCP 伺服器", "8 個工具", "a"), ("代理執行器", "系統提示＋Skills", "a")], arrow="←")
+    r5 = _row(c, mx, ys[4], mw, rh, [("定位", "OWLv2"), ("遮罩", "MobileSAM"), ("特徵", "DINOv2 ViT-S/14"),
+                                     ("判定", "1-NN＋LOO 門檻"), ("未見聚類", "候選分群")], arrow="→")
+    r6 = _row(c, mx, ys[5], mw, rh, [("關聯表", "19 張業務表"), ("向量表", "6 張，HNSW 索引"), ("影像檔案", "上傳照片與遮罩"),
+                                     ("版本遷移", "Alembic")])
+    for a, b in [(r1[0], r2[0]), (r2[0], r3[0]), (r3[0], r4[3]), (r4[1], r5[0]), (r5[3], r6[0])]:
+        _link(c, a, b)
+    for n, bx in enumerate([r1[0], r3[0], r4[3], r4[2], r5[0], r6[0], r4[0]], 1):
+        _badge(c, bx[0] + 0.16, bx[1], n)
+    ex = X + Wd - ew
+    c.text(ex, ys[2], ew, 0.3, "外部模型服務", 12.5, INK, True)
+    top, bh = ys[2] + 0.38, 0.42
+    step = (ys[4] + rh - top - bh) / 3
+    for i, name in enumerate(["Anthropic（雲端）", "Google（雲端）", "NVIDIA（雲端）", "Ollama（本機）"]):
+        _box(c, ex, top + i * step, ew, bh, name)
+    vx, mid = ex - 0.16, ys[3] + rh / 2
+    c.line(vx, top + bh / 2, vx, top + 3 * step + bh / 2, GRAY, 1.25)
+    for i in range(4):
+        c.line(vx, top + i * step + bh / 2, ex, top + i * step + bh / 2, GRAY, 1.25)
+    c.line(mx + mw, mid, vx, mid, GRAY, 1.25)
+    c.text(ex, ys[5] + 0.02, ew, 0.6, "金鑰以 Fernet 加密保存，\n不經 MCP 回傳給模型", 9.5, MUTED)
+
+
+def s_blueprint(c: Canvas):
+    header(c, "03　系統", "系統架構藍圖：六層分工，代理只能經由 MCP 工具存取視覺與資料")
+    blueprint(c, MX, 1.78, W - 2 * MX)
+
+
+def s_request(c: Canvas):
+    header(c, "03　系統", "一次點交請求的路徑：每一步都經過工具與守衛")
+    steps = ["現場人員在「問助理」上傳照片並輸入一句話（可附工單）",
+             "後端 API 建立對話，並把執行步驟即時推送到畫面",
+             "代理執行器組裝系統提示與 Skills，由雲端或本機模型選擇工具",
+             "MCP 伺服器執行工具；守衛先檢查停用、依賴與重試上限",
+             "視覺引擎推論：定位 → 遮罩 → 特徵 → 1-NN 判定",
+             "檢驗結果與特徵向量寫入資料庫，回覆後等待人員確認數量",
+             "寫入類工具停在人工核准閘門，人員按下核准後才執行"]
+    for i, t in enumerate(steps):
+        y = 1.95 + i * 0.62
+        _badge(c, MX + 0.17, y + 0.2, i + 1, d=0.34)
+        c.text(MX + 0.55, y + 0.02, 6.9, 0.4, t, 15, INK if i not in (3, 6) else ACCENT, i in (3, 6))
+    x = MX + 7.95
+    c.line(x - 0.35, 1.95, x - 0.35, 6.25, LINE)
+    c.text(x, 1.95, 4, 0.35, "唯讀工具（6）", 14, MUTED, True)
+    ro = ["locate_parts　找零件", "classify_parts　辨識並比對工單", "find_similar　找相似樣本",
           "get_expected_list　查工單", "generate_report　產生報表", "query_tool_calls　查執行紀錄"]
     for i, t in enumerate(ro):
-        c.text(x, 2.35 + i * 0.42, 5.6, 0.4, t, 14, INK)
-    c.text(x, 5.05, 5, 0.35, "寫入工具（2）：一律等人工核准", 14, ACCENT, True)
+        c.text(x, 2.35 + i * 0.4, 4.7, 0.38, t, 13, INK)
+    c.text(x, 4.95, 4.7, 0.35, "寫入工具（2）：一律等人工核准", 14, ACCENT, True)
     for i, t in enumerate(["propose_class　送審建立新類別", "add_sample　新增樣本"]):
-        c.text(x, 5.45 + i * 0.42, 5.6, 0.4, t, 14, INK)
+        c.text(x, 5.35 + i * 0.4, 4.7, 0.38, t, 13, INK)
 
 
 def s_governance(c: Canvas):
@@ -336,13 +435,14 @@ def s_end(c: Canvas):
     c.text(MX + 0.3, 5.75, 6, 0.9, "Q & A", 40, INK, True)
 
 
-SLIDES = [s_title, s_problem, s_pipeline, s_arch, s_governance, s_demo, s_kpis, s_kshot, s_improve,
+SLIDES = [s_title, s_problem, s_pipeline, s_blueprint, s_request, s_governance, s_demo, s_kpis, s_kshot, s_improve,
           s_locate, s_latency, s_agent, s_human, s_end]
 NOTES = {
     "s_title": "開場：一句話說明系統——拍照加自然語言完成零件點交，不需要訓練模型。",
     "s_problem": "三個痛點對應三個設計：開放集辨識、少樣本、免訓練。",
     "s_pipeline": "四步皆為推論，新增類別只要拍樣本並經人工核准。",
-    "s_arch": "代理沒有直接存取資料庫的能力，所有操作都經過 8 個 MCP 工具，便於稽核與停用。",
+    "s_blueprint": "由上而下六層：使用者、前端、後端、代理與治理、視覺引擎、資料儲存；右側為可切換的外部模型服務。藍色編號 1–7 是一次點交請求的路徑，下一頁逐步說明。視覺引擎不匯入資料庫與 API，評測與上線共用同一份程式。",
+    "s_request": "代理沒有直接存取資料庫的能力，所有操作都經過 8 個 MCP 工具，便於稽核與停用；第 4 步與第 7 步是治理的關鍵。",
     "s_governance": "評測中以 A17–A24、A27–A29、A40、A30 分別檢驗這四項機制。",
     "s_demo": "左：場景比對工單；右：送審卡，人員核准後才建立新類別。",
     "s_kpis": "六項目標都達成，但目標 3 只代表已知零件很少被誤判，不保證能抓到所有新零件（未見直接檢出 51.67%）。",
@@ -360,48 +460,57 @@ NOTES = {
 PX = 96  # 每英吋畫素
 
 
-def to_html(slides: list[Canvas]) -> str:
-    def esc(s):
-        return html.escape(s).replace("\n", "<br>")
+def _esc(s):
+    return html.escape(s).replace("\n", "<br>")
 
-    secs = []
-    for n, c in enumerate(slides):
-        parts, svg = [], []
-        for op in c.ops:
-            k = op[0]
-            if k == "rect":
-                _, x, y, w, h, fill, line = op
-                b = f"border:1.5px solid #{line};" if line else ""
-                parts.append(f'<div style="left:{x*PX:.1f}px;top:{y*PX:.1f}px;width:{w*PX:.1f}px;height:{h*PX:.1f}px;background:#{fill};{b}box-sizing:border-box"></div>')
-            elif k == "text":
-                _, x, y, w, h, s, size, color, bold, align, valign = op
-                ta = {"l": "left", "c": "center", "r": "right"}[align]
-                jc = {"t": "flex-start", "m": "center", "b": "flex-end"}[valign]
-                parts.append(f'<div class="t" style="left:{x*PX:.1f}px;top:{y*PX:.1f}px;width:{w*PX:.1f}px;min-height:{h*PX:.1f}px;'
-                             f'font-size:{size*96/72:.1f}px;color:#{color};font-weight:{700 if bold else 400};text-align:{ta};justify-content:{jc}">'
-                             f'<span>{esc(s)}</span></div>')
-            elif k == "line":
-                _, x1, y1, x2, y2, color, width, dash = op
-                d = ' stroke-dasharray="6 5"' if dash else ""
-                svg.append(f'<line x1="{x1*PX:.1f}" y1="{y1*PX:.1f}" x2="{x2*PX:.1f}" y2="{y2*PX:.1f}" stroke="#{color}" stroke-width="{width*1.33:.2f}"{d} stroke-linecap="round"/>')
-            elif k == "image":
-                _, path, x, y, w, h = op
-                rel = Path(path).resolve().relative_to(HERE.parent).as_posix()
-                parts.append(f'<img src="../{rel}" style="left:{x*PX:.1f}px;top:{y*PX:.1f}px;width:{w*PX:.1f}px;height:{h*PX:.1f}px;border:1px solid #{LINE}" alt="">')
-        svg_el = f'<svg width="{W*PX:.0f}" height="{H*PX:.0f}">{"".join(svg)}</svg>'
-        secs.append(f'<section class="s{" on" if n == 0 else ""}">{svg_el}{"".join(parts)}</section>')
+
+def section_markup(c: Canvas, cw: float = W, ch: float = H, on: bool = False) -> str:
+    parts, svg = [], []
+    for op in c.ops:
+        k = op[0]
+        if k in ("rect", "oval"):
+            _, x, y, w, h, fill, *rest = op
+            line = rest[0] if rest else None
+            b = f"border:1.5px solid #{line};" if line else ""
+            r = "border-radius:50%;" if k == "oval" else ""
+            parts.append(f'<div style="left:{x*PX:.1f}px;top:{y*PX:.1f}px;width:{w*PX:.1f}px;height:{h*PX:.1f}px;background:#{fill};{b}{r}box-sizing:border-box"></div>')
+        elif k == "text":
+            _, x, y, w, h, s, size, color, bold, align, valign = op
+            ta = {"l": "left", "c": "center", "r": "right"}[align]
+            jc = {"t": "flex-start", "m": "center", "b": "flex-end"}[valign]
+            parts.append(f'<div class="t" style="left:{x*PX:.1f}px;top:{y*PX:.1f}px;width:{w*PX:.1f}px;min-height:{h*PX:.1f}px;'
+                         f'font-size:{size*96/72:.1f}px;color:#{color};font-weight:{700 if bold else 400};text-align:{ta};justify-content:{jc}">'
+                         f'<span>{_esc(s)}</span></div>')
+        elif k == "line":
+            _, x1, y1, x2, y2, color, width, dash = op
+            d = ' stroke-dasharray="6 5"' if dash else ""
+            svg.append(f'<line x1="{x1*PX:.1f}" y1="{y1*PX:.1f}" x2="{x2*PX:.1f}" y2="{y2*PX:.1f}" stroke="#{color}" stroke-width="{width*1.33:.2f}"{d} stroke-linecap="round"/>')
+        elif k == "image":
+            _, path, x, y, w, h = op
+            rel = Path(path).resolve().relative_to(HERE.parent).as_posix()
+            parts.append(f'<img src="../{rel}" style="left:{x*PX:.1f}px;top:{y*PX:.1f}px;width:{w*PX:.1f}px;height:{h*PX:.1f}px;border:1px solid #{LINE}" alt="">')
+    svg_el = f'<svg width="{cw*PX:.0f}" height="{ch*PX:.0f}">{"".join(svg)}</svg>'
+    # 線條置於最上層，連接線才不會被方塊蓋住
+    return f'<section class="s{" on" if on else ""}">{"".join(parts)}{svg_el}</section>'
+
+
+SECTION_CSS = """section.s{position:absolute;inset:0;background:#fff;display:none;font-family:"Microsoft JhengHei","Noto Sans TC","PingFang TC",sans-serif}
+section.s.on{display:block}
+section.s>div,section.s>img,section.s>svg{position:absolute}
+section.s>svg{left:0;top:0;pointer-events:none}
+.t{display:flex;flex-direction:column;line-height:1.35;letter-spacing:.01em}
+img{object-fit:contain;background:#fff}"""
+
+
+def to_html(slides: list[Canvas]) -> str:
+    secs = [section_markup(c, on=(n == 0)) for n, c in enumerate(slides)]
     return f"""<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>零件檢驗助理｜期末發表</title>
 <style>
 html,body{{margin:0;height:100%;background:#E5E7EB;overflow:hidden}}
 #stage{{position:absolute;left:50%;top:50%;width:{W*PX:.0f}px;height:{H*PX:.0f}px;transform-origin:0 0}}
-section.s{{position:absolute;inset:0;background:#fff;display:none;font-family:"Microsoft JhengHei","Noto Sans TC","PingFang TC",sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.08)}}
-section.s.on{{display:block}}
-section.s>div,section.s>img,section.s>svg{{position:absolute}}
-section.s>svg{{left:0;top:0;pointer-events:none}}
-.t{{display:flex;flex-direction:column;line-height:1.35;letter-spacing:.01em}}
-img{{object-fit:contain;background:#fff}}
+{SECTION_CSS}
 @media print{{html,body{{overflow:visible;background:#fff}}#stage{{position:static;transform:none!important}}section.s{{display:block;position:relative;page-break-after:always}}}}
 </style></head><body><div id="stage">{''.join(secs)}</div>
 <script>
@@ -417,6 +526,11 @@ var h=parseInt(location.hash.slice(1),10);go(isNaN(h)?0:h-1);}})();
 
 
 # ───────────────────────────── PPTX 輸出 ─────────────────────────────
+def _in_oval(t, c: Canvas) -> bool:
+    """編號文字與圓形同框時一起移到最上層，避免被連接線壓住。"""
+    return any(o[0] == "oval" and abs(o[1] - t[1]) < 1e-6 and abs(o[2] - t[2]) < 1e-6 for o in c.ops)
+
+
 def to_pptx(slides: list[Canvas], names: list[str], out: Path) -> None:
     from pptx import Presentation
     from pptx.dml.color import RGBColor
@@ -443,11 +557,16 @@ def to_pptx(slides: list[Canvas], names: list[str], out: Path) -> None:
 
     for c, name in zip(slides, names):
         sl = prs.slides.add_slide(blank)
-        for op in c.ops:
+        ops = [o for o in c.ops if o[0] != "line"] + [o for o in c.ops if o[0] == "line"]
+        ops = [o for o in ops if o[0] != "oval" and not (o[0] == "text" and _in_oval(o, c))] + \
+              [o for o in ops if o[0] == "oval" or (o[0] == "text" and _in_oval(o, c))]
+        for op in ops:
             k = op[0]
-            if k == "rect":
-                _, x, y, w, h, fill, line = op
-                sh = sl.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+            if k in ("rect", "oval"):
+                _, x, y, w, h, fill, *rest = op
+                line = rest[0] if rest else None
+                shape = MSO_SHAPE.OVAL if k == "oval" else MSO_SHAPE.RECTANGLE
+                sh = sl.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
                 sh.shadow.inherit = False
                 sh.fill.solid(); sh.fill.fore_color.rgb = RGBColor.from_string(fill)
                 if line:
@@ -482,6 +601,27 @@ def to_pptx(slides: list[Canvas], names: list[str], out: Path) -> None:
     prs.save(out)
 
 
+def export_png(c: Canvas, cw: float, ch: float, out: Path, scale: float = 2.5) -> None:
+    """把一張畫布輸出成 PNG（報告書插圖用），版面與簡報完全相同。"""
+    from playwright.sync_api import sync_playwright
+    doc = (f'<!doctype html><html><head><meta charset="utf-8"><style>html,body{{margin:0;background:#fff}}'
+           f'#st{{position:relative;width:{cw*PX:.0f}px;height:{ch*PX:.0f}px}}{SECTION_CSS}</style></head>'
+           f'<body><div id="st">{section_markup(c, cw, ch, on=True)}</div></body></html>')
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        pg = b.new_page(viewport={"width": int(cw * PX), "height": int(ch * PX)}, device_scale_factor=scale)
+        pg.set_content(doc)
+        pg.wait_for_timeout(300)
+        pg.locator("#st").screenshot(path=str(out))
+        b.close()
+
+
+def export_figures() -> None:
+    c = Canvas()
+    blueprint(c, 0.25, 0.3, W - 2 * MX)
+    export_png(c, W - 2 * MX + 0.5, BLUEPRINT_H + 0.6, HERE / "figures" / "architecture.png")
+
+
 def main() -> None:
     out_pptx = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else HERE / "presentation.pptx"
     canvases, names = [], []
@@ -494,7 +634,8 @@ def main() -> None:
         canvases.append(c); names.append(fn.__name__)
     (HERE / "presentation.html").write_text(to_html(canvases), encoding="utf-8")
     to_pptx(canvases, names, out_pptx)
-    print(f"已輸出 presentation.html 與 {out_pptx.name}（共 {total} 頁）")
+    export_figures()
+    print(f"已輸出 presentation.html、{out_pptx.name}（共 {total} 頁）與報告書圖 1 架構藍圖")
 
 
 if __name__ == "__main__":

@@ -70,16 +70,16 @@
   var W = 250, HEAD = 30, ROWH = 19;
 
   var THEMES = {
-    light: { bg:"#f4f6fb", card:"#ffffff", text:"#1f2937", muted:"#64748b", line:"#94a3b8", hl:"#e11d48", grpA:0.06, grpS:0.35, vec:"#7c3aed", pk:"#b45309", fk:"#2563eb", rowAlt:"#f8fafc" },
+    light: { bg:"#ffffff", card:"#ffffff", text:"#111827", muted:"#6B7280", line:"#9CA3AF", hl:"#1D4ED8", grpA:0.03, grpS:0.25, vec:"#1D4ED8", pk:"#1D4ED8", fk:"#6B7280", rowAlt:"#F9FAFB" },
     dark:  { bg:"#0b1220", card:"#111a2e", text:"#e5e7eb", muted:"#94a3b8", line:"#4b5b78", hl:"#fb7185", grpA:0.12, grpS:0.45, vec:"#c4b5fd", pk:"#fbbf24", fk:"#93c5fd", rowAlt:"#152038" }
   };
 
   var GROUPS = {
-    g1: { name:"① 零件類別、樣本與向量群", color:"#2563eb", x:20,   y:56,  w:570,  h:634 },
-    g2: { name:"② 影像、檢驗、偵測與人工確認群", color:"#0d9488", x:600,  y:56,  w:570,  h:634 },
-    g3: { name:"③ 未見零件候選與核准群", color:"#d97706", x:1180, y:56,  w:290,  h:634 },
-    g5: { name:"⑤ 模型與加密憑證群（含版本表）", color:"#e11d48", x:1480, y:56,  w:290,  h:634 },
-    g4: { name:"④ 對話、工具稽核與評測群", color:"#7c3aed", x:20,   y:715, w:1750, h:380 }
+    g1: { name:"① 零件類別、樣本與向量群", color:"#4B5563", x:20,   y:56,  w:570,  h:634 },
+    g2: { name:"② 影像、檢驗、偵測與人工確認群", color:"#4B5563", x:600,  y:56,  w:570,  h:634 },
+    g3: { name:"③ 未見零件候選與核准群", color:"#4B5563", x:1180, y:56,  w:290,  h:634 },
+    g5: { name:"⑤ 模型與加密憑證群（含版本表）", color:"#4B5563", x:1480, y:56,  w:290,  h:634 },
+    g4: { name:"④ 對話、工具稽核與評測群", color:"#4B5563", x:20,   y:715, w:1750, h:380 }
   };
 
   /* 欄位旗標：PK 主鍵、FK 外鍵、UQ 唯一、NN 非空；ck 為 CHECK 約束說明 */
