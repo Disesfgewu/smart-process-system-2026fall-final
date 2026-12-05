@@ -176,8 +176,8 @@
   <!-- (f) 助理評測 5 模型（兩輪） -->
   <g transform="translate(1010,480)">
     <rect class="panel" x="0" y="0" width="480" height="450" rx="10"/>
-    <text class="title" x="16" y="28">(f) 零洩題 SPEC A01–A40 五模型助理評測（兩輪）</text>
-    <text class="sub" x="16" y="48">5 類 × 8 題、with_skills = True；淺色＝第一輪、深色＝第二輪</text>
+    <text class="title" x="16" y="28">(f) 五模型助理 40 題評測（兩輪）</text>
+    <text class="sub" x="16" y="48">5 類 × 8 題；淺色＝第一輪、深色＝第二輪</text>
     <rect class="cg2" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">工具選對率</text>
     <rect class="ca" x="150" y="58" width="10" height="10" rx="2"/><text class="tick" x="164" y="67">任務完成率</text>
     <line class="grid" x1="56" y1="78" x2="446" y2="78"/><line class="grid" x1="56" y1="148" x2="446" y2="148"/><line class="grid" x1="56" y1="218" x2="446" y2="218"/><line class="grid" x1="56" y1="288" x2="446" y2="288"/>
@@ -185,48 +185,48 @@
     <text class="tick" x="50" y="82" text-anchor="end">100%</text><text class="tick" x="50" y="152" text-anchor="end">75%</text><text class="tick" x="50" y="222" text-anchor="end">50%</text><text class="tick" x="50" y="292" text-anchor="end">25%</text><text class="tick" x="50" y="362" text-anchor="end">0%</text>
     <line class="target" x1="56" y1="120" x2="446" y2="120"/><text class="note" x="444" y="115" text-anchor="end">工具門檻 85%</text>
     <line class="target" x1="56" y1="134" x2="446" y2="134"/><text class="note" x="444" y="146" text-anchor="end">完成門檻 80%</text>
-    <rect class="cg2" x="61" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）工具選對 95.0%</title></rect>
+    <rect class="cg2" x="61" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪工具選對 95.0%</title></rect>
     <text class="lab-halo" x="69" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
-    <rect class="ca" x="78" y="106.0" width="16" height="252.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）任務完成 90.0%</title></rect>
+    <rect class="ca" x="78" y="106.0" width="16" height="252.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪任務完成 90.0%</title></rect>
     <text class="lab-halo" x="86" y="103.0" text-anchor="middle" style="font-size:9px;font-weight:600">90</text>
-    <rect class="cg2" x="95" y="99.0" width="16" height="259.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）工具選對 92.5%</title></rect>
+    <rect class="cg2" x="95" y="99.0" width="16" height="259.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪工具選對 92.5%</title></rect>
     <text class="lab-halo" x="103" y="96.0" text-anchor="middle" style="font-size:9px;font-weight:600">92.5</text>
-    <rect class="ca" x="112" y="127.0" width="16" height="231.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）任務完成 82.5%</title></rect>
+    <rect class="ca" x="112" y="127.0" width="16" height="231.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪任務完成 82.5%</title></rect>
     <text class="lab-halo" x="120" y="124.0" text-anchor="middle" style="font-size:9px;font-weight:600">82.5</text>
     <text class="tick" x="95" y="374" text-anchor="middle">claude-</text><text class="tick" x="95" y="388" text-anchor="middle">haiku-5-5</text>
-    <rect class="cg2" x="139" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）工具選對 95.0%</title></rect>
+    <rect class="cg2" x="139" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪工具選對 95.0%</title></rect>
     <text class="lab-halo" x="147" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
-    <rect class="ca" x="156" y="127.0" width="16" height="231.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）任務完成 82.5%</title></rect>
+    <rect class="ca" x="156" y="127.0" width="16" height="231.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪任務完成 82.5%</title></rect>
     <text class="lab-halo" x="164" y="124.0" text-anchor="middle" style="font-size:9px;font-weight:600">82.5</text>
-    <rect class="cg2" x="173" y="92.0" width="16" height="266.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）工具選對 95.0%</title></rect>
+    <rect class="cg2" x="173" y="92.0" width="16" height="266.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪工具選對 95.0%</title></rect>
     <text class="lab-halo" x="181" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
-    <rect class="ca" x="190" y="106.0" width="16" height="252.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）任務完成 90.0%</title></rect>
+    <rect class="ca" x="190" y="106.0" width="16" height="252.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪任務完成 90.0%</title></rect>
     <text class="lab-halo" x="198" y="103.0" text-anchor="middle" style="font-size:9px;font-weight:600">90</text>
     <text class="tick" x="173" y="374" text-anchor="middle">claude-</text><text class="tick" x="173" y="388" text-anchor="middle">sonnet-5-5</text>
-    <rect class="cg2" x="217" y="169.0" width="16" height="189.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）工具選對 67.5%</title></rect>
+    <rect class="cg2" x="217" y="169.0" width="16" height="189.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪工具選對 67.5%</title></rect>
     <text class="lab-halo" x="225" y="166.0" text-anchor="middle" style="font-size:9px;font-weight:600">67.5</text>
-    <rect class="ca" x="234" y="197.0" width="16" height="161.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）任務完成 57.5%</title></rect>
+    <rect class="ca" x="234" y="197.0" width="16" height="161.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪任務完成 57.5%</title></rect>
     <text class="lab-halo" x="242" y="194.0" text-anchor="middle" style="font-size:9px;font-weight:600">57.5</text>
-    <rect class="cg2" x="251" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）工具選對 27.5%</title></rect>
+    <rect class="cg2" x="251" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪工具選對 27.5%</title></rect>
     <text class="lab-halo" x="259" y="278.0" text-anchor="middle" style="font-size:9px;font-weight:600">27.5</text>
-    <rect class="ca" x="268" y="288.0" width="16" height="70.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）任務完成 25.0%</title></rect>
+    <rect class="ca" x="268" y="288.0" width="16" height="70.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪任務完成 25.0%</title></rect>
     <text class="lab-halo" x="276" y="285.0" text-anchor="middle" style="font-size:9px;font-weight:600">25</text>
     <text class="tick" x="251" y="374" text-anchor="middle">gemini-3.5-</text><text class="tick" x="251" y="388" text-anchor="middle">flash-lite</text>
     <text class="lab-halo" x="303" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
     <text class="lab-halo" x="320" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
-    <rect class="cg2" x="329" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）工具選對 27.5%</title></rect>
+    <rect class="cg2" x="329" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪工具選對 27.5%</title></rect>
     <text class="lab-halo" x="337" y="278.0" text-anchor="middle" style="font-size:9px;font-weight:600">27.5</text>
-    <rect class="ca" x="346" y="295.0" width="16" height="63.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）任務完成 22.5%</title></rect>
+    <rect class="ca" x="346" y="295.0" width="16" height="63.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪任務完成 22.5%</title></rect>
     <text class="lab-halo" x="354" y="292.0" text-anchor="middle" style="font-size:9px;font-weight:600">22.5</text>
     <text class="tick" x="329" y="374" text-anchor="middle">gemma-4-</text><text class="tick" x="329" y="388" text-anchor="middle">31b-it</text>
     <text class="lab-halo" x="381" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
     <text class="lab-halo" x="398" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
-    <rect class="cg2" x="407" y="218.0" width="16" height="140.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）工具選對 50.0%</title></rect>
+    <rect class="cg2" x="407" y="218.0" width="16" height="140.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪工具選對 50.0%</title></rect>
     <text class="lab-halo" x="415" y="215.0" text-anchor="middle" style="font-size:9px;font-weight:600">50</text>
-    <rect class="ca" x="424" y="267.0" width="16" height="91.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）任務完成 32.5%</title></rect>
+    <rect class="ca" x="424" y="267.0" width="16" height="91.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪任務完成 32.5%</title></rect>
     <text class="lab-halo" x="432" y="264.0" text-anchor="middle" style="font-size:9px;font-weight:600">32.5</text>
     <text class="tick" x="407" y="374" text-anchor="middle">qwen2.5:3b</text><text class="tick" x="407" y="388" text-anchor="middle">（本機）</text>
-    <text class="note" x="16" y="410">第一輪 run 55–59；第二輪 run 68–71、66（qwen 重複 run 67：55／35）。</text>
+    <text class="note" x="16" y="410">qwen2.5:3b 第二輪重複執行一次：工具 55.0%／完成 35.0%。</text>
     <text class="note" x="16" y="428">Gemini、Gemma 兩輪皆受 HTTP 429／503 影響；第一輪 qwen 服務未啟動。</text>
   </g>
 </svg>
