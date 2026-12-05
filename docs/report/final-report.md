@@ -22,6 +22,8 @@
 
 本研究於 T-LESS 資料集（24 個已知類別、576 張樣本、600 張單件測試圖、200 張場景圖）進行實測，計畫書表 7 之六大量測目標全數達成：5 張樣本分類準確率 95.63%（高於 ResNet50 之 95.42%）、相似檢索 Top-1 為 97.71%、已知零件誤判為未見之比例 0.83%、report 切分定位召回率 63.10%、每張影像平均推論 1.285 秒且三模型同時常駐僅占 727.88 MiB 顯示記憶體，以及最佳雲端助理於 40 題零洩題評測之工具選對率 95.0% 與任務完成率 90.0%。針對密集遮擋場景工單比對正確率僅 40.67% 之限制，本系統以「高召回定位、現場人工確認與漏檢補登、寫入強制人工核准、跨工具停用阻斷」之人機協作設計加以補足，並於第 5.7 節完整揭露評測集參與方法選型等方法學限制。
 
+此外，本文以實測結果說明影像特徵、零件定位與系統元件之選用理由與取捨（於相同條件下比較五種免訓練定位做法），並將計畫書之九項系統流程測試與效度威脅逐項對照至本文章節與證據。
+
 **關鍵詞**：免訓練視覺、開放集辨識、少樣本分類、DINOv2、OWLv2、Model Context Protocol、人機協作、工業零件點交
 
 # Abstract
@@ -29,6 +31,8 @@
 Industrial part handover on the factory floor still relies largely on manual visual inspection, and metal or injection-molded plastic parts are typically texture-less and visually similar. Conventional object detectors trained on large annotated datasets are difficult to maintain when new part classes are frequently introduced with only a handful of samples each. This study implements the Part Inspection Assistant, a human-in-the-loop system that couples a training-free, inference-only open-set vision pipeline—OWLv2 open-vocabulary localization, MobileSAM masking with tight foreground cropping, DINOv2 feature extraction, and per-sample 1-nearest-neighbor (1-NN) matching with leave-one-out (LOO) adaptive thresholds—with the Model Context Protocol (MCP) and a multi-model conversational agent. Floor operators can identify parts, check work orders, submit unseen parts for review, and confirm results using natural language and photographs.
 
 Evaluated on the T-LESS dataset (24 known classes, 576 samples, 600 single-object test images, and 200 scene images), the system meets all six measurement targets listed in Table 7 of the project proposal: a 5-shot classification accuracy of 95.63% (versus 95.42% for ResNet50), a Top-1 similarity retrieval accuracy of 97.71%, a known-to-unseen misclassification rate of 0.83%, a localization recall of 63.10% on the report split, an average latency of 1.285 s per image with only 727.88 MiB of GPU memory for the three resident models, and, for the best cloud assistant on a leakage-free 40-task benchmark, 95.0% correct tool selection and 90.0% task completion. To compensate for the limited work-order matching accuracy of 40.67% in densely occluded scenes, the system adopts a human-in-the-loop design comprising high-recall localization, on-site human confirmation with supplementation of missed detections, mandatory human approval for write operations, and cross-tool disable enforcement. Methodological limitations, including configuration selection performed on the evaluation sets, are fully disclosed in Section 5.7.
+
+The paper further justifies the choice of image features, localization methods, and system components with measured results (five training-free localization methods are compared under identical conditions), and maps the nine system flow tests and the threats to validity listed in the proposal to the corresponding sections and evidence.
 
 **Keywords**: training-free vision, open-set recognition, few-shot classification, DINOv2, OWLv2, Model Context Protocol, human-in-the-loop, industrial part handover
 
@@ -66,7 +70,7 @@ Evaluated on the T-LESS dataset (24 known classes, 576 samples, 600 single-objec
 
 本系統之設計核心可歸納為「純推論、免訓練」與「人機協作治理」兩項理念。前者指所有視覺模型均使用公開預訓練權重，執行期間不進行任何訓練或微調，新類別之知識完全以樣本向量與自適應門檻之形式存放於資料庫；後者指系統負責高召回地找出候選並標示不確定性，而最終點交數量、新類別建立與任何資料寫入，均由人員確認或核准後方生效，並以時間戳與工具呼叫紀錄留存稽核軌跡。
 
-本論文其餘章節安排如下：第二章回顧無紋理工業物件資料集、免訓練開放集視覺基礎模型與 MCP 工具協定；第三章說明六大分層系統架構、資料庫實體關聯模型與關聯式綱要、三大核心運作流程及 MCP 工具治理設計；第四章以十張實機截圖說明系統之人機操作情境；第五章陳述實驗設計、計畫書表 7 達成情形、E1–E8 視覺實驗、五模型對話代理評測、自動化測試結果，並討論創新性與研究限制；第六章總結研究成果並提出未來展望。
+本論文其餘章節安排如下：第二章回顧無紋理工業物件資料集、免訓練開放集視覺基礎模型、MCP 工具協定與開放集辨識，並以實測結果說明各項技術之選用理由與取捨；第三章說明六大分層系統架構、資料庫實體關聯模型與關聯式綱要、三大核心運作流程及 MCP 工具治理設計；第四章以十張實機截圖說明系統之人機操作情境，並整理 30 張展示樣本與展示流程；第五章陳述實驗設計、計畫書表 7 達成情形、E1–E8 視覺實驗、五模型對話代理評測、自動化測試與計畫書九項流程測試之對照，並討論創新性、研究限制與效度威脅；第六章總結研究成果並提出未來展望。
 
 # 第二章　相關技術與方法基礎
 
@@ -78,17 +82,76 @@ T-LESS 為 Hodaň 等人 [1] 針對無紋理工業物件所建立之 RGB-D 資�
 
 ## 2.2　免訓練開放集視覺基礎模型：OWLv2、MobileSAM 與 DINOv2
 
-OWLv2 由 Minderer 等人 [2] 提出，透過在大規模網路影像文字配對資料上進行自我訓練，擴充開放詞彙物件偵測之規模，使模型能以任意文字提示詞偵測未於訓練標註中出現之物件類別。本研究以 `an object`、`a part`、`a component` 等通用提示詞進行類別無關之零件定位，無須針對 T-LESS 進行任何微調；早期版本 OWL-ViT 則保留於範例搜尋路徑並作為 E5 定位實驗之對照方法。
+OWLv2 由 Minderer 等人 [2] 提出，透過在大規模網路影像文字配對資料上進行自我訓練，擴充開放詞彙物件偵測之規模，使模型能以任意文字提示詞偵測未於訓練標註中出現之物件類別。本研究以 `an object`、`a part`、`a component` 等通用提示詞進行類別無關之零件定位，無須針對 T-LESS 進行任何微調；早期版本 OWL-ViT [10] 將視覺與文字之對比式預訓練模型轉用於物件偵測，可用文字或範例影像作為查詢條件，本研究將其保留於範例搜尋路徑並作為 E5 定位實驗之對照方法。
 
-MobileSAM 由 Zhang 等人 [3] 提出，以解耦蒸餾方式將 Segment Anything 之大型影像編碼器壓縮為輕量編碼器，使可提示之影像分割得以在資源有限之硬體上執行。本研究以 OWLv2 之定位框作為提示，取得零件遮罩後再進行前景緊密裁切，使場景裁切與資料集樣本之尺度及構圖對齊。
+MobileSAM 由 Zhang 等人 [3] 提出，以解耦蒸餾方式將 Segment Anything（SAM）[11] 之大型影像編碼器壓縮為輕量編碼器，使可提示之影像分割得以在資源有限之硬體上執行。本研究以 OWLv2 之定位框作為提示，取得零件遮罩後再進行前景緊密裁切，使場景裁切與資料集樣本之尺度及構圖對齊。
 
 DINOv2 由 Oquab 等人 [4] 提出，以自監督學習在大規模精選影像資料上訓練視覺 Transformer，所得特徵可在不微調之情況下直接用於檢索與最近鄰分類等下游任務。本研究採用 DINOv2 ViT-S/14（384 維，預設）與 ViT-B/14（768 維）萃取 L2 正規化特徵，並以 He 等人 [5] 之 ImageNet 監督式 ResNet50 作為少樣本分類之對照基線。樣本與偵測向量儲存於 PostgreSQL [8] 之 pgvector 擴充 [9]，並以 Malkov 與 Yashunin [6] 提出之階層式可導航小世界圖（HNSW）索引加速餘弦相似度檢索。
 
 ## 2.3　Model Context Protocol 工具協定與人機協作治理
 
-Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊息格式定義語言模型應用（客戶端）與外部能力提供者（伺服器）之間的互動方式，其中 `tools/list` 用於列舉可用工具及其 JSON Schema 參數定義，`tools/call` 用於執行指定工具。透過此標準介面，工具層得以與對話模型解耦，同一組工具可同時供多家雲端服務或本機模型使用。
+Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊息格式定義語言模型應用（客戶端）與外部能力提供者（伺服器）之間的互動方式，其中 `tools/list` 用於列舉可用工具及其 JSON Schema 參數定義，`tools/call` 用於執行指定工具。透過此標準介面，工具層得以與對話模型解耦，同一組工具可同時供多家雲端服務或本機模型使用。Yao 等人提出之 ReAct [12] 將推理與行動交錯進行，使語言模型可依前一步工具之結果決定下一步之呼叫；本系統之代理即依此方式多輪串接影像工具，並以事先撰寫之流程說明（Skill）約束多步驟任務之順序與檢查事項。
 
 然而，讓語言模型自主呼叫工具亦意味著模型可能在未經授權之情況下修改資料、重複嘗試失敗步驟，或藉由其他工具間接繞過管理者停用之功能。因此，本研究於 MCP 伺服器內部加入工具協調守衛與人工核准閘門，將「唯讀」與「寫入」工具明確區分，寫入動作一律暫停等待人員核准，並對停用依賴、重試次數與敏感憑證施以系統層級之強制約束，而非僅依賴系統提示詞之軟性規範。其具體設計詳見第 3.5 節。
+
+## 2.4　開放集辨識與原型式少樣本分類
+
+Snell 等人之原型網路 [13] 以各類別樣本特徵之平均作為類別原型，並以查詢樣本與原型之距離進行分類。本研究沿用「以樣本特徵代表類別」之概念，但完全不進行訓練：直接以預訓練特徵計算各類別之代表特徵，並於實測後改以逐樣本最近鄰（1-NN）比對保留各視角資訊（理由見第 2.5 節與第 5.6.1 節）。Scheirer 等人 [14] 指出，實際應用中之測試資料可能包含訓練時未出現之類別，分類器應能拒絕此類樣本而非強行歸類；本研究即以各類別自身樣本計算之留一法門檻判定「未見」，並將未見零件分群為候選，經人工核准後方成為新類別。
+
+## 2.5　技術選用說明與取捨
+
+本節說明系統主要技術之選用理由。凡涉及效能之比較，數值皆取自本研究之實測檔案（`data/tless/eval_results.json`、`experiments/opt/out/cls_scores.json`、`experiments/opt/out/det_scores.json`），未實測之候選僅作定性說明，不臆測數值。
+
+### 2.5.1　影像特徵：DINOv2 與監督式特徵
+
+表 1 比較兩種 DINOv2 骨幹與計畫書指定之監督式對照 ResNet50 [5]，三者採完全相同之前處理與 1-NN 比對流程（E1／E2）。
+
+**表 1　影像特徵骨幹之選用比較（480 張已知單件）**
+
+| 候選 | 預訓練方式 | 維度 | 1-shot | 3-shot | 5-shot | 24-shot | 單張萃取平均 | 本研究定位 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **DINOv2 ViT-S/14** | 自監督 | 384 | 53.96% | 92.92% | **95.63%** | 97.71% | **12.33 ms** | 預設 |
+| DINOv2 ViT-B/14 | 自監督 | 768 | 54.38% | 94.38% | 95.63% | 97.71% | 36.67 ms | 可切換 |
+| ResNet50 | ImageNet 監督式 | 2048 | 45.83% | 88.33% | 95.42% | 98.13% | 未量測 | 對照基線 |
+
+選用 DINOv2 之理由在於其優勢集中於每類僅 1–3 張樣本之情境（1-shot 領先 ResNet50 約 8 個百分點、3-shot 領先約 4.6 個百分點），而新料號上線初期正屬此情境；5-shot 時兩者僅差 1 張（459 對 458），24-shot 時 ResNet50 反而較高，故本研究不宣稱 DINOv2 全面勝出。預設採 ViT-S/14 而非 ViT-B/14，係因兩者 5-shot 與 24-shot 準確率相同，而 ViT-S/14 之萃取時間約為三分之一、向量維度為一半，較適合 6 GB 顯示卡與 pgvector 儲存；ViT-B/14 則保留為可切換選項（切換時補算 576 筆樣本向量）。
+
+於分類設定比較實驗（前景緊密裁切、1-NN、無測試時增強）中，ViT-S/14、ViT-B/14、ViT-L/14 與 ViT-B/14（含 register）之單件準確率分別為 97.71%、97.71%、98.12% 與 98.33%，場景裁切準確率分別為 70.06%、74.76%、77.59% 與 74.17%。較大骨幹於場景裁切上較佳，但 ViT-L/14 未納入線上管線，其延遲與顯示記憶體亦未量測，故列為未來可評估之選項；且此比較使用全部評測集選型，屬第 5.7 節所揭露之方法選型結果。CLIP 等圖文對比式特徵未納入本研究之實測，故不予比較。
+
+### 2.5.2　零件定位：OWLv2、OWL-ViT 與其他免訓練做法
+
+計畫書原以 OWL-ViT 為預設，並規劃以 MobileSAM 自動遮罩與規模較大之開放詞彙偵測模型作為替代。實測顯示 OWL-ViT 於計畫書原設定（門檻 0.10、啟用包含抑制）下，tune 5 個場景之召回率僅 28.79%，因此本研究於相同之 tune／report 切分上比較五種免訓練定位做法，其中 Grounding DINO（tiny 版本）[15] 與 OWL-ViT 分塊推論為計畫書以外之補充比較。各做法皆以 tune 切分最高 F1 選定門檻與後處理組合，結果如表 2 所示。
+
+**表 2　零件定位做法之選用比較（report 150 張；設定依 tune F1 選定）**
+
+| 做法 | 計畫書規劃 | 門檻 | tune F1 | 召回率 | 精確率 | F1 | FP／張 | 歷史耗時 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **OWLv2（採用）** | 替代做法 | 0.24 | **0.8189** | 63.10% | **80.10%** | **0.7059** | **1.05** | 1106.3 |
+| Grounding DINO（tiny） | 補充比較 | 0.12 | 0.7981 | **64.68%** | 74.60% | 0.6929 | 1.48 | 711.3 |
+| OWL-ViT | 原預設 | 0.04 | 0.6747 | 56.55% | 69.43% | 0.6233 | 1.67 | **103.3** |
+| OWL-ViT 分塊推論 | 補充比較 | 0.04 | 0.6572 | 57.84% | 63.37% | 0.6048 | 2.25 | 481.8 |
+| MobileSAM 自動遮罩 | 替代做法 | 0.95 | 0.2397 | 62.60% | 13.39% | 0.2206 | 27.21 | 7856.1 |
+
+註：除 MobileSAM 自動遮罩啟用包含抑制外，其餘做法之最佳設定均為停用包含抑制、啟用群組大框移除；耗時為歷史偵測器實驗紀錄，不能取代第 5.3.7 節 E8 之完整管線量測。
+
+OWLv2 之 tune F1 最高，且於 report 切分上精確率與 F1 皆為最佳、每張誤報最少，故採為預設。其取捨在於推論時間：OWLv2 為 OWL-ViT 之約 10.7 倍，亦為完整管線中最耗時之階段（E8 平均 1103.7 ms），但整體仍符合每張 2 秒之目標。Grounding DINO 之召回率略高（64.68%）且較快，但精確率較低、每張誤報較多，tune F1 亦較低，依「以 tune 選參、不以 report 選參」之原則未予採用。MobileSAM 自動遮罩召回率接近，但每張約 27 個誤報，不適合作為定位器。OWL-ViT 雖較快，召回率未達計畫書 60% 之目標，僅保留於範例搜尋路徑。
+
+### 2.5.3　系統元件之選用理由與取捨
+
+其餘系統元件之選用理由與取捨整理如表 3。
+
+**表 3　系統元件之選用理由與取捨**
+
+| 項目 | 採用 | 對照方案 | 選用理由（含實測依據） | 取捨與限制 |
+| --- | --- | --- | --- | --- |
+| 遮罩分割 | MobileSAM | 原版 SAM [11] | 以定位框為提示即可取得遮罩；載入後顯示記憶體僅由 591.43 MiB 增至 640.31 MiB（增加 48.88 MiB），遮罩階段平均 131.4 ms | 原版 SAM 未納入實測，無法量化兩者邊界精細度之差距 |
+| 向量儲存 | PostgreSQL 16＋pgvector 0.8.7（HNSW） | 獨立向量資料庫 | 向量與類別、樣本、偵測同庫，可用外鍵 CASCADE 與同一交易維持一致，刪除樣本後即時重算門檻；四個 HNSW 索引支援 1-NN 與聚類 | 未與獨立向量資料庫進行效能比較；本研究規模為 576 筆樣本向量，大規模情境之效能未驗證 |
+| 工具介面 | MCP（JSON-RPC 2.0，8 個工具） | 各家服務之直接 function calling | 同一組工具供雲端（Anthropic、Google）與本機共五個對話模型共用，並以同一份 40 題評測比較；`tools/list` 即時隱藏停用工具，稽核集中寫入 `tool_call` | 套件之 MCP 伺服器無法依資料庫過濾工具且不支援可選型別，須覆寫（OQ-017）；為共用已載入之模型與核准等待，採同程序橋接，避免 stdio 子行程重新載入約 721–742 MiB 之模型（OQ-018） |
+| 對話代理框架 | agent-client-template [16]（固定 commit `86c45dc`） | 自行撰寫代理迴圈 | 內建 MCP、Skill 與多家服務之呼叫介面 | 未上架 PyPI，須以固定 commit 安裝（OQ-003）；Google 端點路徑與向量參數須另行調整（OQ-023、OQ-024） |
+| 後端服務 | FastAPI [17]＋SQLAlchemy＋Alembic | — | 與 PyTorch 同一 Python 3.11 行程；以 SSE 即時推送步驟，並以 `asyncio.Event` 非同步等待人工核准（REC-014） | SSE 長連線曾占滿連線池，須改為短生命週期連線（REC-023） |
+| 前端介面 | React 18 [18]＋Vite＋TypeScript | UI 元件庫 | 六個畫面；以 SVG `viewBox` 疊加偵測框，維持零行內樣式；`tsc` 與 `vite build` 0 錯誤 | 未使用元件庫，樣式須自行維護並依 300 行上限拆檔（OQ-008） |
+| 對話模型 | 雲端模型為預設，本機 Ollama 為對照 | 僅用本機模型 | 本機純 CPU 下 `qwen2.5:7b` 超過 120 秒逾時、`qwen2.5:3b` 需 42.78 秒（OQ-019）；雲端 run 55、56 皆達標 | 雲端受速率限制與服務不可用影響（run 57、58），模型版本更新亦影響重現 |
+| Skill 選用 | NVIDIA `nemotron-3.5-embed-1b`（2048 維） | Google 文字向量 | 兩類真實提問皆正確命中（相似度 0.5126、0.7049） | Google 介面不接受 `input_type` 參數（HTTP 400），列為不可用（OQ-024） |
 
 # 第三章　系統架構、資料庫設計與核心流程
 
@@ -104,9 +167,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ## 3.2　純推論免訓練開放集視覺管線
 
-本系統所有視覺模型皆使用公開預訓練權重，執行期間不進行任何訓練或微調。管線由定位、遮罩、特徵、分類與未見候選聚類五個階段串接而成，各階段所採用之模型與關鍵參數如表 1 所示，所列參數皆取自實際程式碼。
+本系統所有視覺模型皆使用公開預訓練權重，執行期間不進行任何訓練或微調。管線由定位、遮罩、特徵、分類與未見候選聚類五個階段串接而成，各階段所採用之模型與關鍵參數如表 4 所示，所列參數皆取自實際程式碼。
 
-**表 1　純推論視覺管線各階段模型與關鍵參數**
+**表 4　純推論視覺管線各階段模型與關鍵參數**
 
 | 階段 | 模型／方法 | 主要參數（實際程式碼） |
 | --- | --- | --- |
@@ -130,9 +193,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ### 3.3.2　完整 26 張資料表之關聯式綱要
 
-表 2 列出全部 26 張資料表之關聯式綱要。記法說明如下：粗體欄位為主鍵；「欄位→表」表示外鍵參照；（UQ）表示唯一約束；（CK）表示 CHECK 約束。
+表 5 列出全部 26 張資料表之關聯式綱要。記法說明如下：粗體欄位為主鍵；「欄位→表」表示外鍵參照；（UQ）表示唯一約束；（CK）表示 CHECK 約束。
 
-**表 2　完整 26 張資料表之關聯式綱要**
+**表 5　完整 26 張資料表之關聯式綱要**
 
 | 群組 | 資料表 | 關聯式綱要 |
 | --- | --- | --- |
@@ -165,9 +228,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ### 3.3.3　CHECK 約束設計
 
-為確保列舉型欄位與數值範圍之資料完整性，本系統於資料庫層定義 17 個具名 CHECK 約束，如表 3 所示。將業務規則落實於資料庫約束而非僅在應用程式中檢查，可確保任何寫入路徑（包含後台管理 API 與直接之資料庫操作）皆無法寫入不合法之狀態值。
+為確保列舉型欄位與數值範圍之資料完整性，本系統於資料庫層定義 17 個具名 CHECK 約束，如表 6 所示。將業務規則落實於資料庫約束而非僅在應用程式中檢查，可確保任何寫入路徑（包含後台管理 API 與直接之資料庫操作）皆無法寫入不合法之狀態值。
 
-**表 3　CHECK 約束一覽（共 17 個具名約束）**
+**表 6　CHECK 約束一覽（共 17 個具名約束）**
 
 | 資料表 | 約束名稱 | 條件 |
 | --- | --- | --- |
@@ -187,9 +250,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ### 3.3.4　唯一性、HNSW 索引與外鍵刪除動作
 
-表 4 彙整唯一性約束與索引設計。其中 `uq_model_provider_name_kind` 採 `NULLS NOT DISTINCT`，使本機模型（provider 為 NULL）亦不會重複登記；`uq_model_active_kind` 為部分唯一索引，確保每種模型類別同時僅有一個使用中模型；四個 HNSW 索引則支援樣本 1-NN 檢索、相似零件查詢與候選聚類。
+表 7 彙整唯一性約束與索引設計。其中 `uq_model_provider_name_kind` 採 `NULLS NOT DISTINCT`，使本機模型（provider 為 NULL）亦不會重複登記；`uq_model_active_kind` 為部分唯一索引，確保每種模型類別同時僅有一個使用中模型；四個 HNSW 索引則支援樣本 1-NN 檢索、相似零件查詢與候選聚類。
 
-**表 4　唯一性約束與索引設計**
+**表 7　唯一性約束與索引設計**
 
 | 物件 | 定義 | 目的 |
 | --- | --- | --- |
@@ -206,9 +269,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ### 3.3.5　Alembic 版本遷移
 
-資料庫結構以 Alembic 進行版本控管，兩個遷移版本之內容如表 5 所示；`0002_inspection_confirm` 新增之三欄皆允許空值，可完整降版。
+資料庫結構以 Alembic 進行版本控管，兩個遷移版本之內容如表 8 所示；`0002_inspection_confirm` 新增之三欄皆允許空值，可完整降版。
 
-**表 5　Alembic 資料庫版本遷移**
+**表 8　Alembic 資料庫版本遷移**
 
 | 版本 | 內容 |
 | --- | --- |
@@ -263,9 +326,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ### 3.5.2　八個 MCP 工具完整規格
 
-本系統共曝露 6 個唯讀工具與 2 個受控寫入工具，其輸入參數、回傳重點與主要錯誤碼如表 6 所示。所有工具另有三個共通錯誤碼：`tool_disabled`（403，「請前往『助理能做的事』頁面重新啟用該動作」）、`max_retries_exceeded`（429，「請停下來向使用者說明原因，不要再重複嘗試」）與 `internal_error`（500）。
+本系統共曝露 6 個唯讀工具與 2 個受控寫入工具，其輸入參數、回傳重點與主要錯誤碼如表 9 所示。所有工具另有三個共通錯誤碼：`tool_disabled`（403，「請前往『助理能做的事』頁面重新啟用該動作」）、`max_retries_exceeded`（429，「請停下來向使用者說明原因，不要再重複嘗試」）與 `internal_error`（500）。
 
-**表 6　MCP 八個工具完整規格**
+**表 9　MCP 八個工具完整規格**
 
 | 工具（畫面名稱） | 性質 | 輸入參數 | 回傳重點／核准前預檢 | 主要錯誤碼與自動修正提示 |
 | --- | --- | --- | --- | --- |
@@ -340,13 +403,55 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 圖 15 為「模型設定」畫面，可切換本機模型與三家雲端服務；金鑰儲存後以遮罩顯示且不再回傳。每個模型可一鍵評測，顯示「選對動作的比例」「任務完成的比例」「回答所需時間」與五類任務通過情形；下方管理影像特徵模型（小型 ViT-S/14、中型 ViT-B/14）與 Skills 文字比對模型。必須誠實註記的是，此截圖（即本章第十張實機截圖）為階段 9 之 5 題快速評測畫面（80%／80%／5.9 秒，`write` 題未通過），影像特徵卡片上之數值亦為當時舊管線之紀錄；最終成績應以第五章之 40 題零洩題評測與 E1–E8 結果為準。
 
+## 4.5　展示樣本集與展示流程
+
+為使現場展示可重現且結果可預先核對，本研究自 T-LESS 整理 30 張展示樣本，存放於 `data/samples/demo_samples/`，並以 `ANSWER_KEY.md` 記錄每張之正確答案、來源檔與實測相似度。樣本集之組成如表 10 所示。
+
+**表 10　展示樣本集組成（30 張）**
+
+| 組別 | 張數 | 檔名 | 來源 | 預期結果（答案對照表實測） | 展示目的 |
+| --- | --- | --- | --- | --- | --- |
+| 已知類別單件 | 15 | `01`–`15` | 15 個已知物件之單件影像各 1 張 | 分別判為類別 25–34、39、43、45、47、48；1-NN 相似度 0.9368–0.9905 | 已知零件辨識與相似檢索（對應 T1） |
+| 未見類別單件 | 10 | `16`–`25` | 未見物件 18、28、30、2 共 4 組，每組 2–3 個不同視角 | 皆判為未見；最高已知相似度 0.4475–0.8409；同組視角間相似度 0.9242–0.9818 | 未見送審、核准、同類再辨識與候選聚類（對應 T3–T5） |
+| 多零件場景 | 3 | `26`–`28` | 測試場景 2、6、1 各 1 張 | 分別對應工單 W-0002（類別 28、29、30 各 1）、W-0006（類別 29、30、34 各 1，類別 33 共 2）、W-0001（類別 45、48 各 1） | 工單比對、點交人工確認與補登（對應 T2） |
+| 邊界情境 | 2 | `29`–`30` | 評測用超大照片與空白照片 | 2160×1620 照片首次失敗後自動縮小重試；空白照片誠實回報沒有找到零件 | 失敗重試與不臆測（對應 T7、T8） |
+
+未見類別之四組樣本為展示「沒看過、送審、核准、學會」之核心，其細節如表 11 所示。同組之不同視角間相似度皆高於未見候選之聚類門檻 0.80，而與已知類別之最高相似度皆低於同組相似度，可用以展示核准後同類零件即可被辨識。
+
+**表 11　未見類別展示樣本（4 組 10 張）**
+
+| 檔名 | 組別 | T-LESS 物件 | 最高已知相似度 | 同組視角相似度 |
+| --- | --- | --- | --- | --- |
+| `16_unseen_A_view1.png` | A | 18 | 0.8409 | 0.969 |
+| `17_unseen_A_view2.png` | A | 18 | 0.8289 | 0.969 |
+| `18_unseen_A_view3.png` | A | 18 | 0.8109 | 0.969 |
+| `19_unseen_B_view1.png` | B | 28 | 0.5781 | 0.9818 |
+| `20_unseen_B_view2.png` | B | 28 | 0.5904 | 0.9818 |
+| `21_unseen_B_view3.png` | B | 28 | 0.6385 | 0.9818 |
+| `22_unseen_C_view1.png` | C | 30 | 0.4475 | 0.9242 |
+| `23_unseen_C_view2.png` | C | 30 | 0.4522 | 0.9242 |
+| `24_unseen_D_view1.png` | D | 2 | 0.7176 | 0.9673 |
+| `25_unseen_D_view2.png` | D | 2 | 0.7187 | 0.9673 |
+
+展示流程依序如下，每一步驟皆以真實後端執行，步驟面板、相似度與紀錄均讀自資料庫：
+
+1. 上傳 `01`–`15` 任一張並詢問零件類別，系統框出零件並回覆類別編號、相似度與最相近之樣本（同圖 6）。
+2. 上傳 `16_unseen_A_view1.png`，系統判為未見並建立待審候選；使用者尚未表態時，助理僅詢問是否送審，不進行寫入（同圖 8 之候選詢問）。
+3. 使用者要求送審後，`propose_class` 暫停並出現核准卡（同圖 10）；按下「核准建立」後，系統以該零件建立新類別並重算門檻，類別編號由資料庫發放且不重複使用。
+4. 上傳同組之 `17`、`18`，驗證系統已能將同一零件之其他視角辨識為新類別；此一「核准後再辨識」與 T5 之實測（新類別 200 重測判為 known，相似度 0.9818）相同。
+5. 另連續上傳 `19`、`20`，兩張未見零件會歸入同一候選，「新類別核准」畫面顯示「2 張照片被歸成同一群」（同圖 11）。
+6. 上傳 `26`–`28` 並指定工單比對，系統列出各類別之應有與找到數量；現場人員於「檢驗紀錄」確認或更正數量並補登漏檢類別（同圖 13）。
+7. 上傳 `29`、`30`，展示超大照片之自動縮小重試，以及空白照片回報「沒有找到零件」而不臆測。
+
+需說明的是，展示樣本取自 T-LESS 之單件影像與測試場景，其中場景 1 屬 tune 切分、場景 2 與 6 屬 report 切分，故展示結果不構成獨立之測試集評估；場景 6 即第 4.1 節所述類別 33 範例搜尋未命中（OQ-026）之場景，展示時之工單比對結果仍須人工確認。
+
 # 第五章　實驗設計、實測結果分析與討論
 
 ## 5.1　實驗資料切分與硬體環境
 
-實驗資料切分與硬體環境如表 7 所示。單件測試之未見物件以固定亂數種子挑選；場景測試依場景編號嚴格區分 tune 與 report 兩個切分，所有定位與計數之參數僅以 tune 切分選定，report 切分僅用於報告最終數值。
+實驗資料切分與硬體環境如表 12 所示。單件測試之未見物件以固定亂數種子挑選；場景測試依場景編號嚴格區分 tune 與 report 兩個切分，所有定位與計數之參數僅以 tune 切分選定，report 切分僅用於報告最終數值。
 
-**表 7　實驗資料切分與硬體環境**
+**表 12　實驗資料切分與硬體環境**
 
 | 實驗要素 | 設定 |
 | --- | --- |
@@ -358,9 +463,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ## 5.2　計畫書表 7 六大量測目標達成總覽
 
-表 8 彙整計畫書表 7 六大量測目標之最終實測結果。六項目標全數達成，惟目標 3 之達標僅代表已知零件鮮少被誤判為未見，並不保證所有未見零件皆能被檢出；目標 5 之延遲亦不含雲端助理往返時間。
+表 13 彙整計畫書表 7 六大量測目標之最終實測結果。六項目標全數達成，惟目標 3 之達標僅代表已知零件鮮少被誤判為未見，並不保證所有未見零件皆能被檢出；目標 5 之延遲亦不含雲端助理往返時間。
 
-**表 8　計畫書表 7 六大量測目標達成總覽**
+**表 13　計畫書表 7 六大量測目標達成總覽**
 
 | 計畫書表 7 目標 | 最終實測 | 判定 |
 | --- | --- | --- |
@@ -379,9 +484,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ### 5.3.1　E1／E2：少樣本分類
 
-表 9 為 480 張已知單件測試圖在不同樣本數下之分類準確率。單張特徵萃取耗時方面，ViT-S/14 平均 12.33 ms（p95 12.95 ms），ViT-B/14 平均 36.67 ms（p95 37.76 ms）。
+表 14 為 480 張已知單件測試圖在不同樣本數下之分類準確率。單張特徵萃取耗時方面，ViT-S/14 平均 12.33 ms（p95 12.95 ms），ViT-B/14 平均 36.67 ms（p95 37.76 ms）。
 
-**表 9　E1／E2 少樣本分類準確率（480 張已知單件）**
+**表 14　E1／E2 少樣本分類準確率（480 張已知單件）**
 
 | 模型 | 1-shot | 3-shot | 5-shot | 10-shot | 24-shot |
 | --- | --- | --- | --- | --- | --- |
@@ -397,9 +502,9 @@ Model Context Protocol（MCP）[7] 為一項開放協定，以 JSON-RPC 2.0 訊�
 
 ### 5.3.3　E4：未見零件偵測與門檻消融
 
-表 10 為 120 張未見與 480 張已知單件之判定分布，並比較 margin_threshold 為 0.0（預設）與 0.05（對照）之差異。
+表 15 為 120 張未見與 480 張已知單件之判定分布，並比較 margin_threshold 為 0.0（預設）與 0.05（對照）之差異。
 
-**表 10　E4 未見零件偵測與 margin 門檻消融**
+**表 15　E4 未見零件偵測與 margin 門檻消融**
 
 | 模型 | margin_threshold | 已知：正確／錯類／不確定／未見 | 未見：known／uncertain／unseen | 已知誤判未見 | 未見直接檢出 |
 | --- | --- | --- | --- | --- | --- |
@@ -412,9 +517,9 @@ ViT-S/14 之「未見或不確定」比例為 55.83%（67/120），ViT-B/14 為 
 
 ### 5.3.4　E5：三種定位做法對照
 
-表 11 比較三種定位做法於 report 150 張場景之表現。三種方法皆依 tune 切分最高 F1 選定設定，未以 report 切分選參；其中 OWLv2 停用包含抑制並移除群組大框之 tune F1 為 0.8189，高於另一組合之 0.8096。
+表 16 比較計畫書所列三種定位做法於 report 150 張場景之表現（另兩種補充比較之做法見第 2.5 節表 2）。三種方法皆依 tune 切分最高 F1 選定設定，未以 report 切分選參；其中 OWLv2 停用包含抑制並移除群組大框之 tune F1 為 0.8189，高於另一組合之 0.8096。
 
-**表 11　E5 三種定位做法對照（report 150 張）**
+**表 16　E5 三種定位做法對照（report 150 張）**
 
 | 方法 | 門檻 | 包含抑制／群組移除 | 召回率 | 精確率 | F1 | FP／張 | tune F1 | 歷史耗時 ms | 歷史顯示記憶體 MiB |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -426,9 +531,9 @@ ViT-S/14 之「未見或不確定」比例為 55.83%（67/120），ViT-B/14 為 
 
 ### 5.3.5　E6：二階段範例計數
 
-表 12 比較範例計數之一階段（門檻 0.6）與二階段（確認門檻 0.75）做法。二階段確認幾乎消除過度計數，但少算情形隨之增加，因此範例搜尋一律提示「可能有遺漏，請現場人工複核」。
+表 17 比較範例計數之一階段（門檻 0.6）與二階段（確認門檻 0.75）做法。二階段確認幾乎消除過度計數，但少算情形隨之增加，因此範例搜尋一律提示「可能有遺漏，請現場人工複核」。
 
-**表 12　E6 二階段範例計數結果**
+**表 17　E6 二階段範例計數結果**
 
 | 資料集切分 | 一階段（門檻 0.6）精確計數率 | 二階段（確認門檻 0.75）精確計數率 | 平均多算 | 平均少算 |
 | --- | --- | --- | --- | --- |
@@ -441,9 +546,9 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 
 ### 5.3.7　E8：推論延遲與顯示記憶體
 
-表 13 為已載入模型後影像管線各階段之延遲量測。
+表 18 為已載入模型後影像管線各階段之延遲量測。
 
-**表 13　E8 影像管線各階段推論延遲**
+**表 18　E8 影像管線各階段推論延遲**
 
 | 階段 | 平均（ms） | p95（ms） |
 | --- | --- | --- |
@@ -457,9 +562,9 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 
 ## 5.4　零洩題 SPEC A01–A40 五模型對話代理評測
 
-題庫 `backend/eval/tasks/default_tasks.json` 共 40 題，涵蓋 single、multi、write、refuse、recover 五類各 8 題，全部以 `with_skills=True` 執行，寫入工具於評測模式一律自動拒絕。五個受測模型之結果如表 14 所示，五類欄位為「工具選對數／完成數」，各以 8 題為母數。
+題庫 `backend/eval/tasks/default_tasks.json` 共 40 題，涵蓋 single、multi、write、refuse、recover 五類各 8 題，全部以 `with_skills=True` 執行，寫入工具於評測模式一律自動拒絕。五個受測模型之結果如表 19 所示，五類欄位為「工具選對數／完成數」，各以 8 題為母數。
 
-**表 14　零洩題 40 題五模型對話代理評測結果**
+**表 19　零洩題 40 題五模型對話代理評測結果**
 
 | 模型 | run_id | 工具選對 | 任務完成 | 平均秒 | single | multi | write | refuse | recover | 判定 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -479,9 +584,9 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 
 在自動化測試方面，`docs/evidence/stage-final-pytest.txt` 記錄之結果為 302 passed、13 warnings、耗時 104.92 秒；測試前後 26 表列數快照逐位元相同（`FINAL_DB_SNAPSHOT_IDENTICAL`），此僅證明各表列數一致，不保證所有欄位內容未變。
 
-在瀏覽器端對端驗收方面，本研究以 `backend/scripts/verify_stage10_part1.py` 與 `verify_stage10_part2.py` 進行實機驗收，T1–T21 全部通過（既有執行回報 Part 1 共 535 次、Part 2 共 131 次 API 呼叫），各情境如表 15 所示。
+在瀏覽器端對端驗收方面，本研究以 `backend/scripts/verify_stage10_part1.py` 與 `verify_stage10_part2.py` 進行實機驗收，T1–T21 全部通過（既有執行回報 Part 1 共 535 次、Part 2 共 131 次 API 呼叫），各情境如表 20 所示。
 
-**表 15　瀏覽器端對端驗收情境 T1–T21**
+**表 20　瀏覽器端對端驗收情境 T1–T21**
 
 | 編號 | 情境摘要 | 編號 | 情境摘要 |
 | --- | --- | --- | --- |
@@ -499,11 +604,27 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 
 此外，Stage 11 以 `verify_stage11_ui.py` 驗收點交人工確認、備註回填與重新整理後之資料保留性，以及樣本少於 3 張之提示。乾淨啟動時，`/api/health` 回傳 `{"status":"ok","db_connected":true,"class_count":24,"pending_candidates":0}`（既有驗收回報 30 秒就緒，係已有資料與權重之環境）。
 
+計畫書「系統流程測試」列出九項須實際執行並附日誌佐證之測試。表 21 將其逐項對應至瀏覽器端對端情境、`stage-final-pytest.txt` 中之自動化測試函式與實測結果；端對端情境之日誌節錄見 `docs/evidence/stage-10-r4-app.log`（2,487 行，例如 T2 之請求編號 `dc01770e`、T7 之 `df57aba9`、T16 之 `97c01d60`），逐條 SQL 查詢與日誌對照見 `docs/test-report.md` 第 11 節。
+
+**表 21　計畫書九項系統流程測試之對照**
+
+| 計畫書流程測試 | 端對端情境 | 自動化測試（皆為 302 passed 之一部分） | 實測結果 |
+| --- | --- | --- | --- |
+| 1. 已知零件之辨識 | T1 | `test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot` | 判為類別 48，相似度約 96%，並列出相似樣本（圖 6） |
+| 2. 未見零件之候選與核准 | T3、T4、T6、T17 | `test_stage7_candidates.py::test_stage7_approve_merge_reject_and_approval_sync` | 送審即暫停並出現核准卡（圖 10）；按「不建立」不新增類別；與既有類別過於相似者被擋下（T17） |
+| 3. 核准後再次辨識 | T5 | `test_stage10_delete.py::test_t18_dataset_source_file_preserved_and_identical_loo_cap`（門檻上限 0.90） | 新類別 200 以相鄰視角重測判為 known，相似度 0.9818 |
+| 4. 工具停用後之行為 | T10 | `test_stage8_tools_skills.py::test_stage8_tools_list_toggle_and_mcp_enforcement`、`test_stage10_delete.py::test_t10_disabled_expected_list_cannot_be_bypassed_via_classify_parts`、`test_stage11_proposal.py::test_report_mcp_disabled_unit` | 停用工具自清單隱藏且呼叫被拒；辨識與報表工具無法間接讀取工單 |
+| 5. 修改資料之工具於核准前不寫入 | T4、T6 | `test_stage5_mcp_approval.py::test_write_tool_approval_approve_reject_and_timeout`、`test_stage6_chat.py::test_stage6_sse_bus_and_http_approval_unblocks_write_tool`、`test_stage9_models_eval.py::test_auto_reject_write_for_eval` | 寫入前先建立 held 與 pending 紀錄；拒絕或逾時記為 denied 且不寫入；評測模式自動拒絕 |
+| 6. 工具失敗後之重試 | T7、T8、T9 | `test_stage5_mcp.py::test_all_nine_failure_cases_and_downscale_retry`、`test_stage5_mcp_approval.py::test_disabled_tool_retry_cap_and_redaction` | 2160×1620 照片縮小後重試成功；空白圖與不存在工單回報白話原因；同一步驟第 4 次回傳 `max_retries_exceeded` |
+| 7. 對話模型之切換 | T13、T14 | `test_stage9_models_eval.py::test_live_providers_keys_listing_delete_guard_and_eval_empty` | 切換模型並評測後可繼續對話；重啟服務後模型設定保留 |
+| 8. 樣本與對話之刪除 | T18、T19、T20 | `test_stage10_delete.py::test_t18_delete_sample_removes_all_vectors_and_recomputes_075`、`test_t19_delete_last_sample_refused`、`test_stage6_chat.py::test_stage6_image_upload_and_conversation_delete_preserves_audit` | 刪除樣本後清除兩組向量並重算門檻；最後一張回傳 409；刪除對話後檢驗、候選與工具紀錄保留 |
+| 9. 金鑰不外洩 | T11、T12、T21 | `test_stage1_env.py::test_applog_format_secret_redaction_and_traceback`、`test_stage9_models_eval.py::test_missing_encryption_key_refuses_save`、`test_stage10_delete.py::test_t20_t21_and_delete_not_exposed_to_mcp` | 金鑰以 Fernet 加密且不回傳；錯誤金鑰不覆寫既有金鑰；使用中金鑰禁止移除；階段 9、10 日誌機密掃描結果皆為 `SECRET_LEAKS=[]` |
+
 ## 5.6　專題創新性、實務價值與評分維度對應分析
 
-表 16 將本專題之主要貢獻對應至評分維度，以下各小節分別說明。
+表 22 將本專題之主要貢獻對應至評分維度，以下各小節分別說明。
 
-**表 16　專題貢獻與評分維度對應**
+**表 22　專題貢獻與評分維度對應**
 
 | 評分維度 | 本專題對應內容 | 佐證 |
 | --- | --- | --- |
@@ -542,6 +663,18 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 6. 評測粒度與評分器版本。A03、A11、A15 之檢查條件為空，評分偏寬；評分器之錯誤狀態守衛係於五模型評測後（22:32）補上，當時版本未封存（已核實 run 55、56 皆 0 次模型錯誤，不受影響）。後續應隨每次評測記錄題庫與評分器之 SHA-256。
 7. 證據溯源。`stage-10-r4-pytest.txt` 原 r4 之 102 passed 已於 WP3 重跑時被覆寫為 287 passed；最新全套結果另存於 `stage-final-pytest.txt`（302 passed），本研究不以現檔追認歷史結果。
 
+除上述於實作過程中發現之限制外，計畫書第伍章另預先列出五項效度威脅。表 23 逐項說明其於本研究之實際情形與處理方式。
+
+**表 23　計畫書效度威脅之實際情形與處理**
+
+| 計畫書效度威脅 | 實際情形 | 處理方式與對結論之影響 |
+| --- | --- | --- |
+| T-LESS 為實驗室環境，背景與光源不同於產線 | 未以任何真實產線照片驗證；單件測試圖與樣本同屬轉盤拍攝序列，視角差中位數約 15° | 單件分數僅代表同分布近鄰視角之表現，不外推至產線；列為第 6.2 節未來方向 2 |
+| 工單由標註產生，未涵蓋料號對應 | 20 張工單（W-0001–W-0020，共 82 筆品項）皆由 `scene_gt.json` 統計，並納入遮擋實例（OQ-011）；類別僅以編號表示 | 工單比對（E7）反映的是「標註上存在之零件」，含嚴重遮擋者，故 40.67% 偏向保守；料號對應不在本研究範圍 |
+| 保留之未見零件僅 6 種 | 6 種中之 28、30 係依規則挑選與其餘類別最不相似者（最高相似度 0.692191、0.728704，OQ-010） | 未見直接檢出率 51.67% 可能受所選零件影響，且可能偏樂觀；不以 0.83% 之已知誤判率隱藏漏檢 |
+| 助理評測題目由作者撰寫，題數有限 | 40 題、五類各 8 題；題目已移除會洩漏工具選擇與答案之提示，但 A03、A11、A15 之檢查條件為空 | 工具選對率與完成率僅代表此題庫；評分偏寬之題目已於第 5.7 節第 6 點揭露 |
+| 雲端語言模型版本更新影響重現 | 實測模型代號與時間均已記錄（2026-12-03 22:10:58–22:29:25，UTC+08:00）；run 57、58 受速率限制與服務不可用影響 | 保留原始分數與日誌；評分器當時版本未封存，後續應隨每次評測記錄題庫與評分器之 SHA-256 |
+
 # 第六章　結論與未來展望
 
 ## 6.1　研究結論
@@ -549,6 +682,8 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 本研究證明，在完全不訓練之前提下，以「OWLv2 高召回定位、MobileSAM 前景緊密裁切、DINOv2 1-NN 逐樣本比對與 LOO 自適應門檻」所構成之純推論管線，即可在無紋理工業零件上達成計畫書表 7 全部六項量測目標，並在單張 6 GB 消費級顯示卡上以每張約 1.3 秒完成推論。MCP 工具協定使多家雲端與本機對話模型得以熱切換，兩個雲端模型於零洩題 40 題評測中皆達標；四大治理機制則確保寫入必經人工核准、停用功能無法被繞過、失敗重試有上限且金鑰零外洩。
 
 對於密集遮擋場景工單比對正確率僅 40.67% 之現實限制，本系統不以美化指標迴避，而是以人工確認、漏檢補登與時間戳紀錄形成可稽核之人機協作點交流程。此一設計顯示，在視覺辨識尚無法完全取代人工判斷之工業情境中，以系統負責高召回候選與不確定性標示、由人員負責最終判定之分工，是兼顧效率與責任歸屬之可行路徑。
+
+計畫書所列九項流程測試與五項效度威脅亦已逐項對照至本文章節與證據（第五章），未達成或與規劃不同之處皆明列其理由。
 
 ## 6.2　未來研究與產線延伸方向
 
@@ -558,6 +693,7 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 2. 以真實產線照片（不同視角、光源與遮擋）重新評估，並研究定位靈敏度分級（方案 B 有界靈敏度檔位，尚未實作與驗證）。
 3. 以現場人工確認數量（`confirmed_counts`）作為回饋，量化「系統初判」與「人工更正」之差異，進而引導樣本補充。
 4. 為評測題庫與評分器建立版本雜湊封存，並為本機 GPU 推論之對話模型補測延遲。
+5. 以獨立之保留資料評估較大之 DINOv2 骨幹（如 ViT-L/14）於場景裁切之效益，並量測其延遲與顯示記憶體，以決定是否納入線上管線。
 
 # 參考文獻
 
@@ -579,13 +715,31 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 
 [9] pgvector. (n.d.). *pgvector: Open-source vector similarity search for Postgres*. Retrieved December 3, 2026, from https://github.com/pgvector/pgvector
 
+[10] Minderer, M., Gritsenko, A., Stone, A., Neumann, M., Weissenborn, D., Dosovitskiy, A., et al. (2022). Simple open-vocabulary object detection with vision transformers. In *Proceedings of the European Conference on Computer Vision (ECCV)*.
+
+[11] Kirillov, A., Mintun, E., Ravi, N., Mao, H., Rolland, C., Gustafson, L., et al. (2023). Segment anything. In *Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)* (pp. 4015–4026).
+
+[12] Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., & Cao, Y. (2023). ReAct: Synergizing reasoning and acting in language models. In *Proceedings of the International Conference on Learning Representations (ICLR)*.
+
+[13] Snell, J., Swersky, K., & Zemel, R. (2017). Prototypical networks for few-shot learning. In *Advances in Neural Information Processing Systems 30 (NeurIPS 2017)*.
+
+[14] Scheirer, W. J., de Rezende Rocha, A., Sapkota, A., & Boult, T. E. (2013). Toward open set recognition. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, 35(7), 1757–1772.
+
+[15] Liu, S., Zeng, Z., Ren, T., Li, F., Zhang, H., Yang, J., et al. (2024). Grounding DINO: Marrying DINO with grounded pre-training for open-set object detection. In *Proceedings of the European Conference on Computer Vision (ECCV)*.
+
+[16] agent-client-template. (n.d.). *agent-client-template* [Source code]. Retrieved December 5, 2026, from https://github.com/Disesfgewu/agent-client-template
+
+[17] FastAPI. (n.d.). *FastAPI documentation*. Retrieved December 5, 2026, from https://fastapi.tiangolo.com/
+
+[18] React. (n.d.). *React documentation*. Retrieved December 5, 2026, from https://react.dev/
+
 # 附錄
 
 ## 附錄一　證據檔案與程式碼對照索引
 
-本論文所引用之全部實測數值皆可追溯至表 17 所列之證據檔案；主要功能之實作位置則如表 18 所示。
+本論文所引用之全部實測數值皆可追溯至表 24 所列之證據檔案；主要功能之實作位置則如表 25 所示。
 
-**表 17　主要證據檔案索引**
+**表 24　主要證據檔案索引**
 
 | 檔案 | 內容 |
 | --- | --- |
@@ -597,8 +751,10 @@ report 150 張之工單結果正確率為 40.67%（61/150），預測分布為�
 | `docs/evidence/stage-10-r4-app.log` | T1–T21 端對端驗收日誌（2,487 行） |
 | `docs/evidence/screenshots/` | 實機截圖 |
 | `docs/summary.md`、`docs/test-report.md` | 最終總結與完整測試報告（第 11 節為最終驗收） |
+| `docs/record.md`、`docs/open-questions.md` | 開發問題紀錄 REC-001–029 與規格差異紀錄 OQ-001–026 |
+| `data/samples/demo_samples/ANSWER_KEY.md` | 30 張展示樣本之正確答案與實測相似度（第 4.5 節） |
 
-**表 18　主要功能之程式碼對照**
+**表 25　主要功能之程式碼對照**
 
 | 主題 | 檔案 |
 | --- | --- |

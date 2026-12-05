@@ -45,9 +45,10 @@ FIG_MAX_W_CM = 15.2
 FIG_MAX_H_CM = 18.5
 TABLE_WIDTH_CM = 15.4  # 版心寬 21.0 − 3.0 − 2.54 = 15.46 cm
 
+# 浮水印與來源標記字樣（開發工具名稱僅允許出現在「AI 協作開發紀錄」章節之敘述中）
 BANNED_TERMS = (
-    "\x41rchify", "tt-a1i", "Gener\x61ted by", "gener\x61ted by", "\x41I 生成", "Cl\x61ude Code", "C\x6fdex",
-    "\x41ntigravity", "\x4fpus", "\u5927\u6a21\u578b", "\u4eba\u5de5\u667a\u80fd", "python-docx",
+    "\x41rchify", "tt-a1i", "Gener\x61ted by", "gener\x61ted by", "\x41I 生成",
+    "\u5927\u6a21\u578b", "\u4eba\u5de5\u667a\u80fd", "python-docx",
 )
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"

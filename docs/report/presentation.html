@@ -35,7 +35,7 @@ a{color:inherit}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;white-space:nowrap}
 .brand-dot{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#0891B2,#2563EB);display:grid;place-items:center;color:#fff;font-size:14px}
 .chapters{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:nowrap;overflow:hidden}
-.chip{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 14px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;transition:.2s}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;transition:.2s}
 .chip:hover{border-color:var(--cyan);color:var(--cyan)}
 .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
 html[data-theme="dark"] .chip.on{background:var(--cyan);border-color:var(--cyan);color:#06202A}
@@ -252,6 +252,76 @@ table.mt tr.row.on td{background:var(--cyan-l);border-color:var(--cyan)}
 .endcard{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:22px 26px}
 .endcard h3{margin:0 0 10px;font-size:26px}
 .endcard ol{margin:0;padding-left:26px;font-size:20px;line-height:1.65;color:#E8EEF8}
+
+/* ---------- 新增：技術選用／樣本集／開發歷程／計畫書對照 ---------- */
+.ct{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:16px}
+.ct th{font-size:14px;color:var(--muted);font-weight:800;padding:2px 10px;text-align:left;white-space:nowrap}
+.ct td{background:var(--card2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px;vertical-align:middle}
+.ct td:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px;font-weight:800;color:var(--ink)}
+.ct td:last-child{border-right:1px solid var(--line);border-radius:0 10px 10px 0}
+.ct tr.pick td{background:var(--cyan-l);border-color:var(--cyan)}
+.ct .m{font-family:var(--mono);font-weight:700}
+.cmp{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;height:100%}
+.bars2{display:flex;flex-direction:column;gap:12px}
+.bars2 .r{display:grid;grid-template-columns:190px 1fr 92px;gap:12px;align-items:center;font-size:16px;font-weight:700}
+.bars2 .tr{height:30px;background:var(--line);border-radius:8px;position:relative;overflow:hidden}
+.bars2 .fl{position:absolute;left:0;top:0;bottom:0;border-radius:8px;transition:width .5s ease}
+.bars2 .v{font-family:var(--mono);font-weight:800;font-size:18px;text-align:right}
+.why{display:flex;flex-direction:column;gap:10px;font-size:16.5px;line-height:1.55}
+.why div{background:var(--card);border-radius:12px;padding:12px 16px;border-left:5px solid var(--cyan)}
+.why b{color:var(--ink)}
+.gall{display:grid;grid-template-columns:1fr 360px;gap:18px;height:100%}
+.ggrid{display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:1fr;gap:8px;min-height:0;align-content:stretch}
+.gt{--gc:var(--line);position:relative;display:flex;flex-direction:column;min-height:0;border:2.5px solid var(--gc);border-radius:10px;overflow:hidden;background:#fff;cursor:zoom-in;transition:opacity .2s,transform .15s}
+.gt:hover{transform:scale(1.04);z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.gt img{flex:1;min-height:0;width:100%;object-fit:contain;background:#fff}
+.gt .gl{display:flex;justify-content:space-between;gap:4px;padding:3px 6px;background:var(--slide);font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden}
+.gt .gl .no{font-family:var(--mono);color:var(--gc)}
+.gt.dim{opacity:.18}
+.gall.noans .ans{visibility:hidden}
+.gside{display:flex;flex-direction:column;gap:12px;min-height:0}
+.gmix{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gmix div{border-radius:10px;padding:8px 4px;text-align:center;font-size:13px;font-weight:700}
+.gmix b{display:block;font-size:26px;font-family:var(--mono)}
+.gflow{margin:0;padding-left:22px;font-size:15px;line-height:1.5}
+.gflow li{margin-bottom:4px}
+.dcols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;height:100%}
+.dcol{display:flex;flex-direction:column;gap:10px;min-height:0}
+.dk{border:1.5px solid var(--line);background:var(--card2);border-radius:14px;overflow:hidden;flex:none}
+.dk>button{width:100%;border:0;background:transparent;color:var(--ink);text-align:left;padding:11px 14px;display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;font-size:17px;font-weight:800;line-height:1.3}
+.dk .dn{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:15px;font-family:var(--mono)}
+.dk .db{display:none;padding:0 14px 12px 58px;font-size:15px;line-height:1.5}
+.dk .db p{margin:5px 0 0}.dk .db b{color:var(--muted);font-size:13px;margin-right:6px}
+.dk.open{border-color:var(--cyan);box-shadow:0 0 0 3px var(--cyan-l)}
+.dk.open .db{display:block}
+.rv{display:grid;grid-template-columns:600px 1fr;gap:22px;height:100%}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.role{border-radius:12px;padding:10px 14px;font-size:14.5px;line-height:1.45;background:var(--card)}
+.role b{display:block;font-size:13px;color:var(--muted)}
+.role span{font-weight:800;color:var(--ink);font-size:17px}
+.loop{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 10px}
+.loop button{border:2px solid var(--line);background:var(--card2);border-radius:12px;padding:10px 6px;font-size:15.5px;font-weight:800;color:var(--ink);position:relative}
+.loop button:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:18px}
+.loop button.on{border-color:var(--cyan);background:var(--cyan-l)}
+.ldesc{border-radius:12px;padding:12px 16px;background:var(--cyan-l);font-size:15.5px;line-height:1.55;min-height:96px}
+.kp4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.kp4 div{background:var(--card);border-radius:12px;padding:8px 12px;font-size:13.5px;color:var(--muted);font-weight:700}
+.kp4 b{display:block;font-size:30px;color:var(--ink);font-family:var(--mono)}
+.rvt{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:15.5px}
+.rvt th{font-size:13.5px;color:var(--muted);text-align:left;padding:0 8px;font-weight:800}
+.rvt td{background:var(--card2);padding:7px 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rvt td:first-child{border-left:1px solid var(--line);border-radius:8px 0 0 8px;font-weight:800;color:var(--ink)}
+.rvt td:last-child{border-right:1px solid var(--line);border-radius:0 8px 8px 0}
+.rc{display:inline-grid;place-items:center;min-width:28px;height:26px;padding:0 6px;border-radius:7px;font-family:var(--mono);font-weight:800;font-size:14px;margin-right:3px}
+.rc.f{background:var(--rose-l);color:var(--rose)}.rc.p{background:var(--teal-l);color:var(--teal)}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;align-content:start}
+.pc{background:var(--card2);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;text-align:left;color:var(--text);display:flex;flex-direction:column;gap:6px;font-size:15.5px;line-height:1.5}
+.pc .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:18.5px;font-weight:800;color:var(--ink)}
+.pc .pk{font-size:13px;font-weight:800;color:var(--muted)}
+.pc .pm{display:none;font-family:var(--mono);font-size:12.5px;color:var(--muted);line-height:1.45;word-break:break-all}
+.pc.open{border-color:var(--cyan);box-shadow:0 0 0 3px var(--cyan-l)}
+.pc.open .pm{display:block}
+button.pc{cursor:pointer}button.pc:hover{border-color:var(--cyan)}
 </style>
 </head>
 <body>
@@ -346,6 +416,48 @@ table.mt tr.row.on td{background:var(--cyan-l);border-color:var(--cyan)}
   </div>
 </section>
 
+<!-- 新 技術選用 -->
+<section class="slide" data-ch="arch" data-title="技術選用與取捨">
+  <div class="sh"><div><div class="kicker">02 技術選用｜切換頁籤比較實測</div><h2>為何選 DINOv2、OWLv2、MobileSAM、pgvector 與 MCP</h2></div>
+    <div class="seg" id="tsSeg"><button class="on" data-p="0">影像特徵</button><button data-p="1">零件定位</button><button data-p="2">系統元件</button></div></div>
+  <div class="tabs-body" id="tsBody">
+    <div class="tpanel on"><div class="cmp">
+      <div class="card"><div class="ttl" style="font-size:16px;font-weight:800;color:var(--muted)">480 張已知單件，相同前處理與 1-NN 比對（E1／E2）｜點選樣本數</div>
+        <div class="seg" id="bbSeg" style="margin:12px 0 16px"><button data-k="0">1-shot</button><button data-k="1">3-shot</button><button class="on" data-k="2">5-shot</button><button data-k="3">24-shot</button></div>
+        <div class="bars2" id="bbBars"></div>
+        <div class="note" style="margin-top:14px">單張萃取：ViT-S/14 12.33 ms、ViT-B/14 36.67 ms；ResNet50 未量測。來源：data/tless/eval_results.json</div></div>
+      <div class="why">
+        <div><b>少樣本才是關鍵情境</b>　1-shot 領先 ResNet50 約 8 個百分點、3-shot 約 4.6 個百分點；新料號上線初期正屬此情境。</div>
+        <div><b>不宣稱全面勝出</b>　5-shot 僅差 1 張（459 對 458），24-shot 時 ResNet50 反而較高（98.13%）。</div>
+        <div><b>預設 ViT-S/14</b>　與 ViT-B/14 之 5／24-shot 準確率相同，但萃取時間約三分之一、維度減半，較適合 6 GB 顯示卡與 pgvector。</div>
+        <div style="border-left-color:var(--amber)"><b>未來選項</b>　ViT-L/14 單件 98.12%、場景裁切 77.59%，但未納入線上管線，延遲與記憶體未量測。</div>
+      </div></div></div>
+    <div class="tpanel"><div class="cmp" style="grid-template-columns:1.45fr 1fr">
+      <div class="card" style="padding:14px 18px"><table class="ct"><thead><tr><th>做法（report 150 張）</th><th>tune F1</th><th>召回</th><th>精確</th><th>F1</th><th>FP／張</th><th>ms</th></tr></thead><tbody>
+        <tr class="pick"><td>OWLv2（採用）</td><td class="m">0.8189</td><td class="m">63.10%</td><td class="m">80.10%</td><td class="m">0.7059</td><td class="m">1.05</td><td class="m">1106.3</td></tr>
+        <tr><td>Grounding DINO（tiny）</td><td class="m">0.7981</td><td class="m">64.68%</td><td class="m">74.60%</td><td class="m">0.6929</td><td class="m">1.48</td><td class="m">711.3</td></tr>
+        <tr><td>OWL-ViT（原預設）</td><td class="m">0.6747</td><td class="m">56.55%</td><td class="m">69.43%</td><td class="m">0.6233</td><td class="m">1.67</td><td class="m">103.3</td></tr>
+        <tr><td>OWL-ViT 分塊推論</td><td class="m">0.6572</td><td class="m">57.84%</td><td class="m">63.37%</td><td class="m">0.6048</td><td class="m">2.25</td><td class="m">481.8</td></tr>
+        <tr><td>MobileSAM 自動遮罩</td><td class="m">0.2397</td><td class="m">62.60%</td><td class="m">13.39%</td><td class="m">0.2206</td><td class="m">27.21</td><td class="m">7856.1</td></tr>
+      </tbody></table><div class="note" style="margin-top:6px">設定一律依 tune 切分 F1 選定，不以 report 選參；來源 experiments/opt/out/det_scores.json</div></div>
+      <div class="why">
+        <div><b>OWLv2 全面最穩</b>　tune F1 最高，report 精確率與 F1 最佳、每張誤報最少。</div>
+        <div><b>取捨：速度</b>　約為 OWL-ViT 之 10.7 倍耗時，仍符合每張 2 秒目標（E8 1.285 秒）。</div>
+        <div><b>Grounding DINO</b>　召回略高且較快，但精確率低、tune F1 較低，依選參原則不採用。</div>
+        <div style="border-left-color:var(--amber)"><b>原預設 OWL-ViT</b>　計畫書門檻 0.10 召回僅 28.79%，僅保留於範例搜尋路徑。</div>
+      </div></div></div>
+    <div class="tpanel"><div class="card" style="flex:1;padding:12px 18px;overflow:hidden"><table class="ct" style="font-size:15px"><thead><tr><th>項目</th><th>採用</th><th>對照方案</th><th>選用理由（實測依據）</th><th>取捨與限制</th></tr></thead><tbody>
+      <tr><td>遮罩分割</td><td>MobileSAM</td><td>原版 SAM</td><td>以定位框為提示；載入只增加 48.88 MiB，平均 131.4 ms</td><td>原版 SAM 未實測</td></tr>
+      <tr><td>向量儲存</td><td>PostgreSQL 16＋pgvector（HNSW）</td><td>獨立向量資料庫</td><td>向量與類別同庫，外鍵 CASCADE 與交易一致；刪樣本即重算門檻</td><td>576 筆規模，大規模效能未驗證</td></tr>
+      <tr><td>工具介面</td><td>MCP（JSON-RPC 2.0，8 工具）</td><td>各家 function calling</td><td>五個對話模型共用同一組工具與 40 題評測；tools/list 即時隱藏停用工具</td><td>須覆寫套件以依資料庫過濾（OQ-017）</td></tr>
+      <tr><td>後端</td><td>FastAPI＋SQLAlchemy＋Alembic</td><td>—</td><td>與 PyTorch 同一行程；SSE 推送步驟、非同步等待核准</td><td>SSE 長連線曾占滿連線池（REC-023）</td></tr>
+      <tr><td>前端</td><td>React 18＋Vite＋TypeScript</td><td>UI 元件庫</td><td>六個畫面、SVG 疊加偵測框、零行內樣式</td><td>樣式須自行維護</td></tr>
+      <tr><td>對話模型</td><td>雲端為預設、本機 Ollama 對照</td><td>僅本機</td><td>本機 CPU：qwen2.5:7b 逾時、3b 需 42.78 秒；雲端 run 55、56 達標</td><td>受 429／503 影響</td></tr>
+      <tr><td>Skill 選用</td><td>nemotron-3.5-embed-1b</td><td>Google 文字向量</td><td>兩類真實提問皆命中（0.5126、0.7049）</td><td>Google 介面回 HTTP 400（OQ-024）</td></tr>
+    </tbody></table></div></div>
+  </div>
+</section>
+
 <!-- 5 ER -->
 <section class="slide tight" data-ch="db" data-title="資料庫 ER 模型（互動）" data-poster="figures/er-diagram.png">
   <div class="sh"><div><div class="kicker">03 資料庫｜互動式 ER 模型</div><h2>PostgreSQL 16＋pgvector：26 張資料表</h2></div>
@@ -388,6 +500,37 @@ table.mt tr.row.on td{background:var(--cyan-l);border-color:var(--cyan)}
 <section class="slide demo" data-ch="demo" data-title="實機展示 3：核准卡／核准管理" data-demo="2"></section>
 <section class="slide demo" data-ch="demo" data-title="實機展示 4：點交確認／樣本提醒" data-demo="3"></section>
 <section class="slide demo" data-ch="demo" data-title="實機展示 5：工具開關／模型評測" data-demo="4"></section>
+
+<!-- 新 展示樣本集 -->
+<section class="slide" data-ch="demo" data-title="展示樣本集（30 張）">
+  <div class="sh"><div><div class="kicker">05 展示｜篩選、隱藏答案、點擊放大</div><h2>30 張展示樣本：已知、4 組未見類別、場景與邊界</h2></div>
+    <div style="display:flex;gap:10px;align-items:center"><div class="seg" id="gSeg"><button class="on" data-f="all">全部 30</button><button data-f="known">已知 15</button><button data-f="unseen">未見 10</button><button data-f="scene">場景／邊界 5</button></div>
+    <button class="btn ghost" id="gAns" type="button">隱藏答案</button></div></div>
+  <div class="sb"><div class="gall" id="gall">
+    <div class="ggrid" id="gGrid"></div>
+    <div class="gside">
+      <div class="gmix">
+        <div style="background:var(--blue-l);color:var(--blue)"><b>15</b>已知單件</div>
+        <div style="background:var(--violet-l);color:var(--violet)"><b>10</b>未見 A–D</div>
+        <div style="background:var(--teal-l);color:var(--teal)"><b>3</b>多零件場景</div>
+        <div style="background:var(--amber-l);color:var(--amber)"><b>2</b>邊界情境</div>
+      </div>
+      <div class="card" style="padding:14px 16px">
+        <div style="font-weight:900;font-size:18px;color:var(--ink);margin-bottom:6px">展示流程（真實後端）</div>
+        <ol class="gflow">
+          <li>上傳 01–15：框出零件並回覆類別與相似度（0.9368–0.9905）</li>
+          <li>上傳 16（未見 A）：判為未見並建立待審候選</li>
+          <li>送審→核准卡→核准建立新類別並重算門檻</li>
+          <li>上傳同組 17、18：同一零件其他視角即被辨識（T5 實測 0.9818）</li>
+          <li>連傳 19、20：歸入同一候選（同組相似度 0.9818 &gt; 聚類門檻 0.80）</li>
+          <li>上傳 26–28 比對工單，現場確認、更正與補登</li>
+          <li>29 超大照片自動縮小重試；30 空白照片不臆測</li>
+        </ol>
+      </div>
+      <div class="note" style="font-size:13.5px">同組未見樣本以相同框色標示，滑過任一張會醒目標示同組。場景 1 屬 tune、場景 2 與 6 屬 report 切分，展示不構成獨立測試。來源：data/samples/demo_samples/ANSWER_KEY.md</div>
+    </div>
+  </div></div>
+</section>
 
 <!-- 13 實驗結果頁籤 -->
 <section class="slide" data-ch="exp" data-title="實驗結果（頁籤）">
@@ -832,6 +975,85 @@ table.mt tr.row.on td{background:var(--cyan-l);border-color:var(--cyan)}
     });
   }
 
+
+  /* ================= 新增頁面：技術選用／樣本集／開發歷程／計畫書對照 ================= */
+  function segTabs(segSel, bodySel) {
+    $$(segSel + " button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var p = +b.getAttribute("data-p");
+        $$(segSel + " button").forEach(function (x) { x.classList.toggle("on", x === b); });
+        $$(bodySel + " > .tpanel").forEach(function (t, i) { t.classList.toggle("on", i === p); });
+      });
+    });
+  }
+
+  function buildTech() {
+    segTabs("#tsSeg", "#tsBody");
+    var BB = [["DINOv2 ViT-S/14（預設）", "var(--cyan)", [53.96, 92.92, 95.63, 97.71]],
+              ["DINOv2 ViT-B/14", "var(--blue)", [54.38, 94.38, 95.63, 97.71]],
+              ["ResNet50 監督式", "var(--muted)", [45.83, 88.33, 95.42, 98.13]]];
+    var box = $("#bbBars");
+    BB.forEach(function (b) {
+      box.appendChild(h("div", { "class": "r" }, "<span>" + b[0] + '</span><div class="tr"><div class="fl" style="background:' + b[1] + '"></div></div><span class="v"></span>'));
+    });
+    function show(k) {
+      $$("#bbSeg button").forEach(function (x) { x.classList.toggle("on", +x.getAttribute("data-k") === k); });
+      $$(".r", box).forEach(function (r, i) {
+        var v = BB[i][2][k];
+        $(".fl", r).style.width = v + "%";
+        $(".v", r).textContent = v.toFixed(2) + "%";
+      });
+    }
+    $$("#bbSeg button").forEach(function (b) { b.addEventListener("click", function () { show(+b.getAttribute("data-k")); }); });
+    show(2);
+  }
+
+  var DEMO_DIR = "figures/demo_samples/";
+  var GCOL = { A: "#7C3AED", B: "#DB2777", C: "#EA580C", D: "#0891B2" };
+  function buildGallery() {
+    var known = [["01", 25], ["02", 26], ["03", 27], ["04", 28], ["05", 29], ["06", 30], ["07", 31], ["08", 32], ["09", 33], ["10", 34], ["11", 39], ["12", 43], ["13", 45], ["14", 47], ["15", 48]];
+    var sims = ["0.9707", "0.9832", "0.9826", "0.9378", "0.9368", "0.9737", "0.9699", "0.9523", "0.9696", "0.9712", "0.9905", "0.9662", "0.944", "0.9697", "0.9626"];
+    var items = known.map(function (k, i) {
+      return { f: k[0] + "_known_cls" + k[1], t: "known", no: k[0], ans: "類別 " + k[1], cap: k[0] + "｜已知：類別 " + k[1] + "（1-NN 相似度 " + sims[i] + "）", c: "var(--blue)" };
+    });
+    var un = [["16", "A", 1, "0.8409"], ["17", "A", 2, "0.8289"], ["18", "A", 3, "0.8109"], ["19", "B", 1, "0.5781"], ["20", "B", 2, "0.5904"], ["21", "B", 3, "0.6385"], ["22", "C", 1, "0.4475"], ["23", "C", 2, "0.4522"], ["24", "D", 1, "0.7176"], ["25", "D", 2, "0.7187"]];
+    var obj = { A: 18, B: 28, C: 30, D: 2 };
+    un.forEach(function (u) {
+      items.push({ f: u[0] + "_unseen_" + u[1] + "_view" + u[2], t: "unseen", g: u[1], no: u[0], ans: "未見 " + u[1], c: GCOL[u[1]],
+        cap: u[0] + "｜未見類別 " + u[1] + "（T-LESS 物件 " + obj[u[1]] + "，視角 " + u[2] + "；最高已知相似度 " + u[3] + "）" });
+    });
+    [["26", "26_scene_W0002", "工單 W-0002", "多零件場景：工單 W-0002（類別 28、29、30 各 1）"],
+     ["27", "27_scene_W0006", "工單 W-0006", "多零件場景：工單 W-0006（類別 29、30、34 各 1，類別 33 共 2）"],
+     ["28", "28_scene_W0001", "工單 W-0001", "多零件場景：工單 W-0001（類別 45、48 各 1）"]].forEach(function (s) {
+      items.push({ f: s[1], t: "scene", no: s[0], ans: s[2], cap: s[0] + "｜" + s[3], c: "var(--teal)" });
+    });
+    items.push({ f: "29_edge_oversized", t: "scene", no: "29", ans: "超大照片", cap: "29｜邊界：2160×1620 超大照片，首次失敗後自動縮小重試成功", c: "var(--amber)" });
+    items.push({ f: "30_edge_blank", t: "scene", no: "30", ans: "空白照片", cap: "30｜邊界：無零件空白照片，應誠實回報沒有找到零件", c: "var(--amber)" });
+    var grid = $("#gGrid");
+    items.forEach(function (it) {
+      var d = h("div", { "class": "gt", "data-t": it.t, "data-g": it.g || "", style: "--gc:" + it.c, title: it.cap },
+        '<img loading="lazy" src="' + DEMO_DIR + it.f + '.jpg" alt="' + it.cap + '"><div class="gl"><span class="no">' + it.no + '</span><span class="ans">' + it.ans + "</span></div>");
+      d.addEventListener("click", function () { openLb(DEMO_DIR + it.f + ".jpg", it.cap); });
+      if (it.g) {
+        d.addEventListener("mouseenter", function () { $$(".gt", grid).forEach(function (x) { if (x.getAttribute("data-t") === "unseen") x.classList.toggle("dim", x.getAttribute("data-g") !== it.g); }); });
+        d.addEventListener("mouseleave", function () { $$(".gt", grid).forEach(function (x) { x.classList.remove("dim"); }); });
+      }
+      grid.appendChild(d);
+    });
+    $$("#gSeg button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var f = b.getAttribute("data-f");
+        $$("#gSeg button").forEach(function (x) { x.classList.toggle("on", x === b); });
+        $$(".gt", grid).forEach(function (x) { x.style.display = (f === "all" || x.getAttribute("data-t") === f) ? "" : "none"; });
+        grid.style.gridTemplateColumns = f === "all" ? "repeat(8,1fr)" : (f === "known" ? "repeat(5,1fr)" : (f === "unseen" ? "repeat(5,1fr)" : "repeat(3,1fr)"));
+      });
+    });
+    $("#gAns").addEventListener("click", function () {
+      var g = $("#gall"); g.classList.toggle("noans");
+      this.textContent = g.classList.contains("noans") ? "顯示答案" : "隱藏答案";
+    });
+  }
+
   /* ================= 簡報控制 ================= */
   var stage = $("#stage"), main = $("#main"), slides = [], cur = 0;
 
@@ -1015,7 +1237,7 @@ table.mt tr.row.on td{background:var(--cyan-l);border-color:var(--cyan)}
   document.addEventListener("fullscreenchange", function () { setTimeout(fit, 60); });
 
   /* ---------- 啟動 ---------- */
-  buildPipeline(); buildMcp(); buildDemos(); buildExp(); buildKshot(); buildEng(); buildLimits();
+  buildPipeline(); buildMcp(); buildDemos(); buildExp(); buildKshot(); buildEng(); buildLimits(); buildTech(); buildGallery();
   slides = $$("#stage > .slide");
   buildChapters();
   fit();
