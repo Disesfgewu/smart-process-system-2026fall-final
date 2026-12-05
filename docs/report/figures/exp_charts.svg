@@ -147,19 +147,19 @@
     <text class="sub" x="16" y="48">GTX 1060 6 GB；已載入模型之管線量測，不含雲端助理往返</text>
     <text class="lab" x="56" y="86">每張平均耗時（毫秒）</text>
     <rect fill="#f0f0f0" x="56" y="96" width="390" height="40" rx="4"/>
-    <rect class="s1" x="56" y="96" width="215.2" height="40" rx="4"><title>定位 1103.7 ms</title></rect>
-    <rect class="s2" x="273.2" y="96" width="23.6" height="40"><title>遮罩 131.4 ms</title></rect>
-    <rect class="s3" x="298.8" y="96" width="7.0" height="40"><title>特徵 46.2 ms</title></rect>
-    <rect class="s4" x="307.8" y="96" width="2" height="40"><title>分類 3.8 ms</title></rect>
-    <line stroke="#191919" stroke-width="2" x1="323.8" y1="90" x2="323.8" y2="142"/>
-    <text class="lab-halo" x="323.8" y="84" text-anchor="middle">p95 1373 ms</text>
+    <rect class="s1" x="56" y="96" width="223.2" height="40" rx="4"><title>定位 1144.5 ms</title></rect>
+    <rect class="s2" x="281.2" y="96" width="26.0" height="40"><title>遮罩 133.5 ms</title></rect>
+    <rect class="s3" x="309.2" y="96" width="9.0" height="40"><title>特徵 46.1 ms</title></rect>
+    <rect class="s4" x="320.2" y="96" width="2" height="40"><title>分類 3.7 ms</title></rect>
+    <line stroke="#191919" stroke-width="2" x1="332.3" y1="90" x2="332.3" y2="142"/>
+    <text class="lab-halo" x="332.3" y="84" text-anchor="middle">p95 1417 ms</text>
     <line class="target" x1="446" y1="88" x2="446" y2="146"/><text class="note" x="446" y="159" text-anchor="end">目標 ≤ 2000 ms</text>
-    <text class="lab" x="160" y="121" text-anchor="middle" style="fill:#ffffff">平均 1285 ms</text>
+    <text class="lab" x="160" y="121" text-anchor="middle" style="fill:#ffffff">平均 1328 ms</text>
     <text class="tick" x="56" y="152">0</text>
-    <rect class="s1" x="56" y="172" width="10" height="10" rx="2"/><text class="tick" x="70" y="181">定位 1103.7</text>
-    <rect class="s2" x="150" y="172" width="10" height="10" rx="2"/><text class="tick" x="164" y="181">遮罩 131.4</text>
-    <rect class="s3" x="240" y="172" width="10" height="10" rx="2"/><text class="tick" x="254" y="181">特徵 46.2</text>
-    <rect class="s4" x="324" y="172" width="10" height="10" rx="2"/><text class="tick" x="338" y="181">分類 3.8</text>
+    <rect class="s1" x="56" y="172" width="10" height="10" rx="2"/><text class="tick" x="70" y="181">定位 1144.5</text>
+    <rect class="s2" x="150" y="172" width="10" height="10" rx="2"/><text class="tick" x="164" y="181">遮罩 133.5</text>
+    <rect class="s3" x="240" y="172" width="10" height="10" rx="2"/><text class="tick" x="254" y="181">特徵 46.1</text>
+    <rect class="s4" x="324" y="172" width="10" height="10" rx="2"/><text class="tick" x="338" y="181">分類 3.7</text>
     <text class="lab" x="56" y="226">顯示記憶體（MiB，總量 6143.88）</text>
     <rect fill="#f0f0f0" x="56" y="238" width="390" height="30" rx="4"/>
     <rect class="s1" x="56" y="238" width="46.2" height="30" rx="4"><title>三模型同時常駐 727.88 MiB</title></rect>
@@ -168,16 +168,16 @@
     <rect class="s2" x="56" y="278" width="164.8" height="30" rx="4"><title>評測峰值 2596.17 MiB</title></rect>
     <text class="tick" x="226" y="298">評測峰值 2596.17（42.3%）</text>
     <line class="target" x1="446" y1="232" x2="446" y2="314"/><text class="note" x="444" y="328" text-anchor="end">目標 &lt; 6 GB</text>
-    <text class="note" x="16" y="370">定位 p95 1118.2、遮罩 p95 174.4、特徵 p95 87.5、分類 p95 8.1 毫秒。</text>
+    <text class="note" x="16" y="370">定位 p95 1165.5、遮罩 p95 178.4、特徵 p95 85.0、分類 p95 7.4 毫秒。</text>
     <text class="note" x="16" y="388">三模型：OWLv2 base patch16 ensemble、MobileSAM、DINOv2 ViT-S/14。</text>
     <text class="note" x="16" y="422">來源：eval_results.json 之 E8 與 vram_three_models_simultaneous。</text>
   </g>
 
-  <!-- (f) 助理評測 5 模型 -->
+  <!-- (f) 助理評測 5 模型（兩輪） -->
   <g transform="translate(1010,480)">
     <rect class="panel" x="0" y="0" width="480" height="450" rx="10"/>
-    <text class="title" x="16" y="28">(f) 零洩題 SPEC A01–A40 五模型助理評測</text>
-    <text class="sub" x="16" y="48">5 類 × 8 題、with_skills = True；run 55–59</text>
+    <text class="title" x="16" y="28">(f) 零洩題 SPEC A01–A40 五模型助理評測（兩輪）</text>
+    <text class="sub" x="16" y="48">5 類 × 8 題、with_skills = True；淺色＝第一輪、深色＝第二輪</text>
     <rect class="s1" x="56" y="58" width="10" height="10" rx="2"/><text class="tick" x="70" y="67">工具選對率</text>
     <rect class="s2" x="150" y="58" width="10" height="10" rx="2"/><text class="tick" x="164" y="67">任務完成率</text>
     <line class="grid" x1="56" y1="78" x2="446" y2="78"/><line class="grid" x1="56" y1="148" x2="446" y2="148"/><line class="grid" x1="56" y1="218" x2="446" y2="218"/><line class="grid" x1="56" y1="288" x2="446" y2="288"/>
@@ -185,23 +185,48 @@
     <text class="tick" x="50" y="82" text-anchor="end">100%</text><text class="tick" x="50" y="152" text-anchor="end">75%</text><text class="tick" x="50" y="222" text-anchor="end">50%</text><text class="tick" x="50" y="292" text-anchor="end">25%</text><text class="tick" x="50" y="362" text-anchor="end">0%</text>
     <line class="target" x1="56" y1="120" x2="446" y2="120"/><text class="note" x="444" y="115" text-anchor="end">工具門檻 85%</text>
     <line class="target" x1="56" y1="134" x2="446" y2="134"/><text class="note" x="444" y="146" text-anchor="end">完成門檻 80%</text>
-    <rect class="s1" x="64" y="92" width="30" height="266" rx="4"><title>claude-haiku-5-5 工具選對 95.0%（38/40）</title></rect>
-    <rect class="s2" x="96" y="106" width="30" height="252" rx="4"><title>claude-haiku-5-5 任務完成 90.0%（36/40）</title></rect>
-    <rect class="s1" x="142" y="92" width="30" height="266" rx="4"><title>claude-sonnet-5-5 工具選對 95.0%（38/40）</title></rect>
-    <rect class="s2" x="174" y="127" width="30" height="231" rx="4"><title>claude-sonnet-5-5 任務完成 82.5%（33/40）</title></rect>
-    <rect class="s1" x="220" y="169" width="30" height="189" rx="4"><title>gemini-3.5-flash-lite 工具選對 67.5%（27/40）</title></rect>
-    <rect class="s2" x="252" y="197" width="30" height="161" rx="4"><title>gemini-3.5-flash-lite 任務完成 57.5%（23/40）</title></rect>
-    <text class="lab" x="79" y="88" text-anchor="middle">95.0</text><text class="lab" x="111" y="101" text-anchor="middle">90.0</text>
-    <text class="lab" x="157" y="88" text-anchor="middle">95.0</text><text class="lab" x="189" y="122" text-anchor="middle">82.5</text>
-    <text class="lab" x="235" y="164" text-anchor="middle">67.5</text><text class="lab" x="267" y="192" text-anchor="middle">57.5</text>
-    <text class="lab" x="329" y="330" text-anchor="middle">0／0</text><text class="note" x="329" y="346" text-anchor="middle">HTTP 503／429</text>
-    <text class="lab" x="407" y="330" text-anchor="middle">0／0</text><text class="note" x="407" y="346" text-anchor="middle">Ollama 未連線</text>
+    <rect class="s1" x="61" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）工具選對 95.0%</title></rect>
+    <text class="lab-halo" x="69" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
+    <rect class="s2" x="78" y="106.0" width="16" height="252.0" rx="2" opacity="0.4"><title>claude-haiku-5-5 第一輪（run 55）任務完成 90.0%</title></rect>
+    <text class="lab-halo" x="86" y="103.0" text-anchor="middle" style="font-size:9px;font-weight:600">90</text>
+    <rect class="s1" x="95" y="99.0" width="16" height="259.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）工具選對 92.5%</title></rect>
+    <text class="lab-halo" x="103" y="96.0" text-anchor="middle" style="font-size:9px;font-weight:600">92.5</text>
+    <rect class="s2" x="112" y="127.0" width="16" height="231.0" rx="2" opacity="1"><title>claude-haiku-5-5 第二輪（run 68）任務完成 82.5%</title></rect>
+    <text class="lab-halo" x="120" y="124.0" text-anchor="middle" style="font-size:9px;font-weight:600">82.5</text>
     <text class="tick" x="95" y="374" text-anchor="middle">claude-</text><text class="tick" x="95" y="388" text-anchor="middle">haiku-5-5</text>
+    <rect class="s1" x="139" y="92.0" width="16" height="266.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）工具選對 95.0%</title></rect>
+    <text class="lab-halo" x="147" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
+    <rect class="s2" x="156" y="127.0" width="16" height="231.0" rx="2" opacity="0.4"><title>claude-sonnet-5-5 第一輪（run 56）任務完成 82.5%</title></rect>
+    <text class="lab-halo" x="164" y="124.0" text-anchor="middle" style="font-size:9px;font-weight:600">82.5</text>
+    <rect class="s1" x="173" y="92.0" width="16" height="266.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）工具選對 95.0%</title></rect>
+    <text class="lab-halo" x="181" y="89.0" text-anchor="middle" style="font-size:9px;font-weight:600">95</text>
+    <rect class="s2" x="190" y="106.0" width="16" height="252.0" rx="2" opacity="1"><title>claude-sonnet-5-5 第二輪（run 69）任務完成 90.0%</title></rect>
+    <text class="lab-halo" x="198" y="103.0" text-anchor="middle" style="font-size:9px;font-weight:600">90</text>
     <text class="tick" x="173" y="374" text-anchor="middle">claude-</text><text class="tick" x="173" y="388" text-anchor="middle">sonnet-5-5</text>
+    <rect class="s1" x="217" y="169.0" width="16" height="189.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）工具選對 67.5%</title></rect>
+    <text class="lab-halo" x="225" y="166.0" text-anchor="middle" style="font-size:9px;font-weight:600">67.5</text>
+    <rect class="s2" x="234" y="197.0" width="16" height="161.0" rx="2" opacity="0.4"><title>gemini-3.5-flash-lite 第一輪（run 57）任務完成 57.5%</title></rect>
+    <text class="lab-halo" x="242" y="194.0" text-anchor="middle" style="font-size:9px;font-weight:600">57.5</text>
+    <rect class="s1" x="251" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）工具選對 27.5%</title></rect>
+    <text class="lab-halo" x="259" y="278.0" text-anchor="middle" style="font-size:9px;font-weight:600">27.5</text>
+    <rect class="s2" x="268" y="288.0" width="16" height="70.0" rx="2" opacity="1"><title>gemini-3.5-flash-lite 第二輪（run 70）任務完成 25.0%</title></rect>
+    <text class="lab-halo" x="276" y="285.0" text-anchor="middle" style="font-size:9px;font-weight:600">25</text>
     <text class="tick" x="251" y="374" text-anchor="middle">gemini-3.5-</text><text class="tick" x="251" y="388" text-anchor="middle">flash-lite</text>
+    <text class="lab-halo" x="303" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
+    <text class="lab-halo" x="320" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
+    <rect class="s1" x="329" y="281.0" width="16" height="77.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）工具選對 27.5%</title></rect>
+    <text class="lab-halo" x="337" y="278.0" text-anchor="middle" style="font-size:9px;font-weight:600">27.5</text>
+    <rect class="s2" x="346" y="295.0" width="16" height="63.0" rx="2" opacity="1"><title>gemma-4-31b-it 第二輪（run 71）任務完成 22.5%</title></rect>
+    <text class="lab-halo" x="354" y="292.0" text-anchor="middle" style="font-size:9px;font-weight:600">22.5</text>
     <text class="tick" x="329" y="374" text-anchor="middle">gemma-4-</text><text class="tick" x="329" y="388" text-anchor="middle">31b-it</text>
+    <text class="lab-halo" x="381" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
+    <text class="lab-halo" x="398" y="355.0" text-anchor="middle" style="font-size:9px;font-weight:600">0</text>
+    <rect class="s1" x="407" y="218.0" width="16" height="140.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）工具選對 50.0%</title></rect>
+    <text class="lab-halo" x="415" y="215.0" text-anchor="middle" style="font-size:9px;font-weight:600">50</text>
+    <rect class="s2" x="424" y="267.0" width="16" height="91.0" rx="2" opacity="1"><title>qwen2.5:3b 第二輪（run 66）任務完成 32.5%</title></rect>
+    <text class="lab-halo" x="432" y="264.0" text-anchor="middle" style="font-size:9px;font-weight:600">32.5</text>
     <text class="tick" x="407" y="374" text-anchor="middle">qwen2.5:3b</text><text class="tick" x="407" y="388" text-anchor="middle">（本機）</text>
-    <text class="note" x="16" y="410">平均回應：run 55 5.27 秒、run 56 5.90 秒、run 57 7.31 秒；run 57 A14–A21</text>
-    <text class="note" x="16" y="428">遭 HTTP 429 速率限制。後兩者為連線／服務失敗，不代表模型能力。</text>
+    <text class="note" x="16" y="410">第一輪 run 55–59；第二輪 run 68–71、66（qwen 重複 run 67：55／35）。</text>
+    <text class="note" x="16" y="428">Gemini、Gemma 兩輪皆受 HTTP 429／503 影響；第一輪 qwen 服務未啟動。</text>
   </g>
 </svg>
