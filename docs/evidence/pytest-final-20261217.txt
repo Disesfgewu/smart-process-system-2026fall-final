@@ -1,0 +1,9 @@
+# 2026-12-17 full backend test run (WSL, backend/.venv, live dev database)
+# command: .venv/bin/python -m pytest -q tests
+    tx.rollback()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_stage9_models_eval.py::test_live_providers_keys_listing_delete_guard_and_eval_empty
+1 failed, 338 passed, 13 warnings in 129.80s (0:02:09)
+# known failure: test_stage9 live provider test reads all three cloud keys from .env; the key there is rejected by the provider (HTTP 400 on save)

@@ -1,0 +1,9 @@
+# pytest full suite, 2026-12-15, after commit 26ec078 (fresh-rebuild environment, WSL Ubuntu-24.04)
+# cmd: cd backend && python -m pytest tests -q -p no:cacheprovider -W ignore -rf
+# result lines (key values are never printed by the system; the 401 body below is the provider's error message):
+
+E               assert 400 == 200
+2026-12-15 23:22:09.224 | WARNING | a4848c9c | [provider.fetch.error]: input={provider='anthropic'}, output={status_code=401, body_preview='{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_011Ci3jsNHjhPcH4FDAgujXL"}'}, elapsed=248.1ms
+WARNING  part_inspector:applog.py:205 [provider.fetch.error]: input={provider='anthropic'}, output={status_code=401, body_preview='{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_011Ci3jsNHjhPcH4FDAgujXL"}'}, elapsed=248.1ms
+FAILED tests/test_stage9_models_eval.py::test_live_providers_keys_listing_delete_guard_and_eval_empty
+1 failed, 310 passed in 65.60s (0:01:05)

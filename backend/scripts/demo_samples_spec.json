@@ -1,0 +1,215 @@
+[
+  {
+    "order": 1,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 1,
+    "source": "tless/train_primesense/000001/rgb/000001.png"
+  },
+  {
+    "order": 2,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 3,
+    "source": "tless/train_primesense/000003/rgb/000001.png"
+  },
+  {
+    "order": 3,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 4,
+    "source": "tless/train_primesense/000004/rgb/000001.png"
+  },
+  {
+    "order": 4,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 5,
+    "source": "tless/train_primesense/000005/rgb/000001.png"
+  },
+  {
+    "order": 5,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 6,
+    "source": "tless/train_primesense/000006/rgb/000001.png"
+  },
+  {
+    "order": 6,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 7,
+    "source": "tless/train_primesense/000007/rgb/000001.png"
+  },
+  {
+    "order": 7,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 9,
+    "source": "tless/train_primesense/000009/rgb/000001.png"
+  },
+  {
+    "order": 8,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 10,
+    "source": "tless/train_primesense/000010/rgb/000001.png"
+  },
+  {
+    "order": 9,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 11,
+    "source": "tless/train_primesense/000011/rgb/000001.png"
+  },
+  {
+    "order": 10,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 12,
+    "source": "tless/train_primesense/000012/rgb/000001.png"
+  },
+  {
+    "order": 11,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 17,
+    "source": "tless/train_primesense/000017/rgb/000001.png"
+  },
+  {
+    "order": 12,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 23,
+    "source": "tless/train_primesense/000023/rgb/000001.png"
+  },
+  {
+    "order": 13,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 25,
+    "source": "tless/train_primesense/000025/rgb/000001.png"
+  },
+  {
+    "order": 14,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 27,
+    "source": "tless/train_primesense/000027/rgb/000001.png"
+  },
+  {
+    "order": 15,
+    "slug": "known",
+    "group": "known_single",
+    "tless_object_id": 29,
+    "source": "tless/train_primesense/000029/rgb/000001.png"
+  },
+  {
+    "order": 16,
+    "slug": "unseen_A_view1",
+    "group": "unseen_A",
+    "tless_object_id": 18,
+    "source": "tless/train_primesense/000018/rgb/000000.png"
+  },
+  {
+    "order": 17,
+    "slug": "unseen_A_view2",
+    "group": "unseen_A",
+    "tless_object_id": 18,
+    "source": "tless/train_primesense/000018/rgb/000012.png"
+  },
+  {
+    "order": 18,
+    "slug": "unseen_A_view3",
+    "group": "unseen_A",
+    "tless_object_id": 18,
+    "source": "tless/train_primesense/000018/rgb/000024.png"
+  },
+  {
+    "order": 19,
+    "slug": "unseen_B_view1",
+    "group": "unseen_B",
+    "tless_object_id": 28,
+    "source": "tless/train_primesense/000028/rgb/000000.png"
+  },
+  {
+    "order": 20,
+    "slug": "unseen_B_view2",
+    "group": "unseen_B",
+    "tless_object_id": 28,
+    "source": "tless/train_primesense/000028/rgb/000036.png"
+  },
+  {
+    "order": 21,
+    "slug": "unseen_B_view3",
+    "group": "unseen_B",
+    "tless_object_id": 28,
+    "source": "tless/train_primesense/000028/rgb/000072.png"
+  },
+  {
+    "order": 22,
+    "slug": "unseen_C_view1",
+    "group": "unseen_C",
+    "tless_object_id": 30,
+    "source": "tless/train_primesense/000030/rgb/000000.png"
+  },
+  {
+    "order": 23,
+    "slug": "unseen_C_view2",
+    "group": "unseen_C",
+    "tless_object_id": 30,
+    "source": "tless/train_primesense/000030/rgb/000012.png"
+  },
+  {
+    "order": 24,
+    "slug": "unseen_D_view1",
+    "group": "unseen_D",
+    "tless_object_id": 2,
+    "source": "tless/train_primesense/000002/rgb/000648.png"
+  },
+  {
+    "order": 25,
+    "slug": "unseen_D_view2",
+    "group": "unseen_D",
+    "tless_object_id": 2,
+    "source": "tless/train_primesense/000002/rgb/000660.png"
+  },
+  {
+    "order": 26,
+    "slug": "scene_W0002",
+    "group": "scene_or_edge",
+    "tless_object_id": null,
+    "source": "tless/test_primesense/000002/rgb/000003.png",
+    "work_order_code": "W-0002"
+  },
+  {
+    "order": 27,
+    "slug": "scene_W0006",
+    "group": "scene_or_edge",
+    "tless_object_id": null,
+    "source": "tless/test_primesense/000006/rgb/000002.png",
+    "work_order_code": "W-0006"
+  },
+  {
+    "order": 28,
+    "slug": "scene_W0001",
+    "group": "scene_or_edge",
+    "tless_object_id": null,
+    "source": "tless/test_primesense/000001/rgb/000001.png",
+    "work_order_code": "W-0001"
+  },
+  {
+    "order": 29,
+    "slug": "edge_oversized",
+    "group": "scene_or_edge",
+    "tless_object_id": null,
+    "source": "eval/oversized_scene.png"
+  },
+  {
+    "order": 30,
+    "slug": "edge_blank",
+    "group": "scene_or_edge",
+    "tless_object_id": null,
+    "source": "eval/blank_scene.png"
+  }
+]

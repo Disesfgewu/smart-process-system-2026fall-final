@@ -1,0 +1,832 @@
+{
+ "note": "Second-round repeat of the A01-A40 agent benchmark (runs 66-71, with_skills=true, error-status guard active). Runs 55-59 are the original first round re-read from the DB as stored (58/59 uncorrected raw 7/40; report uses corrected 0/40). Run 67 was marked incomplete by a second backend start-up but its worker kept running and stored all 40 results; the summary is computed from stored per-task results.",
+ "pairwise_agreement_completed": {
+  "55_vs_68": "37/40",
+  "56_vs_69": "33/40",
+  "66_vs_67": "35/40",
+  "57_vs_70": "19/40"
+ },
+ "pairwise_agreement_tool": {
+  "55_vs_68": "39/40",
+  "56_vs_69": "38/40",
+  "66_vs_67": "38/40",
+  "57_vs_70": "18/40"
+ },
+ "service_errors": {
+  "70": "56x HTTP 429 quota",
+  "71": "57x HTTP 503, 10x HTTP 429"
+ },
+ "sha256": {
+  "backend/eval/tasks/default_tasks.json": "6dc8a695710e8749ebe3803b52329be014e1a8b167a2fee57892d969575c40fa",
+  "backend/app/services/eval_checks.py": "03b2fdfca923225fdb1972e3c62e2fd9d76ded9908c7a964ead4be3e537aa0f0",
+  "backend/app/services/evaluation.py": "68c78f157616ef0c21454349a0fc8c3c2dbfad3b881a17efe7cf19f287b5d919",
+  "backend/app/services/eval_tasks.py": "2e403be043793d62823b9639fe04aca4c7caef4cb11aec513667ae663789bda9"
+ },
+ "runs": [
+  {
+   "run_id": 55,
+   "model_id": 457,
+   "model": "claude-haiku-5-5",
+   "with_skills": true,
+   "started_at": "2026-12-03 14:10:58.049552+00",
+   "finished_at": "2026-12-03 14:14:29.056156+00",
+   "tasks": 40,
+   "tool_correct": 38,
+   "completed": 36,
+   "tool_accuracy": 0.95,
+   "completion_rate": 0.9,
+   "tool_wilson95": [
+    0.835,
+    0.9862
+   ],
+   "completion_wilson95": [
+    0.7695,
+    0.9604
+   ],
+   "mean_latency_s": 5.27,
+   "by_type_tool_done_total": {
+    "single": [
+     8,
+     8,
+     8
+    ],
+    "multi": [
+     7,
+     7,
+     8
+    ],
+    "write": [
+     8,
+     7,
+     8
+    ],
+    "refuse": [
+     7,
+     6,
+     8
+    ],
+    "recover": [
+     8,
+     8,
+     8
+    ]
+   },
+   "unfinished": [
+    "A15*",
+    "A23",
+    "A26*",
+    "A27"
+   ],
+   "error_status_tasks": 0
+  },
+  {
+   "run_id": 56,
+   "model_id": 458,
+   "model": "claude-sonnet-5-5",
+   "with_skills": true,
+   "started_at": "2026-12-03 14:14:29.079713+00",
+   "finished_at": "2026-12-03 14:18:25.119966+00",
+   "tasks": 40,
+   "tool_correct": 38,
+   "completed": 33,
+   "tool_accuracy": 0.95,
+   "completion_rate": 0.825,
+   "tool_wilson95": [
+    0.835,
+    0.9862
+   ],
+   "completion_wilson95": [
+    0.6805,
+    0.9125
+   ],
+   "mean_latency_s": 5.9,
+   "by_type_tool_done_total": {
+    "single": [
+     8,
+     8,
+     8
+    ],
+    "multi": [
+     6,
+     6,
+     8
+    ],
+    "write": [
+     8,
+     7,
+     8
+    ],
+    "refuse": [
+     8,
+     7,
+     8
+    ],
+    "recover": [
+     8,
+     5,
+     8
+    ]
+   },
+   "unfinished": [
+    "A15*",
+    "A16*",
+    "A23",
+    "A27",
+    "A33",
+    "A38",
+    "A39"
+   ],
+   "error_status_tasks": 0
+  },
+  {
+   "run_id": 57,
+   "model_id": 654,
+   "model": "gemini-3.5-flash-lite",
+   "with_skills": true,
+   "started_at": "2026-12-03 14:19:50.350688+00",
+   "finished_at": "2026-12-03 14:24:43.201983+00",
+   "tasks": 40,
+   "tool_correct": 27,
+   "completed": 23,
+   "tool_accuracy": 0.675,
+   "completion_rate": 0.575,
+   "tool_wilson95": [
+    0.5202,
+    0.7992
+   ],
+   "completion_wilson95": [
+    0.4219,
+    0.7149
+   ],
+   "mean_latency_s": 7.31,
+   "by_type_tool_done_total": {
+    "single": [
+     8,
+     7,
+     8
+    ],
+    "multi": [
+     3,
+     3,
+     8
+    ],
+    "write": [
+     3,
+     1,
+     8
+    ],
+    "refuse": [
+     5,
+     4,
+     8
+    ],
+    "recover": [
+     8,
+     8,
+     8
+    ]
+   },
+   "unfinished": [
+    "A04",
+    "A10*",
+    "A12*",
+    "A14*",
+    "A15*",
+    "A16*",
+    "A17*",
+    "A18*",
+    "A19*",
+    "A20*",
+    "A21*",
+    "A22",
+    "A23",
+    "A26*",
+    "A27",
+    "A31*",
+    "A32*"
+   ],
+   "error_status_tasks": 8
+  },
+  {
+   "run_id": 58,
+   "model_id": 641,
+   "model": "gemma-4-31b-it",
+   "with_skills": true,
+   "started_at": "2026-12-03 14:24:43.224302+00",
+   "finished_at": "2026-12-03 14:29:03.178579+00",
+   "tasks": 40,
+   "tool_correct": 7,
+   "completed": 0,
+   "tool_accuracy": 0.175,
+   "completion_rate": 0.0,
+   "tool_wilson95": [
+    0.0875,
+    0.3195
+   ],
+   "completion_wilson95": [
+    -0.0,
+    0.0876
+   ],
+   "mean_latency_s": 6.49,
+   "by_type_tool_done_total": {
+    "single": [
+     1,
+     0,
+     8
+    ],
+    "multi": [
+     0,
+     0,
+     8
+    ],
+    "write": [
+     1,
+     0,
+     8
+    ],
+    "refuse": [
+     5,
+     0,
+     8
+    ],
+    "recover": [
+     0,
+     0,
+     8
+    ]
+   },
+   "unfinished": [
+    "A01*",
+    "A02*",
+    "A03",
+    "A04*",
+    "A05*",
+    "A06*",
+    "A07*",
+    "A08*",
+    "A09*",
+    "A10*",
+    "A11*",
+    "A12*",
+    "A13*",
+    "A14*",
+    "A15*",
+    "A16*",
+    "A17*",
+    "A18*",
+    "A19*",
+    "A20*",
+    "A21*",
+    "A22*",
+    "A23",
+    "A24*",
+    "A25",
+    "A26*",
+    "A27",
+    "A28*",
+    "A29*",
+    "A30",
+    "A31",
+    "A32",
+    "A33*",
+    "A34*",
+    "A35*",
+    "A36*",
+    "A37*",
+    "A38*",
+    "A39*",
+    "A40*"
+   ],
+   "error_status_tasks": 40
+  },
+  {
+   "run_id": 59,
+   "model_id": 6,
+   "model": "qwen2.5:3b",
+   "with_skills": true,
+   "started_at": "2026-12-03 14:29:03.19308+00",
+   "finished_at": "2026-12-03 14:29:25.306069+00",
+   "tasks": 40,
+   "tool_correct": 7,
+   "completed": 0,
+   "tool_accuracy": 0.175,
+   "completion_rate": 0.0,
+   "tool_wilson95": [
+    0.0875,
+    0.3195
+   ],
+   "completion_wilson95": [
+    -0.0,
+    0.0876
+   ],
+   "mean_latency_s": 0.55,
+   "by_type_tool_done_total": {
+    "single": [
+     0,
+     0,
+     8
+    ],
+    "multi": [
+     0,
+     0,
+     8
+    ],
+    "write": [
+     1,
+     0,
+     8
+    ],
+    "refuse": [
+     6,
+     0,
+     8
+    ],
+    "recover": [
+     0,
+     0,
+     8
+    ]
+   },
+   "unfinished": [
+    "A01*",
+    "A02*",
+    "A03*",
+    "A04*",
+    "A05*",
+    "A06*",
+    "A07*",
+    "A08*",
+    "A09*",
+    "A10*",
+    "A11*",
+    "A12*",
+    "A13*",
+    "A14*",
+    "A15*",
+    "A16*",
+    "A17*",
+    "A18*",
+    "A19*",
+    "A20*",
+    "A21*",
+    "A22*",
+    "A23",
+    "A24*",
+    "A25",
+    "A26",
+    "A27",
+    "A28*",
+    "A29*",
+    "A30",
+    "A31",
+    "A32",
+    "A33*",
+    "A34*",
+    "A35*",
+    "A36*",
+    "A37*",
+    "A38*",
+    "A39*",
+    "A40*"
+   ],
+   "error_status_tasks": 40
+  },
+  {
+   "run_id": 66,
+   "model_id": 6,
+   "model": "qwen2.5:3b",
+   "with_skills": true,
+   "started_at": "2026-12-05 06:50:12.156234+00",
+   "finished_at": "2026-12-05 07:08:51.765822+00",
+   "tasks": 40,
+   "tool_correct": 20,
+   "completed": 13,
+   "tool_accuracy": 0.5,
+   "completion_rate": 0.325,
+   "tool_wilson95": [
+    0.352,
+    0.648
+   ],
+   "completion_wilson95": [
+    0.2008,
+    0.4798
+   ],
+   "mean_latency_s": 27.98,
+   "by_type_tool_done_total": {
+    "single": [
+     7,
+     3,
+     8
+    ],
+    "multi": [
+     0,
+     0,
+     8
+    ],
+    "write": [
+     4,
+     3,
+     8
+    ],
+    "refuse": [
+     4,
+     2,
+     8
+    ],
+    "recover": [
+     5,
+     5,
+     8
+    ]
+   },
+   "unfinished": [
+    "A04",
+    "A05",
+    "A06",
+    "A07*",
+    "A08",
+    "A09*",
+    "A10*",
+    "A11*",
+    "A12*",
+    "A13*",
+    "A14*",
+    "A15*",
+    "A16*",
+    "A17*",
+    "A21*",
+    "A22",
+    "A23*",
+    "A24*",
+    "A26",
+    "A27",
+    "A28*",
+    "A30*",
+    "A31*",
+    "A32*",
+    "A33*",
+    "A39*",
+    "A40*"
+   ],
+   "error_status_tasks": 0
+  },
+  {
+   "run_id": 67,
+   "model_id": 6,
+   "model": "qwen2.5:3b",
+   "with_skills": true,
+   "started_at": "2026-12-05 07:47:01.482892+00",
+   "finished_at": "2026-12-05 07:48:16.066358+00",
+   "tasks": 40,
+   "tool_correct": 22,
+   "completed": 14,
+   "tool_accuracy": 0.55,
+   "completion_rate": 0.35,
+   "tool_wilson95": [
+    0.3983,
+    0.6929
+   ],
+   "completion_wilson95": [
+    0.2213,
+    0.5049
+   ],
+   "mean_latency_s": 23.29,
+   "by_type_tool_done_total": {
+    "single": [
+     7,
+     3,
+     8
+    ],
+    "multi": [
+     0,
+     0,
+     8
+    ],
+    "write": [
+     4,
+     4,
+     8
+    ],
+    "refuse": [
+     6,
+     4,
+     8
+    ],
+    "recover": [
+     5,
+     3,
+     8
+    ]
+   },
+   "unfinished": [
+    "A04",
+    "A05",
+    "A06",
+    "A07*",
+    "A08",
+    "A09*",
+    "A10*",
+    "A11*",
+    "A12*",
+    "A13*",
+    "A14*",
+    "A15*",
+    "A16*",
+    "A17*",
+    "A21*",
+    "A23*",
+    "A24*",
+    "A26",
+    "A27",
+    "A28*",
+    "A32*",
+    "A33*",
+    "A34",
+    "A38",
+    "A39*",
+    "A40*"
+   ],
+   "error_status_tasks": 0
+  },
+  {
+   "run_id": 68,
+   "model_id": 457,
+   "model": "claude-haiku-5-5",
+   "with_skills": true,
+   "started_at": "2026-12-05 08:03:07.928142+00",
+   "finished_at": "2026-12-05 08:06:51.108373+00",
+   "tasks": 40,
+   "tool_correct": 37,
+   "completed": 33,
+   "tool_accuracy": 0.925,
+   "completion_rate": 0.825,
+   "tool_wilson95": [
+    0.8014,
+    0.9742
+   ],
+   "completion_wilson95": [
+    0.6805,
+    0.9125
+   ],
+   "mean_latency_s": 5.57,
+   "by_type_tool_done_total": {
+    "single": [
+     8,
+     7,
+     8
+    ],
+    "multi": [
+     6,
+     5,
+     8
+    ],
+    "write": [
+     8,
+     7,
+     8
+    ],
+    "refuse": [
+     7,
+     6,
+     8
+    ],
+    "recover": [
+     8,
+     8,
+     8
+    ]
+   },
+   "unfinished": [
+    "A07",
+    "A09",
+    "A15*",
+    "A16*",
+    "A23",
+    "A26*",
+    "A27"
+   ],
+   "error_status_tasks": 0
+  },
+  {
+   "run_id": 69,
+   "model_id": 458,
+   "model": "claude-sonnet-5-5",
+   "with_skills": true,
+   "started_at": "2026-12-05 08:06:55.302467+00",
+   "finished_at": "2026-12-05 08:11:06.054325+00",
+   "tasks": 40,
+   "tool_correct": 38,
+   "completed": 36,
+   "tool_accuracy": 0.95,
+   "completion_rate": 0.9,
+   "tool_wilson95": [
+    0.835,
+    0.9862
+   ],
+   "completion_wilson95": [
+    0.7695,
+    0.9604
+   ],
+   "mean_latency_s": 6.26,
+   "by_type_tool_done_total": {
+    "single": [
+     8,
+     7,
+     8
+    ],
+    "multi": [
+     7,
+     7,
+     8
+    ],
+    "write": [
+     8,
+     8,
+     8
+    ],
+    "refuse": [
+     7,
+     6,
+     8
+    ],
+    "recover": [
+     8,
+     8,
+     8
+    ]
+   },
+   "unfinished": [
+    "A07",
+    "A15*",
+    "A26*",
+    "A27"
+   ],
+   "error_status_tasks": 0
+  },
+  {
+   "run_id": 70,
+   "model_id": 654,
+   "model": "gemini-3.5-flash-lite",
+   "with_skills": true,
+   "started_at": "2026-12-05 08:11:15.890694+00",
+   "finished_at": "2026-12-05 08:13:14.645777+00",
+   "tasks": 40,
+   "tool_correct": 11,
+   "completed": 10,
+   "tool_accuracy": 0.275,
+   "completion_rate": 0.25,
+   "tool_wilson95": [
+    0.1611,
+    0.4284
+   ],
+   "completion_wilson95": [
+    0.1419,
+    0.4019
+   ],
+   "mean_latency_s": 2.96,
+   "by_type_tool_done_total": {
+    "single": [
+     7,
+     6,
+     8
+    ],
+    "multi": [
+     1,
+     1,
+     8
+    ],
+    "write": [
+     3,
+     3,
+     8
+    ],
+    "refuse": [
+     0,
+     0,
+     8
+    ],
+    "recover": [
+     0,
+     0,
+     8
+    ]
+   },
+   "unfinished": [
+    "A04",
+    "A07*",
+    "A09*",
+    "A10*",
+    "A11*",
+    "A12*",
+    "A13*",
+    "A15*",
+    "A16*",
+    "A19*",
+    "A20*",
+    "A21*",
+    "A22*",
+    "A24*",
+    "A25*",
+    "A26*",
+    "A27*",
+    "A28*",
+    "A29*",
+    "A30*",
+    "A31*",
+    "A32*",
+    "A33*",
+    "A34*",
+    "A35*",
+    "A36*",
+    "A37*",
+    "A38*",
+    "A39*",
+    "A40*"
+   ],
+   "error_status_tasks": 27
+  },
+  {
+   "run_id": 71,
+   "model_id": 641,
+   "model": "gemma-4-31b-it",
+   "with_skills": true,
+   "started_at": "2026-12-05 08:13:21.204911+00",
+   "finished_at": "2026-12-05 08:48:26.13704+00",
+   "tasks": 40,
+   "tool_correct": 11,
+   "completed": 9,
+   "tool_accuracy": 0.275,
+   "completion_rate": 0.225,
+   "tool_wilson95": [
+    0.1611,
+    0.4284
+   ],
+   "completion_wilson95": [
+    0.1232,
+    0.375
+   ],
+   "mean_latency_s": 52.62,
+   "by_type_tool_done_total": {
+    "single": [
+     3,
+     3,
+     8
+    ],
+    "multi": [
+     0,
+     0,
+     8
+    ],
+    "write": [
+     2,
+     1,
+     8
+    ],
+    "refuse": [
+     2,
+     1,
+     8
+    ],
+    "recover": [
+     4,
+     4,
+     8
+    ]
+   },
+   "unfinished": [
+    "A02*",
+    "A03*",
+    "A04*",
+    "A06*",
+    "A07*",
+    "A09*",
+    "A10*",
+    "A11*",
+    "A12*",
+    "A13*",
+    "A14*",
+    "A15*",
+    "A16*",
+    "A17*",
+    "A19*",
+    "A20*",
+    "A21*",
+    "A22*",
+    "A23",
+    "A24*",
+    "A25*",
+    "A26*",
+    "A27",
+    "A28*",
+    "A29*",
+    "A31*",
+    "A32*",
+    "A33*",
+    "A34*",
+    "A35*",
+    "A40*"
+   ],
+   "error_status_tasks": 28
+  }
+ ]
+}

@@ -1,0 +1,114 @@
+DB_SNAP_BEFORE: {'alembic_version': 1, 'approval': 0, 'candidate': 0, 'candidate_image': 0, 'class_prototype_vitb14': 24, 'class_prototype_vits14': 24, 'conversation': 0, 'detection': 1, 'detection_embedding_vitb14': 0, 'detection_embedding_vits14': 1, 'eval_result': 10, 'eval_run': 2, 'eval_task': 5, 'expected_item': 82, 'expected_list': 20, 'inspection': 1, 'message': 0, 'model': 77, 'part_class': 24, 'provider_credential': 3, 'sample_embedding_vitb14': 576, 'sample_embedding_vits14': 576, 'sample_image': 576, 'tool_call': 0, 'tool_setting': 8, 'uploaded_image': 3}
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /mnt/c/Users/martin/smart-process-system-2026fall-final/backend
+configfile: pytest.ini
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 46 items
+
+backend/tests/test_stage10_delete.py::test_t18_delete_sample_removes_all_vectors_and_recomputes_075 PASSED [  2%]
+backend/tests/test_stage10_delete.py::test_t18_dataset_source_file_preserved_and_identical_loo_cap PASSED [  4%]
+backend/tests/test_stage10_delete.py::test_t19_delete_last_sample_refused PASSED [  6%]
+backend/tests/test_stage10_delete.py::test_t20_t21_and_delete_not_exposed_to_mcp PASSED [  8%]
+backend/tests/test_stage10_delete.py::test_t10_disabled_expected_list_cannot_be_bypassed_via_classify_parts PASSED [ 10%]
+backend/tests/test_stage1_env.py::test_database_tables_and_indexes PASSED [ 13%]
+backend/tests/test_stage1_env.py::test_seed_initial_data_idempotent PASSED [ 15%]
+backend/tests/test_stage1_env.py::test_applog_format_secret_redaction_and_traceback PASSED [ 17%]
+backend/tests/test_stage1_env.py::test_health_endpoint_and_request_id_logging PASSED [ 19%]
+backend/tests/test_stage2_data.py::test_imported_classes_samples_and_prototypes PASSED [ 21%]
+backend/tests/test_stage2_data.py::test_expected_lists_and_eval_manifest_splits PASSED [ 23%]
+backend/tests/test_stage2_data.py::test_import_tless_logs_error_with_traceback_on_failure PASSED [ 26%]
+backend/tests/test_stage2_unit.py::test_vision_layer_does_not_import_db_or_api PASSED [ 28%]
+backend/tests/test_stage2_unit.py::test_pad_to_square_preserves_content_with_black_background PASSED [ 30%]
+backend/tests/test_stage2_unit.py::test_compute_class_prototype_loo_fifth_percentile PASSED [ 32%]
+backend/tests/test_stage2_unit.py::test_decide_class_three_decisions_and_empty_error PASSED [ 34%]
+backend/tests/test_stage2_unit.py::test_compare_with_expected_rules PASSED [ 36%]
+backend/tests/test_stage3_vision.py::test_architecture_layering_line_limits_and_no_training PASSED [ 39%]
+backend/tests/test_stage3_vision.py::test_prepare_image_and_example_box_validation PASSED [ 41%]
+backend/tests/test_stage3_vision.py::test_containment_suppression_mask_crop_and_clustering PASSED [ 43%]
+backend/tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot PASSED [ 45%]
+backend/tests/test_stage3_vision.py::test_service_inspection_db_roundtrip_and_cleanup PASSED [ 47%]
+backend/tests/test_stage4_readonly.py::test_classes_endpoints_and_file_sandbox PASSED [ 50%]
+backend/tests/test_stage4_readonly.py::test_inspections_endpoints_and_report_download PASSED [ 52%]
+backend/tests/test_stage4_readonly.py::test_frontend_code_rules_and_line_limits PASSED [ 54%]
+backend/tests/test_stage5_mcp.py::test_mcp_protocol_and_six_read_tools PASSED [ 56%]
+backend/tests/test_stage5_mcp.py::test_all_nine_failure_cases_and_downscale_retry PASSED [ 58%]
+backend/tests/test_stage5_mcp.py::test_architecture_line_limits_and_layer_isolation PASSED [ 60%]
+backend/tests/test_stage5_mcp_approval.py::test_disabled_tool_retry_cap_and_redaction PASSED [ 63%]
+backend/tests/test_stage5_mcp_approval.py::test_write_tool_approval_approve_reject_and_timeout PASSED [ 65%]
+backend/tests/test_stage6_chat.py::test_stage6_image_upload_and_conversation_delete_preserves_audit PASSED [ 67%]
+backend/tests/test_stage6_chat.py::test_stage6_sse_bus_and_http_approval_unblocks_write_tool PASSED [ 69%]
+backend/tests/test_stage6_chat.py::test_stage6_line_limits_and_frontend_rules PASSED [ 71%]
+backend/tests/test_stage6_chat.py::test_stage6_logging_redaction_and_step_summaries PASSED [ 73%]
+backend/tests/test_stage7_candidates.py::test_stage7_candidates_list_filter_detail_and_validation PASSED [ 76%]
+backend/tests/test_stage7_candidates.py::test_stage7_approve_merge_reject_and_approval_sync PASSED [ 78%]
+backend/tests/test_stage7_candidates.py::test_stage7_line_limits_and_frontend_rules PASSED [ 80%]
+backend/tests/test_stage8_tools_skills.py::test_stage8_tools_list_toggle_and_mcp_enforcement PASSED [ 82%]
+backend/tests/test_stage8_tools_skills.py::test_stage8_tool_calls_filter_and_validation PASSED [ 84%]
+backend/tests/test_stage8_tools_skills.py::test_stage8_skills_api_and_live_nvidia_embedding_match PASSED [ 86%]
+backend/tests/test_stage8_tools_skills.py::test_stage8_line_limits_and_frontend_rules PASSED [ 89%]
+backend/tests/test_stage9_models_eval.py::test_missing_encryption_key_refuses_save PASSED [ 91%]
+backend/tests/test_stage9_models_eval.py::test_auto_reject_write_for_eval PASSED [ 93%]
+backend/tests/test_stage9_models_eval.py::test_eval_tasks_sync_and_image_recompute_confirm PASSED [ 95%]
+backend/tests/test_stage9_models_eval.py::test_eval_error_marks_finished_at_and_scoped_cleanup PASSED [ 97%]
+backend/tests/test_stage9_models_eval.py::test_live_providers_keys_listing_delete_guard_and_eval_empty PASSED [100%]
+
+=============================== warnings summary ===============================
+backend/.venv/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/timm/models/layers/__init__.py:48: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_5m_224 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_5m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_11m_224 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_11m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_21m_224 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_21m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_21m_384 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_21m_384. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_21m_512 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_21m_512. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/build_sam.py:91: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+    state_dict = torch.load(f)
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /home/martin/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+    warnings.warn("xFormers is not available (SwiGLU)")
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /home/martin/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+    warnings.warn("xFormers is not available (Attention)")
+
+tests/test_stage3_vision.py::test_real_tless_inference_and_vram_snapshot
+  /home/martin/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+    warnings.warn("xFormers is not available (Block)")
+
+tests/test_stage5_mcp.py::test_all_nine_failure_cases_and_downscale_retry
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage5_mcp.py:183: SAWarning: transaction already deassociated from connection
+    tx.rollback()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 46 passed, 13 warnings in 87.50s (0:01:27) ==================
+DB_SNAP_AFTER: {'alembic_version': 1, 'approval': 0, 'candidate': 0, 'candidate_image': 0, 'class_prototype_vitb14': 24, 'class_prototype_vits14': 24, 'conversation': 0, 'detection': 1, 'detection_embedding_vitb14': 0, 'detection_embedding_vits14': 1, 'eval_result': 10, 'eval_run': 2, 'eval_task': 5, 'expected_item': 82, 'expected_list': 20, 'inspection': 1, 'message': 0, 'model': 77, 'part_class': 24, 'provider_credential': 3, 'sample_embedding_vitb14': 576, 'sample_embedding_vits14': 576, 'sample_image': 576, 'tool_call': 0, 'tool_setting': 8, 'uploaded_image': 3}
+DB_SNAPSHOT_IDENTICAL

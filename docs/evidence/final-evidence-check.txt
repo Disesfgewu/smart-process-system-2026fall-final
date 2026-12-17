@@ -1,0 +1,9 @@
+{
+  "r4_verbatim_lines": 327,
+  "sha256_references": 153,
+  "model_task_results": 200,
+  "python_files_under_300": 111,
+  "secret_scan_files": 14,
+  "reviews_unchanged": true,
+  "dotenv_opened": false
+}
