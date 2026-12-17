@@ -1,0 +1,18 @@
+# Fresh-clone rebuild check, 2026-12-15
+# Script: clone branch redesign into an empty WSL directory -> new empty database part_inspector_clone
+#         -> alembic upgrade head -> import_tless.py -> full pytest. T-LESS images bind-mounted read-only-by-convention;
+#         .env copied with DATABASE_URL pointing at the new database; existing Python venv reused (same requirements.txt).
+# (alembic prints each migration line twice, hence 'migrations run: 4' for 2 migrations)
+
+HEAD: 26ec078 test(t21): create the provider credential before the model row
+tracked files: 423
+status-clean: 0
+migrations run: 4
+import_exit=0
+classes|24
+samples|576
+uploaded_images|0
+alembic|0002_inspection_confirm
+tables|26
+FAILED tests/test_stage9_models_eval.py::test_live_providers_keys_listing_delete_guard_and_eval_empty
+1 failed, 310 passed in 61.19s (0:01:01)

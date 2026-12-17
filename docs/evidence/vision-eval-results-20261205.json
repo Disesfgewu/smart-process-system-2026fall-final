@@ -1,0 +1,4568 @@
+{
+  "generated_at": "2026-12-05T09:07:03.296607+00:00",
+  "manifest_file": "data/tless/eval_manifest.json",
+  "data_list_summary": {
+    "seed": 42,
+    "unseen_object_ids": [
+      2,
+      8,
+      18,
+      22,
+      28,
+      30
+    ],
+    "tune_scenes": [
+      1,
+      4,
+      8,
+      9,
+      17
+    ],
+    "report_scenes": [
+      2,
+      3,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      18,
+      19,
+      20
+    ],
+    "single_test_count": 600,
+    "scene_test_count": 200
+  },
+  "vram_three_models_simultaneous": {
+    "dinov2_model": "dinov2_vits14",
+    "loaded_models": [
+      "dinov2_vits14",
+      "mobilesam",
+      "owlv2:google/owlv2-base-patch16-ensemble"
+    ],
+    "baseline": {
+      "allocated_mib": 0.0,
+      "reserved_mib": 0.0,
+      "total_mib": 6143.88
+    },
+    "after_owlv2": {
+      "allocated_mib": 591.43,
+      "reserved_mib": 640.0,
+      "total_mib": 6143.88
+    },
+    "detector": "owlv2",
+    "after_mobilesam": {
+      "allocated_mib": 640.31,
+      "reserved_mib": 666.0,
+      "total_mib": 6143.88
+    },
+    "after_all_three": {
+      "allocated_mib": 727.88,
+      "reserved_mib": 734.0,
+      "total_mib": 6143.88
+    }
+  },
+  "single_part_eval": {
+    "data_counts": {
+      "db_samples": 576,
+      "single_tests": 600
+    },
+    "models": {
+      "dinov2_vits14": {
+        "model": "dinov2_vits14",
+        "few_shot_accuracy": {
+          "1_shot": {
+            "correct": 259,
+            "total": 480,
+            "accuracy": 0.539583
+          },
+          "3_shot": {
+            "correct": 446,
+            "total": 480,
+            "accuracy": 0.929167
+          },
+          "5_shot": {
+            "correct": 459,
+            "total": 480,
+            "accuracy": 0.95625
+          },
+          "10_shot": {
+            "correct": 462,
+            "total": 480,
+            "accuracy": 0.9625
+          },
+          "24_shot": {
+            "correct": 469,
+            "total": 480,
+            "accuracy": 0.977083
+          }
+        },
+        "similar_retrieval": {
+          "top1_same_class": 469,
+          "top5_same_class": 480,
+          "total": 480,
+          "top1_rate": 0.977083,
+          "top5_rate": 1.0
+        },
+        "new_class_discovery": {
+          "margin_comparison": {
+            "0.0": {
+              "margin_threshold": 0.0,
+              "unseen_decisions": {
+                "known": 53,
+                "uncertain": 5,
+                "unseen": 62
+              },
+              "known_decisions": {
+                "known_correct": 466,
+                "known_wrong": 10,
+                "uncertain": 0,
+                "unseen": 4
+              },
+              "unseen_discovery_rate": 0.516667,
+              "known_false_unseen_rate": 0.008333
+            },
+            "0.05": {
+              "margin_threshold": 0.05,
+              "unseen_decisions": {
+                "known": 51,
+                "uncertain": 7,
+                "unseen": 62
+              },
+              "known_decisions": {
+                "known_correct": 391,
+                "known_wrong": 0,
+                "uncertain": 85,
+                "unseen": 4
+              },
+              "unseen_discovery_rate": 0.516667,
+              "known_false_unseen_rate": 0.008333
+            }
+          },
+          "classifier": "1nn",
+          "margin_threshold": 0.0,
+          "grace": 0.05,
+          "avg_loo_threshold": 0.864847,
+          "unseen_total": 120,
+          "unseen_decisions": {
+            "known": 53,
+            "uncertain": 5,
+            "unseen": 62
+          },
+          "unseen_discovery_rate": 0.516667,
+          "unseen_flagged_unseen_or_uncertain_rate": 0.558333,
+          "known_total": 480,
+          "known_decisions": {
+            "known_correct": 466,
+            "known_wrong": 10,
+            "uncertain": 0,
+            "unseen": 4
+          },
+          "known_false_unseen_rate": 0.008333
+        }
+      },
+      "dinov2_vitb14": {
+        "model": "dinov2_vitb14",
+        "few_shot_accuracy": {
+          "1_shot": {
+            "correct": 261,
+            "total": 480,
+            "accuracy": 0.54375
+          },
+          "3_shot": {
+            "correct": 453,
+            "total": 480,
+            "accuracy": 0.94375
+          },
+          "5_shot": {
+            "correct": 459,
+            "total": 480,
+            "accuracy": 0.95625
+          },
+          "10_shot": {
+            "correct": 464,
+            "total": 480,
+            "accuracy": 0.966667
+          },
+          "24_shot": {
+            "correct": 469,
+            "total": 480,
+            "accuracy": 0.977083
+          }
+        },
+        "similar_retrieval": {
+          "top1_same_class": 469,
+          "top5_same_class": 480,
+          "total": 480,
+          "top1_rate": 0.977083,
+          "top5_rate": 1.0
+        },
+        "new_class_discovery": {
+          "margin_comparison": {
+            "0.0": {
+              "margin_threshold": 0.0,
+              "unseen_decisions": {
+                "known": 46,
+                "uncertain": 12,
+                "unseen": 62
+              },
+              "known_decisions": {
+                "known_correct": 462,
+                "known_wrong": 8,
+                "uncertain": 7,
+                "unseen": 3
+              },
+              "unseen_discovery_rate": 0.516667,
+              "known_false_unseen_rate": 0.00625
+            },
+            "0.05": {
+              "margin_threshold": 0.05,
+              "unseen_decisions": {
+                "known": 46,
+                "uncertain": 12,
+                "unseen": 62
+              },
+              "known_decisions": {
+                "known_correct": 403,
+                "known_wrong": 0,
+                "uncertain": 74,
+                "unseen": 3
+              },
+              "unseen_discovery_rate": 0.516667,
+              "known_false_unseen_rate": 0.00625
+            }
+          },
+          "classifier": "1nn",
+          "margin_threshold": 0.0,
+          "grace": 0.05,
+          "avg_loo_threshold": 0.854717,
+          "unseen_total": 120,
+          "unseen_decisions": {
+            "known": 46,
+            "uncertain": 12,
+            "unseen": 62
+          },
+          "unseen_discovery_rate": 0.516667,
+          "unseen_flagged_unseen_or_uncertain_rate": 0.616667,
+          "known_total": 480,
+          "known_decisions": {
+            "known_correct": 462,
+            "known_wrong": 8,
+            "uncertain": 7,
+            "unseen": 3
+          },
+          "known_false_unseen_rate": 0.00625
+        }
+      },
+      "resnet50_imagenet_supervised": {
+        "model": "resnet50_imagenet_supervised",
+        "few_shot_accuracy": {
+          "1_shot": {
+            "correct": 220,
+            "total": 480,
+            "accuracy": 0.458333
+          },
+          "3_shot": {
+            "correct": 424,
+            "total": 480,
+            "accuracy": 0.883333
+          },
+          "5_shot": {
+            "correct": 458,
+            "total": 480,
+            "accuracy": 0.954167
+          },
+          "10_shot": {
+            "correct": 459,
+            "total": 480,
+            "accuracy": 0.95625
+          },
+          "24_shot": {
+            "correct": 471,
+            "total": 480,
+            "accuracy": 0.98125
+          }
+        },
+        "similar_retrieval": {
+          "top1_same_class": 471,
+          "top5_same_class": 480,
+          "total": 480,
+          "top1_rate": 0.98125,
+          "top5_rate": 1.0
+        },
+        "new_class_discovery": {
+          "margin_comparison": {
+            "0.0": {
+              "margin_threshold": 0.0,
+              "unseen_decisions": {
+                "known": 46,
+                "uncertain": 20,
+                "unseen": 54
+              },
+              "known_decisions": {
+                "known_correct": 466,
+                "known_wrong": 9,
+                "uncertain": 4,
+                "unseen": 1
+              },
+              "unseen_discovery_rate": 0.45,
+              "known_false_unseen_rate": 0.002083
+            },
+            "0.05": {
+              "margin_threshold": 0.05,
+              "unseen_decisions": {
+                "known": 44,
+                "uncertain": 22,
+                "unseen": 54
+              },
+              "known_decisions": {
+                "known_correct": 387,
+                "known_wrong": 1,
+                "uncertain": 91,
+                "unseen": 1
+              },
+              "unseen_discovery_rate": 0.45,
+              "known_false_unseen_rate": 0.002083
+            }
+          },
+          "classifier": "1nn",
+          "margin_threshold": 0.0,
+          "grace": 0.05,
+          "avg_loo_threshold": 0.837413,
+          "unseen_total": 120,
+          "unseen_decisions": {
+            "known": 46,
+            "uncertain": 20,
+            "unseen": 54
+          },
+          "unseen_discovery_rate": 0.45,
+          "unseen_flagged_unseen_or_uncertain_rate": 0.616667,
+          "known_total": 480,
+          "known_decisions": {
+            "known_correct": 466,
+            "known_wrong": 9,
+            "uncertain": 4,
+            "unseen": 1
+          },
+          "known_false_unseen_rate": 0.002083
+        }
+      }
+    },
+    "single_embed_latency": {
+      "dinov2_vits14": {
+        "count": 60,
+        "mean_ms": 15.005,
+        "p95_ms": 20.49
+      },
+      "dinov2_vitb14": {
+        "count": 60,
+        "mean_ms": 37.29,
+        "p95_ms": 39.738
+      }
+    }
+  },
+  "scene_eval": {
+    "model_name": "dinov2_vits14",
+    "tune_prompt_sweep": {
+      "selected": {
+        "prompts": [
+          "an object",
+          "a part",
+          "a component"
+        ],
+        "threshold": 0.24
+      },
+      "source": "experiments/opt/out/det_scores.json tune split"
+    },
+    "selected_config": {
+      "detector": "owlv2",
+      "prompts": [
+        "an object",
+        "a part",
+        "a component"
+      ],
+      "threshold": 0.24,
+      "containment_thr": null,
+      "drop_group_boxes": true,
+      "max_area_ratio": 0.5
+    },
+    "pipeline_splits": {
+      "tune": {
+        "frames": 50,
+        "gt_parts": 323,
+        "tp_parts": 251,
+        "fp_parts": 39,
+        "localization_recall": 0.77709,
+        "localization_precision": 0.865517,
+        "mean_fp_per_image": 0.78,
+        "work_order_correct": 21,
+        "work_order_accuracy": 0.42,
+        "pred_result_counts": {
+          "match": 0,
+          "mismatch": 22,
+          "undetermined": 28
+        }
+      },
+      "report": {
+        "frames": 150,
+        "gt_parts": 1008,
+        "tp_parts": 636,
+        "fp_parts": 158,
+        "localization_recall": 0.630952,
+        "localization_precision": 0.801008,
+        "mean_fp_per_image": 1.0533,
+        "work_order_correct": 61,
+        "work_order_accuracy": 0.406667,
+        "pred_result_counts": {
+          "match": 2,
+          "mismatch": 91,
+          "undetermined": 57
+        }
+      },
+      "all": {
+        "frames": 200,
+        "gt_parts": 1331,
+        "tp_parts": 887,
+        "fp_parts": 197,
+        "localization_recall": 0.666416,
+        "localization_precision": 0.818266,
+        "mean_fp_per_image": 0.985,
+        "work_order_correct": 82,
+        "work_order_accuracy": 0.41,
+        "pred_result_counts": {
+          "match": 2,
+          "mismatch": 113,
+          "undetermined": 85
+        }
+      }
+    },
+    "example_guided": {
+      "stage1_threshold": 0.6,
+      "stage2_confirm_threshold": 0.75,
+      "stage1_only": {
+        "tune": {
+          "frames": 50,
+          "exact_count_acc": 0.12,
+          "mean_over_count": 1.26,
+          "mean_under_count": 1.12
+        },
+        "report": {
+          "frames": 150,
+          "exact_count_acc": 0.233333,
+          "mean_over_count": 1.5733,
+          "mean_under_count": 0.54
+        },
+        "all": {
+          "frames": 200,
+          "exact_count_acc": 0.205,
+          "mean_over_count": 1.495,
+          "mean_under_count": 0.685
+        }
+      },
+      "two_stage": {
+        "tune": {
+          "frames": 50,
+          "exact_count_acc": 0.38,
+          "mean_over_count": 0.0,
+          "mean_under_count": 1.42
+        },
+        "report": {
+          "frames": 150,
+          "exact_count_acc": 0.333333,
+          "mean_over_count": 0.0467,
+          "mean_under_count": 1.0
+        },
+        "all": {
+          "frames": 200,
+          "exact_count_acc": 0.345,
+          "mean_over_count": 0.035,
+          "mean_under_count": 1.105
+        }
+      }
+    },
+    "stage_latency_ms": {
+      "locate_ms": {
+        "mean_ms": 1144.483,
+        "p95_ms": 1165.475
+      },
+      "segment_ms": {
+        "mean_ms": 133.516,
+        "p95_ms": 178.447
+      },
+      "embed_ms": {
+        "mean_ms": 46.143,
+        "p95_ms": 85.046
+      },
+      "classify_ms": {
+        "mean_ms": 3.701,
+        "p95_ms": 7.44
+      },
+      "total_ms": {
+        "mean_ms": 1327.843,
+        "p95_ms": 1416.819
+      }
+    },
+    "e7_count_differences": [
+      {
+        "scene_id": 1,
+        "frame_id": 1,
+        "count_deltas": {
+          "48": -1,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 67,
+        "count_deltas": {
+          "48": -1,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 127,
+        "count_deltas": {
+          "48": -1,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 181,
+        "count_deltas": {
+          "48": -1,
+          "25": 0,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 236,
+        "count_deltas": {
+          "48": -1,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 292,
+        "count_deltas": {
+          "48": -1,
+          "25": 1,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 3,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 347,
+        "count_deltas": {
+          "48": -1,
+          "25": 1,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 396,
+        "count_deltas": {
+          "48": -1,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 3,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 442,
+        "count_deltas": {
+          "48": -1,
+          "25": 0,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 1,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 1,
+        "frame_id": 493,
+        "count_deltas": {
+          "48": -1,
+          "25": 0,
+          "45": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 2,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 3,
+        "count_deltas": {
+          "28": 0,
+          "29": 2,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 3,
+        "fp": 2,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 65,
+        "count_deltas": {
+          "28": 0,
+          "29": 0,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 3,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 122,
+        "count_deltas": {
+          "28": 0,
+          "29": 3,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 3,
+        "fp": 3,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 173,
+        "count_deltas": {
+          "28": 0,
+          "29": 0,
+          "30": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 3,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "match",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 214,
+        "count_deltas": {
+          "28": 0,
+          "29": 1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 3,
+        "fp": 2,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 286,
+        "count_deltas": {
+          "28": 0,
+          "29": 1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 3,
+        "fp": 2,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 338,
+        "count_deltas": {
+          "28": 0,
+          "29": 1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 3,
+        "fp": 3,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 416,
+        "count_deltas": {
+          "28": -1,
+          "29": 0,
+          "30": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 3,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 455,
+        "count_deltas": {
+          "28": 0,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 3,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 2,
+        "frame_id": 494,
+        "count_deltas": {
+          "28": -1,
+          "29": 0,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 3,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 5,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 41,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 88,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 163,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 225,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 281,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 323,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 391,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 5,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 441,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 3,
+        "frame_id": 493,
+        "count_deltas": {
+          "33": -1,
+          "34": -1,
+          "28": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 5,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 0,
+        "count_deltas": {
+          "28": 0,
+          "46": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 3,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 58,
+        "count_deltas": {
+          "28": 0,
+          "46": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 2,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 104,
+        "count_deltas": {
+          "28": 0,
+          "46": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 170,
+        "count_deltas": {
+          "28": 0,
+          "46": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 215,
+        "count_deltas": {
+          "28": 0,
+          "46": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 3,
+        "gt": 4,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 261,
+        "count_deltas": {
+          "28": -1,
+          "46": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 3,
+        "gt": 4,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 316,
+        "count_deltas": {
+          "28": -1,
+          "46": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 3,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 379,
+        "count_deltas": {
+          "28": -1,
+          "46": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 2,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 448,
+        "count_deltas": {
+          "28": -1,
+          "46": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 1,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 4,
+        "frame_id": 497,
+        "count_deltas": {
+          "28": 0,
+          "46": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 2,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 7,
+        "count_deltas": {
+          "32": 0,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 56,
+        "count_deltas": {
+          "32": 0,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 94,
+        "count_deltas": {
+          "32": 0,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 149,
+        "count_deltas": {
+          "32": 0,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 215,
+        "count_deltas": {
+          "32": 0,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 290,
+        "count_deltas": {
+          "32": 0,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 332,
+        "count_deltas": {
+          "32": 0,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 386,
+        "count_deltas": {
+          "32": -1,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 450,
+        "count_deltas": {
+          "32": -1,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 5,
+        "frame_id": 493,
+        "count_deltas": {
+          "32": -1,
+          "25": -1,
+          "27": -1,
+          "47": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 2,
+        "count_deltas": {
+          "33": -1,
+          "34": 0,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 45,
+        "count_deltas": {
+          "33": -1,
+          "34": 0,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 87,
+        "count_deltas": {
+          "33": -2,
+          "34": 1,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 139,
+        "count_deltas": {
+          "33": -1,
+          "34": 0,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 194,
+        "count_deltas": {
+          "33": -1,
+          "34": 0,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 273,
+        "count_deltas": {
+          "33": -1,
+          "34": 0,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 321,
+        "count_deltas": {
+          "33": -2,
+          "34": -1,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 388,
+        "count_deltas": {
+          "33": -2,
+          "34": -1,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 442,
+        "count_deltas": {
+          "33": -2,
+          "34": -1,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 6,
+        "frame_id": 501,
+        "count_deltas": {
+          "33": -2,
+          "34": 0,
+          "29": -1,
+          "30": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 3,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": 0,
+          "38": -1,
+          "39": 0,
+          "25": -1,
+          "26": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 8,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 54,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": 0,
+          "25": -1,
+          "26": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 8,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 87,
+        "count_deltas": {
+          "35": -1,
+          "36": 0,
+          "37": -1,
+          "38": -1,
+          "39": 0,
+          "25": -1,
+          "26": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 8,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 166,
+        "count_deltas": {
+          "35": 0,
+          "36": 0,
+          "37": -1,
+          "38": 0,
+          "39": 0,
+          "25": -1,
+          "26": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 229,
+        "count_deltas": {
+          "35": -1,
+          "36": 0,
+          "37": -1,
+          "38": 0,
+          "39": -1,
+          "25": 0,
+          "26": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 8,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 289,
+        "count_deltas": {
+          "35": 0,
+          "36": 0,
+          "37": -1,
+          "38": 0,
+          "39": -1,
+          "25": 0,
+          "26": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 342,
+        "count_deltas": {
+          "35": 0,
+          "36": 0,
+          "37": -1,
+          "38": 0,
+          "39": -1,
+          "25": -1,
+          "26": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 8,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 393,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1,
+          "25": -1,
+          "26": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 447,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1,
+          "25": -1,
+          "26": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 7,
+        "frame_id": 493,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": 0,
+          "39": -1,
+          "25": -1,
+          "26": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 1,
+        "count_deltas": {
+          "40": -1,
+          "41": 0,
+          "42": 0,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 5,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 46,
+        "count_deltas": {
+          "40": 0,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 5,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 92,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": 0,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 5,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 155,
+        "count_deltas": {
+          "40": 0,
+          "41": -1,
+          "42": 0,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 5,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 207,
+        "count_deltas": {
+          "40": 0,
+          "41": -1,
+          "42": 0,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 5,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 280,
+        "count_deltas": {
+          "40": -1,
+          "41": 0,
+          "42": 0,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 5,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 333,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 410,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": 0,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 451,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 1,
+        "gt": 5,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 8,
+        "frame_id": 495,
+        "count_deltas": {
+          "40": 0,
+          "41": -1,
+          "42": 0,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 0,
+        "count_deltas": {
+          "25": -3,
+          "26": -3,
+          "27": -3
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 12,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 57,
+        "count_deltas": {
+          "25": -3,
+          "26": -3,
+          "27": -3
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 12,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 108,
+        "count_deltas": {
+          "25": -3,
+          "26": -2,
+          "27": -3
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 12,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 167,
+        "count_deltas": {
+          "25": -3,
+          "26": -3,
+          "27": -3
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 12,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 217,
+        "count_deltas": {
+          "25": -2,
+          "26": -2,
+          "27": -3
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 10,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 269,
+        "count_deltas": {
+          "25": -3,
+          "26": -3,
+          "27": -3
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 9,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 319,
+        "count_deltas": {
+          "25": -2,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 11,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 391,
+        "count_deltas": {
+          "25": -3,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 10,
+        "gt": 11,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 437,
+        "count_deltas": {
+          "25": -3,
+          "26": -3,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 5,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 9,
+        "frame_id": 495,
+        "count_deltas": {
+          "25": -3,
+          "26": -3,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 11,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 5,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 45,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 80,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 168,
+        "count_deltas": {
+          "40": -1,
+          "41": 0,
+          "42": -1,
+          "43": 0,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 212,
+        "count_deltas": {
+          "40": -1,
+          "41": 0,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 280,
+        "count_deltas": {
+          "40": 0,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 325,
+        "count_deltas": {
+          "40": 0,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 382,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 441,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 10,
+        "frame_id": 496,
+        "count_deltas": {
+          "40": 0,
+          "41": -1,
+          "42": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 4,
+        "count_deltas": {
+          "32": 0,
+          "28": -1,
+          "29": 1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 4,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 44,
+        "count_deltas": {
+          "32": 0,
+          "28": 0,
+          "30": 1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 92,
+        "count_deltas": {
+          "32": 0,
+          "28": 0,
+          "29": 2,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 4,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 174,
+        "count_deltas": {
+          "32": 0,
+          "28": 0,
+          "29": 1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 4,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 216,
+        "count_deltas": {
+          "32": 0,
+          "28": 0,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "match",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 293,
+        "count_deltas": {
+          "32": -1,
+          "28": 0,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 354,
+        "count_deltas": {
+          "32": 0,
+          "28": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 397,
+        "count_deltas": {
+          "32": -1,
+          "28": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 4,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 441,
+        "count_deltas": {
+          "32": -1,
+          "28": 0,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 11,
+        "frame_id": 497,
+        "count_deltas": {
+          "32": -1,
+          "28": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 4,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 2,
+        "count_deltas": {
+          "26": -2,
+          "29": 3,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 3,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 43,
+        "count_deltas": {
+          "26": -2,
+          "29": 2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 3,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 83,
+        "count_deltas": {
+          "25": 0,
+          "26": -2,
+          "30": 0,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 142,
+        "count_deltas": {
+          "26": -2,
+          "29": 3,
+          "30": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 6,
+        "fp": 6,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 199,
+        "count_deltas": {
+          "25": 0,
+          "26": -2,
+          "30": 0,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 249,
+        "count_deltas": {
+          "26": -2,
+          "29": 3,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 3,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 319,
+        "count_deltas": {
+          "26": -2,
+          "29": 2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 368,
+        "count_deltas": {
+          "26": -2,
+          "30": 0,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 409,
+        "count_deltas": {
+          "25": 0,
+          "26": -2,
+          "30": 0,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 12,
+        "frame_id": 490,
+        "count_deltas": {
+          "26": -2,
+          "30": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 6,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 2,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 8,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 40,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 7,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 84,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 7,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 144,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 194,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 258,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 314,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 7,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 392,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 7,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 441,
+        "count_deltas": {
+          "40": -1,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 13,
+        "frame_id": 500,
+        "count_deltas": {
+          "40": 0,
+          "41": -2,
+          "42": -2,
+          "43": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 7,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 2,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -2,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 7,
+        "fp": 3,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 34,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 7,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 80,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -2,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 7,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 157,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -2,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 7,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 217,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 7,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 282,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 7,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 326,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 376,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -2,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 7,
+        "fp": 4,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 438,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -2,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 7,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 14,
+        "frame_id": 493,
+        "count_deltas": {
+          "40": -1,
+          "41": -1,
+          "43": -2,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 1,
+        "count_deltas": {
+          "48": 0,
+          "45": 0,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 53,
+        "count_deltas": {
+          "48": 0,
+          "45": 0,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 103,
+        "count_deltas": {
+          "48": 0,
+          "45": 0,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 159,
+        "count_deltas": {
+          "48": 0,
+          "45": 0,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 198,
+        "count_deltas": {
+          "48": 0,
+          "45": -1,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 267,
+        "count_deltas": {
+          "48": 0,
+          "45": -1,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 320,
+        "count_deltas": {
+          "48": 0,
+          "45": -1,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 400,
+        "count_deltas": {
+          "48": -1,
+          "45": -1,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 445,
+        "count_deltas": {
+          "48": -1,
+          "45": -1,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 5,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 15,
+        "frame_id": 500,
+        "count_deltas": {
+          "48": -1,
+          "45": -1,
+          "46": -1,
+          "47": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 5,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 8,
+        "count_deltas": {
+          "32": -1,
+          "33": -1,
+          "34": -1,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": 0,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 48,
+        "count_deltas": {
+          "32": -1,
+          "33": -1,
+          "34": 0,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": 0,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 8,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 86,
+        "count_deltas": {
+          "32": -1,
+          "33": -1,
+          "34": 0,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": 0,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 8,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 161,
+        "count_deltas": {
+          "32": 0,
+          "33": -1,
+          "34": -1,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 8,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 219,
+        "count_deltas": {
+          "32": 0,
+          "33": 0,
+          "34": 0,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 275,
+        "count_deltas": {
+          "32": 0,
+          "33": -1,
+          "34": -1,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 8,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 322,
+        "count_deltas": {
+          "32": -1,
+          "33": -1,
+          "34": -1,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 8,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 381,
+        "count_deltas": {
+          "32": -1,
+          "33": -1,
+          "34": -1,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 8,
+        "fp": 2,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 448,
+        "count_deltas": {
+          "32": -1,
+          "33": -1,
+          "34": -1,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 2,
+        "gt": 8,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 16,
+        "frame_id": 495,
+        "count_deltas": {
+          "32": -1,
+          "33": -1,
+          "34": -1,
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 8,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 3,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 6,
+        "gt": 7,
+        "fp": 4,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 41,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 6,
+        "gt": 7,
+        "fp": 4,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 92,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "29": 3,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 6,
+        "gt": 7,
+        "fp": 5,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 159,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 6,
+        "gt": 7,
+        "fp": 3,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 200,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "29": 3,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 6,
+        "gt": 7,
+        "fp": 6,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 268,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "29": 1,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 6,
+        "gt": 7,
+        "fp": 4,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 324,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 6,
+        "gt": 6,
+        "fp": 2,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 386,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "29": 0,
+          "30": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 4,
+        "gt": 7,
+        "fp": 4,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 427,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 3,
+        "gt": 5,
+        "fp": 0,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 17,
+        "frame_id": 485,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": 0,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "tune",
+        "tp": 2,
+        "gt": 6,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 2,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 7,
+        "fp": 5,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 43,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 7,
+        "fp": 5,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 92,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "29": 3,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 4,
+        "gt": 7,
+        "fp": 7,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 162,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 6,
+        "fp": 4,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 229,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 6,
+        "fp": 4,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 291,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 7,
+        "fp": 4,
+        "gt_result": "match",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 342,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 5,
+        "gt": 6,
+        "fp": 5,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 407,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 5,
+        "fp": 3,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 461,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 4,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 18,
+        "frame_id": 496,
+        "count_deltas": {
+          "25": -3,
+          "27": -2,
+          "30": -1,
+          "31": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 7,
+        "fp": 1,
+        "gt_result": "match",
+        "pred_result": "mismatch",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 1,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 9,
+        "gt": 9,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 47,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 9,
+        "gt": 9,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 98,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 9,
+        "gt": 9,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 145,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -1,
+          "39": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 9,
+        "gt": 9,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 196,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -2,
+          "39": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 9,
+        "gt": 9,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 278,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -2,
+          "39": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 8,
+        "gt": 9,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 326,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -2,
+          "39": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 9,
+        "gt": 9,
+        "fp": 4,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 387,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -2,
+          "39": -1,
+          "44": 0
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 6,
+        "gt": 9,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 435,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -2,
+          "39": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 3,
+        "gt": 8,
+        "fp": 2,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 19,
+        "frame_id": 494,
+        "count_deltas": {
+          "35": -1,
+          "36": -1,
+          "37": -1,
+          "38": -2,
+          "39": -1,
+          "44": -1
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 9,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 3,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 9,
+        "gt": 18,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 41,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 13,
+        "gt": 18,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 88,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 8,
+        "gt": 18,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 167,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 18,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 217,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 17,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 269,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 17,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 310,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 16,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 372,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 7,
+        "gt": 14,
+        "fp": 1,
+        "gt_result": "mismatch",
+        "pred_result": "undetermined",
+        "wo_correct": false
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 431,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 1,
+        "gt": 14,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      },
+      {
+        "scene_id": 20,
+        "frame_id": 491,
+        "count_deltas": {
+          "25": -7,
+          "26": -2,
+          "27": -4
+        },
+        "confirmed_at": null,
+        "confirmed_counts": null,
+        "split": "report",
+        "tp": 0,
+        "gt": 12,
+        "fp": 0,
+        "gt_result": "mismatch",
+        "pred_result": "mismatch",
+        "wo_correct": true
+      }
+    ],
+    "e8_resources": {
+      "detector": "owlv2",
+      "vram": {
+        "current": {
+          "allocated_mib": 1334.33,
+          "reserved_mib": 3174.0,
+          "total_mib": 6143.88
+        },
+        "peak_allocated_mib": 2596.173828125
+      },
+      "stage_latency_ms": {
+        "locate_ms": {
+          "mean_ms": 1144.483,
+          "p95_ms": 1165.475
+        },
+        "segment_ms": {
+          "mean_ms": 133.516,
+          "p95_ms": 178.447
+        },
+        "embed_ms": {
+          "mean_ms": 46.143,
+          "p95_ms": 85.046
+        },
+        "classify_ms": {
+          "mean_ms": 3.701,
+          "p95_ms": 7.44
+        },
+        "total_ms": {
+          "mean_ms": 1327.843,
+          "p95_ms": 1416.819
+        }
+      }
+    },
+    "e5_methods": {
+      "owlvit": {
+        "method": "owlvit",
+        "contain": false,
+        "group": true,
+        "thr": 0.04,
+        "tune_f1": 0.6747,
+        "recall": 0.5655,
+        "precision": 0.6943,
+        "f1": 0.6233,
+        "recall_vis50": 0.6303,
+        "fp_per_img": 1.6733,
+        "mean_ms": 103.3,
+        "vram": 644,
+        "split": "report",
+        "source": "experiments/opt/out/det_scores.json",
+        "source_sha256": "1a72a8a17a709981d621fcbd86e38d6158babf65732b1f3acd0853c70ebb3035",
+        "timing_provenance": "recorded experiment; not current pipeline timing",
+        "selection": "highest tune_f1; report metrics never used for selection"
+      },
+      "sam_amg": {
+        "method": "sam_amg",
+        "contain": true,
+        "group": true,
+        "thr": 0.95,
+        "tune_f1": 0.2397,
+        "recall": 0.626,
+        "precision": 0.1339,
+        "f1": 0.2206,
+        "recall_vis50": 0.6997,
+        "fp_per_img": 27.2067,
+        "mean_ms": 7856.1,
+        "vram": 3292,
+        "split": "report",
+        "source": "experiments/opt/out/det_scores.json",
+        "source_sha256": "1a72a8a17a709981d621fcbd86e38d6158babf65732b1f3acd0853c70ebb3035",
+        "timing_provenance": "recorded experiment; not current pipeline timing",
+        "selection": "highest tune_f1; report metrics never used for selection"
+      },
+      "owlv2": {
+        "method": "owlv2",
+        "contain": false,
+        "group": true,
+        "thr": 0.24,
+        "tune_f1": 0.8189,
+        "recall": 0.631,
+        "precision": 0.801,
+        "f1": 0.7059,
+        "recall_vis50": 0.6951,
+        "fp_per_img": 1.0533,
+        "mean_ms": 1106.3,
+        "vram": 1862,
+        "split": "report",
+        "source": "experiments/opt/out/det_scores.json",
+        "source_sha256": "1a72a8a17a709981d621fcbd86e38d6158babf65732b1f3acd0853c70ebb3035",
+        "timing_provenance": "recorded experiment; not current pipeline timing",
+        "selection": "highest tune_f1; report metrics never used for selection"
+      }
+    }
+  },
+  "E5": {
+    "owlvit": {
+      "method": "owlvit",
+      "contain": false,
+      "group": true,
+      "thr": 0.04,
+      "tune_f1": 0.6747,
+      "recall": 0.5655,
+      "precision": 0.6943,
+      "f1": 0.6233,
+      "recall_vis50": 0.6303,
+      "fp_per_img": 1.6733,
+      "mean_ms": 103.3,
+      "vram": 644,
+      "split": "report",
+      "source": "experiments/opt/out/det_scores.json",
+      "source_sha256": "1a72a8a17a709981d621fcbd86e38d6158babf65732b1f3acd0853c70ebb3035",
+      "timing_provenance": "recorded experiment; not current pipeline timing",
+      "selection": "highest tune_f1; report metrics never used for selection"
+    },
+    "sam_amg": {
+      "method": "sam_amg",
+      "contain": true,
+      "group": true,
+      "thr": 0.95,
+      "tune_f1": 0.2397,
+      "recall": 0.626,
+      "precision": 0.1339,
+      "f1": 0.2206,
+      "recall_vis50": 0.6997,
+      "fp_per_img": 27.2067,
+      "mean_ms": 7856.1,
+      "vram": 3292,
+      "split": "report",
+      "source": "experiments/opt/out/det_scores.json",
+      "source_sha256": "1a72a8a17a709981d621fcbd86e38d6158babf65732b1f3acd0853c70ebb3035",
+      "timing_provenance": "recorded experiment; not current pipeline timing",
+      "selection": "highest tune_f1; report metrics never used for selection"
+    },
+    "owlv2": {
+      "method": "owlv2",
+      "contain": false,
+      "group": true,
+      "thr": 0.24,
+      "tune_f1": 0.8189,
+      "recall": 0.631,
+      "precision": 0.801,
+      "f1": 0.7059,
+      "recall_vis50": 0.6951,
+      "fp_per_img": 1.0533,
+      "mean_ms": 1106.3,
+      "vram": 1862,
+      "split": "report",
+      "source": "experiments/opt/out/det_scores.json",
+      "source_sha256": "1a72a8a17a709981d621fcbd86e38d6158babf65732b1f3acd0853c70ebb3035",
+      "timing_provenance": "recorded experiment; not current pipeline timing",
+      "selection": "highest tune_f1; report metrics never used for selection"
+    }
+  },
+  "E8": {
+    "detector": "owlv2",
+    "vram": {
+      "current": {
+        "allocated_mib": 1334.33,
+        "reserved_mib": 3174.0,
+        "total_mib": 6143.88
+      },
+      "peak_allocated_mib": 2596.173828125
+    },
+    "stage_latency_ms": {
+      "locate_ms": {
+        "mean_ms": 1144.483,
+        "p95_ms": 1165.475
+      },
+      "segment_ms": {
+        "mean_ms": 133.516,
+        "p95_ms": 178.447
+      },
+      "embed_ms": {
+        "mean_ms": 46.143,
+        "p95_ms": 85.046
+      },
+      "classify_ms": {
+        "mean_ms": 3.701,
+        "p95_ms": 7.44
+      },
+      "total_ms": {
+        "mean_ms": 1327.843,
+        "p95_ms": 1416.819
+      }
+    },
+    "three_models_simultaneous": {
+      "dinov2_model": "dinov2_vits14",
+      "loaded_models": [
+        "dinov2_vits14",
+        "mobilesam",
+        "owlv2:google/owlv2-base-patch16-ensemble"
+      ],
+      "baseline": {
+        "allocated_mib": 0.0,
+        "reserved_mib": 0.0,
+        "total_mib": 6143.88
+      },
+      "after_owlv2": {
+        "allocated_mib": 591.43,
+        "reserved_mib": 640.0,
+        "total_mib": 6143.88
+      },
+      "detector": "owlv2",
+      "after_mobilesam": {
+        "allocated_mib": 640.31,
+        "reserved_mib": 666.0,
+        "total_mib": 6143.88
+      },
+      "after_all_three": {
+        "allocated_mib": 727.88,
+        "reserved_mib": 734.0,
+        "total_mib": 6143.88
+      }
+    }
+  }
+}

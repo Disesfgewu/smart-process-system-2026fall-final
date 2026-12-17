@@ -1,0 +1,40 @@
+.zoom-trigger {
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.sample-thumb-btn {
+  cursor: zoom-in;
+}
+
+.zoom-dialog {
+  margin: auto;
+  padding: 12px;
+  border: 1px solid var(--border-img-frame);
+  border-radius: var(--radius-card);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  cursor: zoom-out;
+}
+
+.zoom-dialog::backdrop {
+  background: var(--bg-zoom-backdrop);
+}
+
+.zoom-img {
+  display: block;
+  width: min(80vw, 70vh, 640px);
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+}
+
+.zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}

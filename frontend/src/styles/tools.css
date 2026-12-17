@@ -1,0 +1,239 @@
+.tools-top-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-gap);
+  align-items: flex-start;
+}
+
+.tools-actions-card {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 18px 20px;
+}
+
+.tools-failures-card {
+  flex: 1 1 360px;
+  min-width: 0;
+  padding: 18px 20px;
+}
+
+.tools-section-heading {
+  margin: 0 0 4px;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tools-section-heading-mb {
+  margin: 0 0 14px;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tools-section-sub {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-inner);
+  border: 1px solid var(--border-inner);
+}
+
+.tool-row-write {
+  border-color: var(--border-write-tool);
+}
+
+.tool-row-main {
+  flex: 1;
+  min-width: 220px;
+}
+
+.tool-row-title {
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tool-row-note {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 3px;
+  line-height: 1.55;
+}
+
+.tool-kind-read {
+  flex: none;
+  background: var(--bg-neutral-pill);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-neutral-pill);
+  font-weight: 600;
+}
+
+.tool-kind-write {
+  flex: none;
+  background: var(--color-warn-bg);
+  color: var(--color-warn-soft);
+  border: 1px solid var(--color-warn-pill-border);
+  font-weight: 600;
+}
+
+.tool-toggle-btn {
+  flex: none;
+  height: var(--btn-height);
+  min-width: 88px;
+  padding: 0 14px;
+  border-radius: var(--radius-btn);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tool-toggle-on {
+  background: var(--color-primary-bg);
+  color: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+}
+
+.tool-toggle-off {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border-secondary-btn);
+}
+
+.tool-confirm-box {
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-trace-panel);
+  border: 1px solid var(--border-warn-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tool-confirm-text {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tool-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.tool-fails-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tool-fail-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-trace-panel);
+  border: 1px solid var(--border-trace);
+}
+
+.tool-fail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.tool-fail-name {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tool-fail-time {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--text-muted);
+}
+
+.tool-fail-why {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-error-soft);
+}
+
+.tool-fail-fix {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-primary-soft);
+}
+
+.skills-card-section {
+  padding: 18px 20px;
+}
+
+.skills-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.skill-workflow-card {
+  flex: 1 1 380px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-inner);
+  border: 1px solid var(--border-card);
+}
+
+.skill-workflow-title {
+  margin: 0;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.skill-workflow-when {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.skill-step-list {
+  margin: 0;
+  padding: 0 0 0 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-primary);
+}
+
+.skill-step-item {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg-trace-panel);
+  border: 1px solid var(--border-inner);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}

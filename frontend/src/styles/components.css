@@ -1,0 +1,119 @@
+.glass {
+  background: var(--bg-card);
+  backdrop-filter: blur(var(--blur-card));
+  -webkit-backdrop-filter: blur(var(--blur-card));
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  padding: var(--space-card);
+}
+
+.inner-panel {
+  background: var(--bg-inner);
+  border: 1px solid var(--border-inner);
+  border-radius: var(--radius-inner);
+  padding: var(--space-panel-y) var(--space-panel-x);
+}
+
+.card-title {
+  margin: 0 0 8px;
+  font-size: var(--text-card-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.card-body-copy {
+  margin-top: 8px;
+  line-height: 1.7;
+}
+
+.next-step-panel {
+  margin-top: 16px;
+}
+
+.error-hint {
+  margin-top: 4px;
+}
+
+.text-muted {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+  font-size: var(--text-body);
+  margin: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.btn-primary {
+  height: var(--btn-height);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  font-weight: 700;
+  font-size: var(--text-body);
+}
+
+.btn-secondary {
+  height: var(--btn-height);
+  padding: 0 16px;
+  border: 1px solid var(--border-secondary-btn);
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: var(--text-body);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.pill-success {
+  background: var(--color-primary-bg);
+  color: var(--color-primary-soft);
+}
+
+.pill-warn {
+  background: var(--color-warn-bg);
+  color: var(--color-warn-soft);
+}
+
+.pill-error {
+  background: var(--color-error-bg);
+  color: var(--color-error-soft);
+}
+
+.pill-info {
+  background: var(--color-info-bg);
+  color: var(--color-info);
+}
+
+.error-banner {
+  background: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-card);
+  padding: 16px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
