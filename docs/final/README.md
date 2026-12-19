@@ -3,9 +3,9 @@
 | 檔案 | 內容 |
 | --- | --- |
 | `FINAL_REPORT.md` | 期末成果報告（GitHub 上直接閱讀之版本） |
-| `FINAL_REPORT_1217.docx`、`FINAL_REPORT_1217.pdf` | 2026-12-17 修訂版之 Word／PDF（65 頁，含目錄、圖目錄、表目錄；PDF 由 Word 匯出） |
+| `FINAL_REPORT_1217.docx`、`FINAL_REPORT_1217.pdf` | 2026-12-17 修訂版之 Word／PDF（69 頁，含目錄、圖目錄、表目錄；PDF 由 Word 匯出） |
 | `FINAL_REPORT.docx`、`FINAL_REPORT.pdf` | 12-15 版（`FINAL_REPORT.docx` 含作者在 Word 中的修改，未被覆蓋） |
-| `FINAL_PRESENTATION.pptx`、`build_final_slides.py`、`final_slides_extra.py` | 期末發表簡報（20 頁，約 15 分鐘，含講者備忘稿）與產生程式；`final_slides_extra.py` 為資料集、AI 技術選用、困難與解決、AI 協作四頁 |
+| `FINAL_PRESENTATION.pptx`、`build_final_slides.py`、`final_slides_extra.py`、`final_slides_story.py` | 期末發表簡報（22 頁，約 15 分鐘，含講者備忘稿）與產生程式；`final_slides_extra.py` 為資料集、AI 技術選用、困難與解決、AI 協作四頁，`final_slides_story.py` 為使用情境與未來工作兩頁 |
 | `DEMO_SCRIPT.md` | 錄影與現場 demo 的講稿與操作腳本（每段的操作、講法、預期畫面與出狀況時的處理） |
 | `RECORDING_SCRIPT.md` | 錄影用逐步點擊清單：投影片搭配程式碼導覽（檔案與行號），demo 每一步要按的按鈕與上傳的照片 |
 | `build_dataset_figure.py` | 由本機 T-LESS 影像產生資料集預覽圖 `figures/fig_dataset_preview.png`（報告圖 7、簡報第 4 頁） |

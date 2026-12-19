@@ -117,12 +117,12 @@ backend/.venv/bin/python backend/scripts/check_wp3.py
 
 檢驗紀錄支援點交人工確認、數量更正與備註持久保存；少於 3 張樣本會提示補樣本，範本搜尋需人工複核。評測題庫為 `backend/eval/tasks/default_tasks.json` 的 40 題（single／multi／write／refuse／recover 各 8 題）。
 
-全套 pytest 實測 **340 個中 338 passed、2 failed**（一個是雲端金鑰被服務商拒絕的即時連線測試；一個是 MCP 子行程從 `/mnt/c` 載入套件超過 60 秒啟動上限而逾時，見 `docs/evidence/pytest-final-20261219.txt`）；視覺管線於 GTX 1060 6 GB 實測每張平均 **1.328 秒**（p95 **1.417 秒**）、三模型常駐 **727.88 MiB**、5-shot 分類 **95.63%**、相似檢索 Top-1 **97.71%**、report 切分定位召回 **63.10%**（見 `docs/evidence/vision-eval-results-20261205.json`）。五模型 40 題對話代理兩輪重測中，兩個雲端 Claude 模型兩輪皆超過目標門檻（工具選對 92.5%–95.0%、任務完成 82.5%–90.0%），本機 `qwen2.5:3b` 為工具選對 50.0%–55.0%、任務完成 32.5%–35.0%（見 `docs/evidence/eval-40tasks-rerun-20261205.json`）。完整實測與驗收紀錄見 [驗收報告](docs/test-report.md) 與 [專案總結](docs/summary.md)。
+全套 pytest 實測 **343 個中 342 passed、1 failed**（失敗的是雲端金鑰被服務商拒絕的即時連線測試；MCP 子行程測試從 `/mnt/c` 載入套件較慢，曾逾時，這次通過，見 `docs/evidence/pytest-final-20261219b.txt`）；視覺管線於 GTX 1060 6 GB 實測每張平均 **1.328 秒**（p95 **1.417 秒**）、三模型常駐 **727.88 MiB**、5-shot 分類 **95.63%**、相似檢索 Top-1 **97.71%**、report 切分定位召回 **63.10%**（見 `docs/evidence/vision-eval-results-20261205.json`）。五模型 40 題對話代理兩輪重測中，兩個雲端 Claude 模型兩輪皆超過目標門檻（工具選對 92.5%–95.0%、任務完成 82.5%–90.0%），本機 `qwen2.5:3b` 為工具選對 50.0%–55.0%、任務完成 32.5%–35.0%（見 `docs/evidence/eval-40tasks-rerun-20261205.json`）。完整實測與驗收紀錄見 [驗收報告](docs/test-report.md) 與 [專案總結](docs/summary.md)。
 
 ## 報告書、簡報與展示樣本
 
 - **期末成果報告（最終版）**：`docs/final/FINAL_REPORT.md`（另有 `.docx`、`.pdf`，由 `docs/final/build_final_report.py` 產生），含系統架構、AI 技術選用、資料集說明、實驗結果、開發困難與解決過程、AI 協作開發紀錄、全新建置之重現驗證與 20 張實機截圖（`docs/final/screenshots/`）
-- **期末發表簡報（最終版）**：`docs/final/FINAL_PRESENTATION.pptx`（20 頁，由 `docs/final/build_final_slides.py` 產生）；錄影與 demo 腳本見 `docs/final/RECORDING_SCRIPT.md`、`docs/final/DEMO_SCRIPT.md`
+- **期末發表簡報（最終版）**：`docs/final/FINAL_PRESENTATION.pptx`（22 頁，由 `docs/final/build_final_slides.py` 產生）；錄影與 demo 腳本見 `docs/final/RECORDING_SCRIPT.md`、`docs/final/DEMO_SCRIPT.md`
 - 正式學術論文：`docs/report/final-report.docx`、`docs/report/final-report.pdf`（原稿 `docs/report/final-report.md`，由 `docs/report/build_docx.py` 產生）
 - 學術論文版簡報：`docs/report/presentation.html`（互動網頁版，支援章節跳轉、縮圖總覽、講者備忘稿、圖片點擊放大與流程圖切換）、`docs/report/presentation.pptx`（兩者同源，由 `docs/report/build_slides.py` 產生）
 - 互動架構與圖表：`docs/report/architecture.html`、`docs/report/er-diagram.html`、`docs/report/workflow.html`

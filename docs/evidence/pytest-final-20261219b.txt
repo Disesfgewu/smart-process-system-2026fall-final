@@ -1,0 +1,11 @@
+# 2026-12-19 全套 pytest（新增 test_inspection_order.py 後重跑；只保留結尾摘要）
+# cd backend && .venv/bin/python -m pytest -q -p no:cacheprovider
+tests/test_stage5_mcp.py::test_all_nine_failure_cases_and_downscale_retry
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage5_mcp.py:209: SAWarning: transaction already deassociated from connection
+    tx.rollback()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_stage9_models_eval.py::test_live_providers_keys_listing_delete_guard_and_eval_empty
+1 failed, 342 passed, 13 warnings in 200.88s (0:03:20)
+

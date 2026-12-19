@@ -1,4 +1,4 @@
-"""產生期末發表簡報 docs/final/FINAL_PRESENTATION.pptx（約 15 分鐘、20 頁），內容與 FINAL_REPORT.md 一致。
+"""產生期末發表簡報 docs/final/FINAL_PRESENTATION.pptx（約 15 分鐘、22 頁），內容與 FINAL_REPORT.md 一致。
 
 沿用 docs/report/build_slides.py 的畫布、版型與 PPTX 輸出；新增使用背景、工單、實機展示與新功能頁。
 執行（WSL）：backend/.venv/bin/python docs/final/build_final_slides.py [--png 輸出每頁預覽圖]
@@ -16,6 +16,7 @@ from build_slides import ACCENT, H, INK, LINE, MUTED, MX, SOFT, W, WHITE, Canvas
 
 sys.path.insert(0, str(HERE))
 from final_slides_extra import s_ai_collab, s_challenges, s_dataset, s_tech  # noqa: E402
+from final_slides_story import s_future, s_scenario  # noqa: E402
 
 SHOTS = HERE / "screenshots"
 FIGS = HERE / "figures"
@@ -75,7 +76,7 @@ def s_background(c: Canvas):
 
 
 def s_order(c: Canvas):
-    header(c, "02　什麼是工單", "工單＝這一批零件清點的結果：有哪些、各幾個")
+    header(c, "02　什麼是工單", "工單＝一批零件要有哪些類別、各幾個")
     c.text(MX, 1.8, 5.2, 0.35, "範例：工單 DEMO-05", 15, INK, True)
     rows = [("零件類別", "數量")] + [(f"類別 {k}", str(v)) for k, v in ((5, 1), (6, 1), (9, 3), (10, 1))]
     for i, (a, b) in enumerate(rows):
@@ -176,12 +177,12 @@ def s_human(c: Canvas):
 
 def s_end(c: Canvas):
     c.rect(0, 0, 0.18, H, ACCENT)
-    c.text(MX + 0.3, 1.4, 11, 0.4, "10　結論", 14, ACCENT, True)
+    c.text(MX + 0.3, 1.4, 11, 0.4, "11　結論", 14, ACCENT, True)
     c.text(MX + 0.3, 1.85, 12, 1.0, "系統找候選、標出不確定，人來做決定", 34, INK, True)
     pts = ["完整流程：逐張辨識、人工確認、開立工單、移交比對、PDF 分析報表",
            "不訓練模型：新料號只要加入樣本；計畫書表 7 六項目標全部達成",
            "寫入要核准、點交要確認、每次工具呼叫都有紀錄",
-           "未來：真實產線照片驗證、多視角合併判定、與生產管理系統同步工單"]
+           "未來：接上輸送帶依工單自動分揀；作業員只處理系統沒把握的零件"]
     for i, p in enumerate(pts):
         y = 3.2 + i * 0.7
         c.rect(MX + 0.3, y + 0.14, 0.12, 0.12, ACCENT)
@@ -189,22 +190,24 @@ def s_end(c: Canvas):
     c.text(MX + 0.3, 6.15, 6, 0.8, "Q & A", 36, INK, True)
 
 
-SLIDES = [s_title, s_background, s_order, s_dataset, s_pipeline, s_tech, s_architecture, s_demo_flow, s_demo_progress,
+SLIDES = [s_title, s_scenario, s_background, s_order, s_dataset, s_pipeline, s_tech, s_architecture, s_demo_flow, s_demo_progress,
           s_demo_scene, s_demo_ask, s_demo_manage, s_demo_report, s_kpis, s_kshot, s_agent, s_human, s_challenges,
-          s_ai_collab, s_end]
+          s_ai_collab, s_future, s_end]
 
 NOTES = {
     "s_dataset": "T-LESS 是 CMP 實驗室公開的工業零件資料集，30 種零件沒有顏色與紋理差異，和工廠單色、無印字的零件很像。我們取 24 種當已知類別、6 種保留當沒看過的新零件；20 個場景換算成 20 張工單。",
     "s_tech": "六項 AI 功能都是預訓練模型直接推論；右欄是程式所在的檔案，可以打開對照。定位器是比較三種做法後選 OWLv2，特徵選 DINOv2 是因為樣本很少時比 ResNet50 好。",
     "s_challenges": "挑幾個講：分不準是改成緊密裁切加逐樣本比對；密集場景還是只有四成，所以設計成人確認；分次拍照就做了點交進度。",
     "s_ai_collab": "我負責規格與驗收標準；實作交給程式代理，再由另一個模型唯讀審查、重跑測試。宣稱完成一定要附證據。",
-    "s_title": "一句話：一批零件拍照、問一句，系統辨識分類，人確認後開成工單。",
+    "s_title": "一句話：一批零件拍照、問一句，系統辨識分類，人確認後開成工單或歸到工單。",
+    "s_scenario": "先講情境：倉庫有一箱混在一起、沒分類的零件，工單一張張進來，寫著要哪些類別、各幾個。人工要一個個拿起來認、再記住每張工單缺什麼，很容易拿錯。用這個系統，不用先碰零件，拍照就分類，助理告訴你該歸到哪張工單。",
+    "s_future": "下一步是接上自動化物流：輸送帶上的零件逐一拍照辨識，系統依工單還差的類別，直接把零件分流到該工單的區域。作業員只處理系統沒把握的零件，在電腦前由助理輔助判定。前提是先用真實產線照片驗證。",
     "s_background": "使用情境：每批零件進來都要清點並開工單記錄，之後入庫、領料、移交都依這張工單；清點出錯在後段才付出代價。",
-    "s_order": "工單是清點的結果，不是預先給的答案。主要流程是由對話開立；移交時才拿工單比對，結果分三種。",
+    "s_order": "工單記的是類別乘數量。可以事先由生產管理開立、寫明要哪些零件，也可以清點後由對話開立；比對結果分三種。",
     "s_pipeline": "四步都是推論，新增類別只要拍樣本並經人工核准。",
     "s_architecture": "助理不能直接碰資料庫，全部經過 9 個 MCP 工具；寫入工具先暫停等人核准。",
     "s_demo_flow": "左邊：同一段對話逐張辨識、確認，彙整開成工單；右邊：移交時拿工單比對。",
-    "s_demo_progress": "單張照片只看得到一部分，所以單張比對可能是不符；工單頁把和這張工單比對、且經人工確認的照片加總，同一張照片只算最後一次確認，直接列出還差哪些類別、各幾個。",
+    "s_demo_progress": "沒指定工單的照片，也可以先看結果，再用照片下方的「歸到工單」選單算進還缺這些零件的工單。單張照片只看得到一部分，所以單張比對可能是不符；工單頁把和這張工單比對、且經人工確認的照片加總，同一張照片只算最後一次確認，直接列出還差哪些類別、各幾個。",
     "s_demo_scene": "場景照片會誤判外觀極近的零件，所以結果是建議；沒看過的零件只會送審，不會自己建類別。",
     "s_demo_ask": "類別外觀描述是讓對話模型看該類 4 張樣本照片產生；工單查詢可以依類別篩選。",
     "s_demo_manage": "工單可以手動建立、修改品項或用 CSV 一次匯入，有一列錯就整批不寫入；資料集頁可以換成其他產線的零件。",
