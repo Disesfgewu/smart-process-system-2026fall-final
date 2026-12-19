@@ -1,4 +1,4 @@
-"""產生期末發表簡報 docs/final/FINAL_PRESENTATION.pptx（約 10 分鐘、15 頁），內容與 FINAL_REPORT.md 一致。
+"""產生期末發表簡報 docs/final/FINAL_PRESENTATION.pptx（約 15 分鐘、20 頁），內容與 FINAL_REPORT.md 一致。
 
 沿用 docs/report/build_slides.py 的畫布、版型與 PPTX 輸出；新增使用背景、工單、實機展示與新功能頁。
 執行（WSL）：backend/.venv/bin/python docs/final/build_final_slides.py [--png 輸出每頁預覽圖]
@@ -13,6 +13,9 @@ sys.path.insert(0, str(HERE.parent / "report"))
 
 import build_slides as bs  # noqa: E402
 from build_slides import ACCENT, H, INK, LINE, MUTED, MX, SOFT, W, WHITE, Canvas, footer, header, note  # noqa: E402
+
+sys.path.insert(0, str(HERE))
+from final_slides_extra import s_ai_collab, s_challenges, s_dataset, s_tech  # noqa: E402
 
 SHOTS = HERE / "screenshots"
 FIGS = HERE / "figures"
@@ -96,40 +99,40 @@ def s_order(c: Canvas):
 
 def s_pipeline(c: Canvas):
     bs.s_pipeline(c)
-    retitle(c, "03　方法", "不訓練任何模型，四步推論就能辨識並找出沒看過的零件")
+    retitle(c, "04　方法", "不訓練任何模型，四步推論就能辨識並找出沒看過的零件")
 
 
 def s_architecture(c: Canvas):
-    header(c, "04　架構", "六層分工：助理只能透過 9 個 MCP 工具碰到影像與資料")
+    header(c, "05　架構", "六層分工：助理只能透過 9 個 MCP 工具碰到影像與資料")
     bs.blueprint(c, MX, 1.84, W - 2 * MX)
 
 
 def s_demo_flow(c: Canvas):
-    header(c, "05　展示｜清點與開立工單", "逐張辨識、人工確認，彙整成這批零件的工單；移交時再比對")
+    header(c, "06　展示｜清點與開立工單", "逐張辨識、人工確認，彙整成這批零件的工單；移交時再比對")
     two_shots(c, [(SHOTS / "20_chat_order_from_conversation.png", "彙整這次對話已確認的照片，開立工單"),
                   (SHOTS / "14_chat_order_confirmed.png", "移交時與工單 DEMO-01 比對：相符")])
 
 
 def s_demo_progress(c: Canvas):
-    header(c, "05　展示｜點交進度", "一批零件分次拍照點交，工單頁加總已確認的結果，列出還差哪些")
+    header(c, "06　展示｜點交進度", "一批零件分次拍照點交，工單頁加總已確認的結果，列出還差哪些")
     two_shots(c, [(FIGS / "slide_orders_top.png", "工單清單：每張工單尚未點交、還差幾個或已到齊"),
                   (FIGS / "slide_order_progress.png", "DEMO-05：逐類列出已確認與還差的數量")])
 
 
 def s_demo_scene(c: Canvas):
-    header(c, "05　展示｜場景與新零件", "看不準的地方標出來；沒看過的零件要人核准才建類別")
+    header(c, "06　展示｜場景與新零件", "看不準的地方標出來；沒看過的零件要人核准才建類別")
     two_shots(c, [(SHOTS / "01_chat_scene_workorder.png", "W-0002 場景：類別 6 被誤判為 5，判為不符"),
                   (SHOTS / "03_chat_unseen_pending_approval.png", "未見零件送審：寫入先暫停，等人按核准")])
 
 
 def s_demo_manage(c: Canvas):
-    header(c, "05　展示｜工單與資料集", "工單可建立、修改、CSV 匯入；換產線就換資料集")
+    header(c, "06　展示｜工單與資料集", "工單可建立、修改、CSV 匯入；換產線就換資料集")
     two_shots(c, [(FIGS / "slide_order_editor.png", "工單頁：修改品項，或用 CSV 一次匯入"),
                   (SHOTS / "19_datasets.png", "資料集頁：zip 或伺服器資料夾匯入，切換使用中")])
 
 
 def s_demo_report(c: Canvas):
-    header(c, "05　展示｜PDF 報表", "主管拿到的是圖表加分析，不只是一張表格")
+    header(c, "06　展示｜PDF 報表", "主管拿到的是圖表加分析，不只是一張表格")
     for i, (f, cap) in enumerate([("fig_pdf_report_p1.png", "指標與 5 張圖表"),
                                   ("fig_pdf_report_p2.png", "對話模型撰寫的分析＋明細")]):
         x = MX + 0.6 + i * 3.6
@@ -146,34 +149,34 @@ def s_demo_report(c: Canvas):
 
 
 def s_demo_ask(c: Canvas):
-    header(c, "05　展示｜問類別與工單", "問外觀，助理看樣本照片描述；問工單，用表格回答")
+    header(c, "06　展示｜問類別與工單", "問外觀，助理看樣本照片描述；問工單，用表格回答")
     two_shots(c, [(SHOTS / "02_chat_class_catalog.png", "易混淆組合與類別 1 的外觀描述"),
                   (SHOTS / "15_chat_orders_table.png", "「類別 9 在哪些工單裡」以表格列出")])
 
 
 def s_kpis(c: Canvas):
     bs.s_kpis(c)
-    retitle(c, "06　結果", "計畫書表 7 六項量測目標，全數達成")
+    retitle(c, "07　結果", "計畫書表 7 六項量測目標，全數達成")
 
 
 def s_kshot(c: Canvas):
     bs.s_kshot(c)
-    retitle(c, "06　結果｜E1 少樣本分類", "樣本越少，DINOv2 的優勢越明顯")
+    retitle(c, "07　結果｜E1 少樣本分類", "樣本越少，DINOv2 的優勢越明顯")
 
 
 def s_agent(c: Canvas):
     bs.s_agent(c)
-    retitle(c, "06　結果｜助理 40 題評測", "雲端 Claude 兩輪皆超過門檻，本機 3B 模型串不起多工具")
+    retitle(c, "07　結果｜助理 40 題評測", "雲端 Claude 兩輪皆超過門檻，本機 3B 模型串不起多工具")
 
 
 def s_human(c: Canvas):
     bs.s_human(c)
-    retitle(c, "07　限制", "密集場景工單比對只有 40.67%，所以最後一步交給人")
+    retitle(c, "08　限制", "密集場景工單比對只有 40.67%，所以最後一步交給人")
 
 
 def s_end(c: Canvas):
     c.rect(0, 0, 0.18, H, ACCENT)
-    c.text(MX + 0.3, 1.4, 11, 0.4, "08　結論", 14, ACCENT, True)
+    c.text(MX + 0.3, 1.4, 11, 0.4, "10　結論", 14, ACCENT, True)
     c.text(MX + 0.3, 1.85, 12, 1.0, "系統找候選、標出不確定，人來做決定", 34, INK, True)
     pts = ["完整流程：逐張辨識、人工確認、開立工單、移交比對、PDF 分析報表",
            "不訓練模型：新料號只要加入樣本；計畫書表 7 六項目標全部達成",
@@ -186,10 +189,15 @@ def s_end(c: Canvas):
     c.text(MX + 0.3, 6.15, 6, 0.8, "Q & A", 36, INK, True)
 
 
-SLIDES = [s_title, s_background, s_order, s_pipeline, s_architecture, s_demo_flow, s_demo_progress, s_demo_scene,
-          s_demo_ask, s_demo_manage, s_demo_report, s_kpis, s_kshot, s_agent, s_human, s_end]
+SLIDES = [s_title, s_background, s_order, s_dataset, s_pipeline, s_tech, s_architecture, s_demo_flow, s_demo_progress,
+          s_demo_scene, s_demo_ask, s_demo_manage, s_demo_report, s_kpis, s_kshot, s_agent, s_human, s_challenges,
+          s_ai_collab, s_end]
 
 NOTES = {
+    "s_dataset": "T-LESS 是 CMP 實驗室公開的工業零件資料集，30 種零件沒有顏色與紋理差異，和工廠單色、無印字的零件很像。我們取 24 種當已知類別、6 種保留當沒看過的新零件；20 個場景換算成 20 張工單。",
+    "s_tech": "六項 AI 功能都是預訓練模型直接推論；右欄是程式所在的檔案，可以打開對照。定位器是比較三種做法後選 OWLv2，特徵選 DINOv2 是因為樣本很少時比 ResNet50 好。",
+    "s_challenges": "挑幾個講：分不準是改成緊密裁切加逐樣本比對；密集場景還是只有四成，所以設計成人確認；分次拍照就做了點交進度。",
+    "s_ai_collab": "我負責規格與驗收標準；實作交給程式代理，再由另一個模型唯讀審查、重跑測試。宣稱完成一定要附證據。",
     "s_title": "一句話：一批零件拍照、問一句，系統辨識分類，人確認後開成工單。",
     "s_background": "使用情境：每批零件進來都要清點並開工單記錄，之後入庫、領料、移交都依這張工單；清點出錯在後段才付出代價。",
     "s_order": "工單是清點的結果，不是預先給的答案。主要流程是由對話開立；移交時才拿工單比對，結果分三種。",

@@ -2,6 +2,8 @@
 
 整場約 12–15 分鐘：投影片開場 3 分鐘，實機操作 8–10 分鐘，收尾 2 分鐘。時間不夠時，標「可省略」的段落先拿掉。
 
+錄影時要逐步打勾的點擊清單（含投影片搭配程式碼的檔案與行號）見 `RECORDING_SCRIPT.md`；投影片已改為 20 頁。
+
 照片都在 `data/samples/demo_samples/`，答案在同一個資料夾的 `ANSWER_KEY.md`。
 簡報是 `docs/final/FINAL_PRESENTATION.pptx`。
 
