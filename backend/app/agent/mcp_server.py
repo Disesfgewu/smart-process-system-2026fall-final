@@ -161,7 +161,7 @@ class PartInspectorMCPServer(MCPServer):
 
         @self.tool(
             name="get_expected_list",
-            description="依工單編號查詢應有的零件類別與數量；不給編號時列出所有工單，可用 class_id 找出含有某類別的工單。",
+            description="依工單編號查詢應有的零件類別與數量；不給編號時列出所有工單與點交進度（各類別還差幾個），可用 class_id 找出含有某類別的工單。",
             input_schema=TOOL_SCHEMAS["get_expected_list"],
             effect=REVERSIBLE,
         )

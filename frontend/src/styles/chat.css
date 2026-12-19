@@ -94,6 +94,9 @@
 .photo-confirm-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-block: 12px; }
 .photo-confirm-note { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--radius-inner); border: 1px solid var(--color-primary-border); background: var(--color-primary-bg); font-size: 13px; color: var(--text-primary); }
 .photo-confirm-note p { margin: 0; }
+.order-assign { display: grid; gap: 6px; margin-top: 12px; }
+.order-assign-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.order-assign-label { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); flex: 1 1 260px; }
 
 /* Assistant replies rendered from Markdown (ChatRichText) */
 .md-body { white-space: normal; }

@@ -3,6 +3,7 @@ import { confirmInspection } from "../api/inspections";
 import { ApiClientError } from "../api/client";
 import { InspectionDetailResponse } from "../api/chat";
 import { PageKey, ZH_TW } from "../i18n/zh-TW";
+import { OrderAssignPicker } from "./OrderAssignPicker";
 
 interface ChatPhotoCardProps {
   inspection: InspectionDetailResponse;
@@ -33,15 +34,22 @@ export function ChatPhotoCard({
   const [saved, setSaved] = useState<{ id: number; counts: Record<string, number> | null } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [pick, setPick] = useState<{ id: number; listId: number | null; code: string | null }>({ id: 0, listId: null, code: null });
+  const [assigned, setAssigned] = useState<{ id: number; code: string } | null>(null);
   const justSaved = saved?.id === inspection.inspection_id ? saved : null;
   const confirmed = Boolean(inspection.confirmed_at) || justSaved !== null;
+  const picked = pick.id === inspection.inspection_id ? pick : { listId: null, code: null };
+  const assignedCode = assigned?.id === inspection.inspection_id ? assigned.code : null;
+  const canAssign = !inspection.expected_list_code && assignedCode === null;
   async function confirm() {
     setConfirming(true);
     setConfirmError(null);
     try {
       const id = inspection.inspection_id;
-      const result = await confirmInspection(id);
+      const listId = canAssign ? picked.listId : null;
+      const result = await confirmInspection(id, listId !== null ? { list_id: listId } : {});
       setSaved({ id, counts: result.confirmed_counts });
+      if (listId !== null && picked.code) setAssigned({ id, code: picked.code });
     } catch (err) {
       setConfirmError(err instanceof ApiClientError ? err.message : ZH_TW.errors.networkMessage);
     } finally { setConfirming(false); }
@@ -142,6 +150,11 @@ export function ChatPhotoCard({
       {(inspection.detections.some((det) => det.find_mode === "example" || det.find_mode === "class") || extraMatchedBoxes.length > 0 || matchedCount !== null) ?
         <p className="search-candidate-tip" role="status">{copy.candidateSearchTip}</p> : null}
       <p className="photo-caption">{copy.photoSectionHint}</p>
+      {canAssign ? (
+        <OrderAssignPicker inspectionId={inspection.inspection_id} confirmed={confirmed} value={picked.listId}
+          onChange={(listId, code) => setPick({ id: inspection.inspection_id, listId, code })}
+          onAssigned={(code) => setAssigned({ id: inspection.inspection_id, code })} />
+      ) : null}
       <div className="photo-confirm-bar">
         {confirmed ? <span className="pill pill-success">{copy.confirmed}</span> :
           <button type="button" className="btn-primary" disabled={confirming} onClick={() => void confirm()}>
@@ -158,6 +171,14 @@ export function ChatPhotoCard({
           <p>{copy.confirmSampleHint}</p>
         </div>
       ) : confirmed ? null : <p className="photo-caption">{copy.confirmExplain}</p>}
+      {assignedCode ? (
+        <div className="photo-confirm-note" role="status">
+          <p>{ZH_TW.orderAssign.formatAssigned(assignedCode)}</p>
+          <button type="button" className="photo-link-btn" onClick={() => onNavigatePage("orders")}>
+            {ZH_TW.orderAssign.viewOrders}
+          </button>
+        </div>
+      ) : null}
 
       {selectedDetectionId !== null ? (
         <div className="photo-pick-bar" aria-live="polite">

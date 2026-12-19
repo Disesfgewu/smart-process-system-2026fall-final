@@ -13,6 +13,7 @@ from app.applog import log_event
 from app.db.models import ExpectedItem, ExpectedList, Inspection
 from app.errors import ERR_EXPECTED_LIST_NOT_FOUND, AppError
 from app.services.dataset_scope import dataset_name_map
+from app.services.order_progress import order_progress_map
 from app.services.tool_audit import check_tool_enabled
 
 
@@ -115,10 +116,24 @@ def list_expected_lists_service(db: Session, class_id: int | None = None) -> dic
     for it in items:
         by_list.setdefault(int(it.list_id), []).append({"class_id": int(it.class_id), "quantity": int(it.quantity)})
     names = dataset_name_map(db)
-    orders = [
-        {"code": str(el.code), "dataset": names.get(int(el.dataset_id)), "items": by_list.get(int(el.list_id), [])}
-        for el in lists
+    picked = [
+        el for el in lists
         if class_id is None or any(i["class_id"] == int(class_id) for i in by_list.get(int(el.list_id), []))
+    ]
+    progress = order_progress_map(db, {int(el.list_id): by_list.get(int(el.list_id), []) for el in picked})
+    orders = [
+        {
+            "code": str(el.code), "dataset": names.get(int(el.dataset_id)), "items": by_list.get(int(el.list_id), []),
+            # 點交進度：已人工確認的照片加總後，各類別還差幾個（none＝尚未點交、partial＝還差、complete＝已到齊）
+            "progress": {
+                "status": progress[int(el.list_id)]["status"],
+                "missing": [
+                    {"class_id": ln["class_id"], "missing": ln["missing"]}
+                    for ln in progress[int(el.list_id)]["lines"] if ln["missing"] > 0
+                ],
+            },
+        }
+        for el in picked
     ]
     payload: dict[str, Any] = {"order_count": len(orders), "orders": orders}
     if class_id is not None:

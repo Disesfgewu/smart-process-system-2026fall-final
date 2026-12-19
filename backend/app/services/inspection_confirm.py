@@ -9,6 +9,7 @@ from app.applog import log_event
 from app.db.models import Detection, Inspection
 from app.errors import AppError, ERR_RECORD_NOT_FOUND
 from app.services.inspection_classify import commit_and_log
+from app.services.inspection_order import assign_inspection_order_service
 
 
 def confirmation_fields(insp: Inspection) -> dict:
@@ -22,6 +23,7 @@ def confirmation_fields(insp: Inspection) -> dict:
 def confirm_inspection_service(
     db: Session, inspection_id: int,
     confirmed_counts: dict[str, int] | None = None, confirmed_note: str | None = None,
+    list_id: int | None = None,
 ) -> dict:
     insp = db.get(Inspection, inspection_id)
     if insp is None:
@@ -43,6 +45,9 @@ def confirm_inspection_service(
         counts = dict(Counter(str(d.class_id) for d in dets if d.decision == "known" and d.class_id is not None))
     if confirmed_note is not None and not isinstance(confirmed_note, str):
         raise AppError("invalid_confirmed_note", "確認備註請填寫文字。")
+    if list_id is not None:
+        # 欄位都檢查過後才歸入工單（會檢查工單存在與資料集）；歸入失敗就不寫入確認
+        assign_inspection_order_service(db, inspection_id, list_id)
     insp.confirmed_at = datetime.now(timezone.utc)
     insp.confirmed_counts = counts
     insp.confirmed_note = (confirmed_note or "").strip() or None

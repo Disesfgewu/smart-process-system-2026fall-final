@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.db.session import get_db
 from app.services.chat_inspections import find_same_in_inspection_service, get_inspection_detail_service
 from app.services.inspection_confirm import confirm_inspection_service
+from app.services.inspection_order import assign_inspection_order_service, order_suggestions_service
 from app.services.report_pdf import generate_pdf_report_service
 from app.services.reports import (
     generate_report_service,
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/api", tags=["inspections"])
 class ConfirmInspectionBody(BaseModel):
     confirmed_counts: dict[str, StrictInt] | None = None
     confirmed_note: str | None = None
+    list_id: StrictInt | None = None
 
     @field_validator("confirmed_counts", mode="before")
     @classmethod
@@ -37,6 +39,10 @@ class ConfirmInspectionBody(BaseModel):
 
 class FindSameBody(BaseModel):
     detection_id: int
+
+
+class AssignOrderBody(BaseModel):
+    list_id: StrictInt
 
 
 @router.get("/inspections/summary")
@@ -108,4 +114,16 @@ def find_same_parts(
 
 @router.post("/inspections/{inspection_id}/confirm")
 def confirm_inspection(inspection_id: int, body: ConfirmInspectionBody, db: Session = Depends(get_db)):
-    return confirm_inspection_service(db, inspection_id, body.confirmed_counts, body.confirmed_note)
+    return confirm_inspection_service(db, inspection_id, body.confirmed_counts, body.confirmed_note, body.list_id)
+
+
+@router.get("/inspections/{inspection_id}/order-suggestions")
+def get_order_suggestions(inspection_id: int, db: Session = Depends(get_db)):
+    """可歸入的工單，還缺這張照片零件的排前面。"""
+    return order_suggestions_service(db, inspection_id)
+
+
+@router.post("/inspections/{inspection_id}/assign-order")
+def assign_order(inspection_id: int, body: AssignOrderBody, db: Session = Depends(get_db)):
+    """把沒有指定工單的檢驗歸到既有工單。"""
+    return assign_inspection_order_service(db, inspection_id, body.list_id)

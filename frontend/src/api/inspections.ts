@@ -27,11 +27,37 @@ export interface InspectionConfirmation {
 export interface ConfirmInspectionPayload {
   confirmed_counts?: Record<string, number> | null;
   confirmed_note?: string | null;
+  list_id?: number | null;
 }
 
 export function confirmInspection(inspectionId: number, payload: ConfirmInspectionPayload = {}): Promise<InspectionConfirmation> {
   return apiFetch(`/api/inspections/${inspectionId}/confirm`, {
     method: "POST", body: JSON.stringify(payload),
+  });
+}
+
+export interface OrderSuggestion {
+  list_id: number;
+  code: string;
+  status: "none" | "partial" | "complete";
+  missing_total: number;
+  fills: ClassDiffCount[];
+}
+
+export interface OrderSuggestionsResponse {
+  inspection_id: number;
+  assigned_code: string | null;
+  photo_counts: Record<string, number>;
+  orders: OrderSuggestion[];
+}
+
+export function getOrderSuggestions(inspectionId: number): Promise<OrderSuggestionsResponse> {
+  return apiFetch<OrderSuggestionsResponse>(`/api/inspections/${inspectionId}/order-suggestions`);
+}
+
+export function assignInspectionOrder(inspectionId: number, listId: number): Promise<{ code: string }> {
+  return apiFetch(`/api/inspections/${inspectionId}/assign-order`, {
+    method: "POST", body: JSON.stringify({ list_id: listId }),
   });
 }
 

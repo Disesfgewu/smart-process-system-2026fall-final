@@ -3,6 +3,7 @@ import { CHAT_I18N } from "./chat";
 import { CHAT_ORDER_I18N } from "./chatOrder";
 import { DATASETS_I18N } from "./datasets";
 import { MODELS_I18N } from "./models";
+import { ORDER_ASSIGN_I18N } from "./orderAssign";
 import { ORDERS_I18N } from "./orders";
 import { TOOLS_I18N } from "./tools";
 
@@ -25,6 +26,7 @@ export const ZH_TW = {
   modelsPage: MODELS_I18N,
   datasetsPage: DATASETS_I18N,
   ordersPage: ORDERS_I18N,
+  orderAssign: ORDER_ASSIGN_I18N,
   nav: {
     ariaLabel: "主選單",
     groupManagement: "評測與管理",
