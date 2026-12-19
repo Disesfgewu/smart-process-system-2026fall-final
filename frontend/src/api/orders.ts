@@ -5,6 +5,23 @@ export interface OrderItem {
   quantity: number;
 }
 
+export interface OrderProgressLine {
+  class_id: number;
+  quantity: number;
+  received: number;
+  missing: number;
+}
+
+/** Hand-over progress: confirmed inspections against this order, summed per class. */
+export interface OrderProgress {
+  status: "none" | "partial" | "complete";
+  missing_total: number;
+  lines: OrderProgressLine[];
+  extra: OrderItem[];
+  confirmed_photo_count: number;
+  unconfirmed_photo_count: number;
+}
+
 export interface WorkOrder {
   code: string;
   dataset_id: number;
@@ -12,6 +29,7 @@ export interface WorkOrder {
   total_quantity: number;
   items: OrderItem[];
   inspection_count: number;
+  progress: OrderProgress;
 }
 
 export interface WorkOrderListResponse {

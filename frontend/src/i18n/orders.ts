@@ -15,7 +15,33 @@ export const ORDERS_I18N = {
     total: "總數量",
     items: "內容",
     inspections: "檢驗次數",
+    progress: "點交進度",
   },
+  progressStatus: {
+    none: "尚未點交",
+    partial: (missing: number) => `還差 ${missing} 個`,
+    complete: "已到齊",
+  },
+  progressTitle: (code: string) => `工單 ${code} 的點交進度`,
+  progressAria: "點交進度",
+  progressIntro:
+    "加總和這張工單比對、且已按「確認點交結果」的照片數量（同一張照片比對多次時只算最後一次確認）。",
+  progressColumns: {
+    classId: "類別",
+    ordered: "工單數量",
+    received: "已確認",
+    missing: "還差",
+  },
+  progressNone: "還沒有和這張工單比對並確認過的照片。到「問助理」上傳照片，輸入「請和工單 <編號> 比對」後確認即可。",
+  progressMissingList: (items: { class_id: number; missing: number }[]) =>
+    `還差：${items.map((it) => `類別 ${it.class_id} × ${it.missing}`).join("、")}`,
+  progressComplete: "每個類別都已到齊。",
+  progressExtra: (items: OrderItem[]) =>
+    `工單以外多出：${items.map((it) => `類別 ${it.class_id} × ${it.quantity}`).join("、")}`,
+  progressPhotos: (confirmed: number, unconfirmed: number) =>
+    unconfirmed > 0
+      ? `已確認 ${confirmed} 張照片，另有 ${unconfirmed} 張比對過但尚未確認，不列入計算。`
+      : `已確認 ${confirmed} 張照片。`,
   formatItems: (items: OrderItem[]) =>
     items.map((it) => `類別 ${it.class_id} × ${it.quantity}`).join("、"),
   editTitle: (code: string) => `編輯工單 ${code}`,

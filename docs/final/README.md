@@ -5,7 +5,8 @@
 | `FINAL_REPORT.md` | 期末成果報告（GitHub 上直接閱讀之版本） |
 | `FINAL_REPORT_1217.docx`、`FINAL_REPORT_1217.pdf` | 2026-12-17 修訂版之 Word／PDF（62 頁，含目錄、圖目錄、表目錄；PDF 由 Word 匯出） |
 | `FINAL_REPORT.docx`、`FINAL_REPORT.pdf` | 12-15 版（`FINAL_REPORT.docx` 含作者在 Word 中的修改，未被覆蓋） |
-| `FINAL_PRESENTATION.pptx`、`build_final_slides.py` | 期末發表簡報（15 頁，約 10 分鐘，含講者備忘稿）與產生程式 |
+| `FINAL_PRESENTATION.pptx`、`build_final_slides.py` | 期末發表簡報（16 頁，約 10 分鐘，含講者備忘稿）與產生程式 |
+| `DEMO_SCRIPT.md` | 錄影與現場 demo 的講稿與操作腳本（每段的操作、講法、預期畫面與出狀況時的處理） |
 | `build_final_report.py` | 由 `FINAL_REPORT.md` 產生 Word／PDF（Windows + Microsoft Word；沿用 `docs/report/build_docx.py` 之排版） |
 | `export_pdf_libreoffice.py` | 無 Word 時之 PDF 匯出：以 LibreOffice 開啟 DOCX、更新目錄與圖表目錄後匯出（本次交付之 PDF 即以此產生，58 頁） |
 | `figures/` | 系統架構圖、三張流程圖、資料庫關聯圖、實驗圖表、PDF 報表範例（`report_sample.pdf` 與兩頁預覽圖） |

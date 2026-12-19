@@ -110,6 +110,12 @@ def s_demo_flow(c: Canvas):
                   (SHOTS / "14_chat_order_confirmed.png", "移交時與工單 DEMO-01 比對：相符")])
 
 
+def s_demo_progress(c: Canvas):
+    header(c, "05　展示｜點交進度", "一批零件分次拍照點交，工單頁加總已確認的結果，列出還差哪些")
+    two_shots(c, [(FIGS / "slide_orders_top.png", "工單清單：每張工單尚未點交、還差幾個或已到齊"),
+                  (FIGS / "slide_order_progress.png", "DEMO-05：逐類列出已確認與還差的數量")])
+
+
 def s_demo_scene(c: Canvas):
     header(c, "05　展示｜場景與新零件", "看不準的地方標出來；沒看過的零件要人核准才建類別")
     two_shots(c, [(SHOTS / "01_chat_scene_workorder.png", "W-0002 場景：類別 6 被誤判為 5，判為不符"),
@@ -118,7 +124,7 @@ def s_demo_scene(c: Canvas):
 
 def s_demo_manage(c: Canvas):
     header(c, "05　展示｜工單與資料集", "工單可建立、修改、CSV 匯入；換產線就換資料集")
-    two_shots(c, [(FIGS / "slide_orders_top.png", "工單頁：依資料集列出工單與檢驗次數"),
+    two_shots(c, [(FIGS / "slide_order_editor.png", "工單頁：修改品項，或用 CSV 一次匯入"),
                   (SHOTS / "19_datasets.png", "資料集頁：zip 或伺服器資料夾匯入，切換使用中")])
 
 
@@ -180,8 +186,8 @@ def s_end(c: Canvas):
     c.text(MX + 0.3, 6.15, 6, 0.8, "Q & A", 36, INK, True)
 
 
-SLIDES = [s_title, s_background, s_order, s_pipeline, s_architecture, s_demo_flow, s_demo_scene, s_demo_ask,
-          s_demo_manage, s_demo_report, s_kpis, s_kshot, s_agent, s_human, s_end]
+SLIDES = [s_title, s_background, s_order, s_pipeline, s_architecture, s_demo_flow, s_demo_progress, s_demo_scene,
+          s_demo_ask, s_demo_manage, s_demo_report, s_kpis, s_kshot, s_agent, s_human, s_end]
 
 NOTES = {
     "s_title": "一句話：一批零件拍照、問一句，系統辨識分類，人確認後開成工單。",
@@ -190,9 +196,10 @@ NOTES = {
     "s_pipeline": "四步都是推論，新增類別只要拍樣本並經人工核准。",
     "s_architecture": "助理不能直接碰資料庫，全部經過 9 個 MCP 工具；寫入工具先暫停等人核准。",
     "s_demo_flow": "左邊：同一段對話逐張辨識、確認，彙整開成工單；右邊：移交時拿工單比對。",
+    "s_demo_progress": "單張照片只看得到一部分，所以單張比對可能是不符；工單頁把和這張工單比對、且經人工確認的照片加總，同一張照片只算最後一次確認，直接列出還差哪些類別、各幾個。",
     "s_demo_scene": "場景照片會誤判外觀極近的零件，所以結果是建議；沒看過的零件只會送審，不會自己建類別。",
     "s_demo_ask": "類別外觀描述是讓對話模型看該類 4 張樣本照片產生；工單查詢可以依類別篩選。",
-    "s_demo_manage": "工單頁可以手動建立、修改或用 CSV 一次匯入；資料集頁可以換成其他產線的零件。",
+    "s_demo_manage": "工單可以手動建立、修改品項或用 CSV 一次匯入，有一列錯就整批不寫入；資料集頁可以換成其他產線的零件。",
     "s_demo_report": "數字都由系統統計，模型只負責寫分析，而且只能引用這些數字；沒有指定工單的檢驗另列一類。",
     "s_kpis": "六項目標都達成，但目標 3 只代表已知零件很少被誤判，不保證能抓到所有新零件（未見直接檢出 51.67%）。",
     "s_kshot": "優勢集中在新料號剛上線、樣本最少的時候；24 張時 ResNet50 反而較高。",

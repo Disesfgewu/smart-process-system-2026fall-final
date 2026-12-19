@@ -1,0 +1,246 @@
+........................................................................ [ 21%]
+.........................F................F............................. [ 42%]
+........................................................................ [ 63%]
+........................................................................ [ 84%]
+....................................................                     [100%]
+=================================== FAILURES ===================================
+__________________ test_disabled_tool_retry_cap_and_redaction __________________
+
+    def test_disabled_tool_retry_cap_and_redaction() -> None:
+        tok = request_id_var.set("pytest-s5-guards")
+        server = PartInspectorMCPServer()
+        sf = get_session_factory()
+    
+        with sf() as db:
+            set_tool_enabled_service(db, "find_similar", enabled=False)
+    
+        async def _run() -> None:
+            listed = await mcp_rpc(server, "tools/list", req_id=1)
+            assert "find_similar" not in {t["name"] for t in listed["tools"]}
+    
+            ok_dis, err_dis = await mcp_call_tool(server, "find_similar", {"detection_id": 1}, req_id=2)
+            assert not ok_dis and err_dis["code"] == "tool_disabled"
+    
+            with use_tool_context(ToolExecutionContext()):
+                for attempt in range(1, 4):
+                    ok_r, err_r = await mcp_call_tool(server, "get_expected_list", {"code": "W-NONE"}, req_id=10 + attempt)
+                    assert not ok_r and err_r["code"] == "expected_list_not_found"
+                ok_cap, err_cap = await mcp_call_tool(server, "get_expected_list", {"code": "W-NONE"}, req_id=14)
+                assert not ok_cap and err_cap["code"] == "max_retries_exceeded"
+                ok_diff, exp_diff = await mcp_call_tool(server, "get_expected_list", {"code": "W-0002"}, req_id=15)
+                assert ok_diff and exp_diff["code"] == "W-0002"
+    
+            async with MCPClient(
+                "part_inspector_test",
+                command=[sys.executable, "-m", "app.agent.mcp_server"],
+                cwd=str(REPO_ROOT / "backend"),
+                env={"APP_REQUEST_ID": "pytest-s5-stdio"},
+                inheritEnv=True,
+            ) as mcp:
+                stdio_tools = await mcp.listTools()
+                assert "find_similar" not in {t["name"] for t in stdio_tools}
+    
+            secret_probe = "sk-ant-test-secret-1234567890"
+            await mcp_call_tool(server, "get_expected_list", {"code": secret_probe}, req_id=20)
+            assert "[REDACTED]" in _redact_text(secret_probe)
+            with sf() as db:
+                latest = db.execute(select(ToolCall).order_by(ToolCall.call_id.desc()).limit(1)).scalars().first()
+                assert latest is not None and secret_probe not in json.dumps(latest.arguments)
+    
+        try:
+>           asyncio.run(_run())
+
+tests/test_stage5_mcp_approval.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/martin/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/runners.py:190: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/home/martin/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/home/martin/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/asyncio/base_events.py:654: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_stage5_mcp_approval.py:63: in _run
+    async with MCPClient(
+.venv/lib/python3.11/site-packages/disesfgewuAgent/mcp.py:234: in __aenter__
+    return await self.connect()
+           ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.11/site-packages/disesfgewuAgent/mcp.py:162: in connect
+    result = await self._request(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <disesfgewuAgent.mcp.MCPClient object at 0x700ceefed790>
+method = 'initialize'
+params = {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'disesfgewuAgent', 'version': '1'}}
+
+    async def _request(self, method: str, params: Optional[dict] = None) -> dict:
+        self._nextId += 1
+        request_id = self._nextId
+        message = {"jsonrpc": "2.0", "id": request_id, "method": method}
+        if params is not None:
+            message["params"] = params
+        if self._command:
+            future = self._loop.create_future()
+            self._pending[request_id] = future
+            try:
+                await self._send(message)
+                reply = await asyncio.wait_for(future, self._timeout)
+            except asyncio.TimeoutError:
+>               raise MCPError(f"{self.name}: {method} timed out after {self._timeout:g}s") from None
+E               disesfgewuAgent.mcp.MCPError: part_inspector_test: initialize timed out after 60s
+
+.venv/lib/python3.11/site-packages/disesfgewuAgent/mcp.py:372: MCPError
+----------------------------- Captured stdout call -----------------------------
+2026-12-19 10:53:20.463 | INFO | pytest-s5-guards | [db update tool_setting]: input={pk='find_similar'}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:53:20.469 | INFO | pytest-s5-guards | [service.tool_audit.set_enabled]: input={tool_name='find_similar', enabled=False}, output={status='ok'}, elapsed=10.4ms
+2026-12-19 10:53:20.472 | INFO | pytest-s5-guards | [mcp.tools_list]: input=(), output={count=8, tools=['list_classes', 'locate_parts', 'classify_parts', 'get_expected_list', 'generate_report', 'query_tool_calls', 'propose_class', 'add_sample']}, elapsed=0ms
+2026-12-19 10:53:20.477 | INFO | pytest-s5-guards | [db insert tool_call]: input={pk=226}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:53:20.480 | WARNING | pytest-s5-guards | [tool.disabled]: input={tool='find_similar', step='find_similar|1|None', attempt=1}, output={status='error', code='tool_disabled', reason='這項功能目前已被停用，無法執行', hint='請前往「助理能做的事」頁面重新啟用該動作'}, elapsed=0ms
+2026-12-19 10:53:20.488 | INFO | pytest-s5-guards | [db insert tool_call]: input={pk=227}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:53:20.493 | WARNING | pytest-s5-guards | [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=1, args={code='W-NONE', class_id=None}}, output={status='error', code='expected_list_not_found', reason='找不到這個工單編號', hint='最接近的三個工單編號：W-0001, W-0002, W-0003，請使用者確認'}, elapsed=4ms
+2026-12-19 10:53:20.508 | INFO | pytest-s5-guards | [db insert tool_call]: input={pk=228}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:53:20.509 | WARNING | pytest-s5-guards | [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=2, args={code='W-NONE', class_id=None}}, output={status='error', code='expected_list_not_found', reason='找不到這個工單編號', hint='最接近的三個工單編號：W-0001, W-0002, W-0003，請使用者確認'}, elapsed=5ms
+2026-12-19 10:53:20.518 | INFO | pytest-s5-guards | [db insert tool_call]: input={pk=229}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:53:20.520 | WARNING | pytest-s5-guards | [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=3, args={code='W-NONE', class_id=None}}, output={status='error', code='expected_list_not_found', reason='找不到這個工單編號', hint='最接近的三個工單編號：W-0001, W-0002, W-0003，請使用者確認'}, elapsed=4ms
+2026-12-19 10:53:20.528 | INFO | pytest-s5-guards | [db insert tool_call]: input={pk=230}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:53:20.529 | WARNING | pytest-s5-guards | [tool.retry_limit]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=4}, output={status='error', code='max_retries_exceeded', reason='同一步驟已連續重試達上限（3 次）', hint='請停下來向使用者說明原因，不要再重複嘗試'}, elapsed=0ms
+2026-12-19 10:53:20.551 | INFO | pytest-s5-guards | [service.expected_list.get]: input={code='W-0002'}, output={list_id=2, item_count=3}, elapsed=2.7ms
+2026-12-19 10:53:20.555 | INFO | pytest-s5-guards | [db insert tool_call]: input={pk=231}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:53:20.556 | INFO | pytest-s5-guards | [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-0002', attempt=1, args={code='W-0002', class_id=None}}, output={status='ok', call_id=231}, elapsed=22ms
+2026-12-19 10:54:22.968 | INFO | pytest-s5-guards | [db update tool_setting]: input={pk='find_similar'}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:54:22.969 | INFO | pytest-s5-guards | [service.tool_audit.set_enabled]: input={tool_name='find_similar', enabled=True}, output={status='ok'}, elapsed=11.9ms
+------------------------------ Captured log call -------------------------------
+INFO     part_inspector:applog.py:205 [db update tool_setting]: input={pk='find_similar'}, output={status='ok'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [service.tool_audit.set_enabled]: input={tool_name='find_similar', enabled=False}, output={status='ok'}, elapsed=10.4ms
+INFO     part_inspector:applog.py:205 [mcp.tools_list]: input=(), output={count=8, tools=['list_classes', 'locate_parts', 'classify_parts', 'get_expected_list', 'generate_report', 'query_tool_calls', 'propose_class', 'add_sample']}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [db insert tool_call]: input={pk=226}, output={status='ok'}, elapsed=0ms
+WARNING  part_inspector:applog.py:205 [tool.disabled]: input={tool='find_similar', step='find_similar|1|None', attempt=1}, output={status='error', code='tool_disabled', reason='這項功能目前已被停用，無法執行', hint='請前往「助理能做的事」頁面重新啟用該動作'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [db insert tool_call]: input={pk=227}, output={status='ok'}, elapsed=0ms
+WARNING  part_inspector:applog.py:205 [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=1, args={code='W-NONE', class_id=None}}, output={status='error', code='expected_list_not_found', reason='找不到這個工單編號', hint='最接近的三個工單編號：W-0001, W-0002, W-0003，請使用者確認'}, elapsed=4ms
+INFO     part_inspector:applog.py:205 [db insert tool_call]: input={pk=228}, output={status='ok'}, elapsed=0ms
+WARNING  part_inspector:applog.py:205 [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=2, args={code='W-NONE', class_id=None}}, output={status='error', code='expected_list_not_found', reason='找不到這個工單編號', hint='最接近的三個工單編號：W-0001, W-0002, W-0003，請使用者確認'}, elapsed=5ms
+INFO     part_inspector:applog.py:205 [db insert tool_call]: input={pk=229}, output={status='ok'}, elapsed=0ms
+WARNING  part_inspector:applog.py:205 [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=3, args={code='W-NONE', class_id=None}}, output={status='error', code='expected_list_not_found', reason='找不到這個工單編號', hint='最接近的三個工單編號：W-0001, W-0002, W-0003，請使用者確認'}, elapsed=4ms
+INFO     part_inspector:applog.py:205 [db insert tool_call]: input={pk=230}, output={status='ok'}, elapsed=0ms
+WARNING  part_inspector:applog.py:205 [tool.retry_limit]: input={tool='get_expected_list', step='get_expected_list|w-none', attempt=4}, output={status='error', code='max_retries_exceeded', reason='同一步驟已連續重試達上限（3 次）', hint='請停下來向使用者說明原因，不要再重複嘗試'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [service.expected_list.get]: input={code='W-0002'}, output={list_id=2, item_count=3}, elapsed=2.7ms
+INFO     part_inspector:applog.py:205 [db insert tool_call]: input={pk=231}, output={status='ok'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [tool.call]: input={tool='get_expected_list', step='get_expected_list|w-0002', attempt=1, args={code='W-0002', class_id=None}}, output={status='ok', call_id=231}, elapsed=22ms
+INFO     part_inspector:applog.py:205 [db update tool_setting]: input={pk='find_similar'}, output={status='ok'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [service.tool_audit.set_enabled]: input={tool_name='find_similar', enabled=True}, output={status='ok'}, elapsed=11.9ms
+_________ test_live_providers_keys_listing_delete_guard_and_eval_empty _________
+
+    def test_live_providers_keys_listing_delete_guard_and_eval_empty() -> None:
+        settings = get_settings()
+        client = TestClient(app)
+        sf = get_session_factory()
+    
+        with sf() as db:
+            orig_active_chat = db.execute(
+                select(ModelEntry.model_id).where(ModelEntry.kind == "chat", ModelEntry.is_active.is_(True))
+            ).scalar_one_or_none()
+            orig_active_text = db.execute(
+                select(ModelEntry.model_id).where(ModelEntry.kind == "text_embedding", ModelEntry.is_active.is_(True))
+            ).scalar_one_or_none()
+            orig_creds = {
+                str(r.provider): (bytes(r.key_encrypted), r.saved_at)
+                for r in db.execute(select(ProviderCredential)).scalars().all()
+            }
+            orig_cred_providers = set(orig_creds.keys())
+    
+        payloads: list[str] = []
+        real_keys = [settings.anthropic_api_key, settings.google_api_key, settings.nvidia_api_key]
+        invalid_tok = "sk-ant-invalid-stage9-test-000"
+    
+        try:
+            # 1. T11 儲存三家真實金鑰並讀取可用模型（驗證結構化欄位與 listed_at 更新）
+            for prov, key_val in (
+                ("anthropic", settings.anthropic_api_key),
+                ("google", settings.google_api_key),
+                ("nvidia", settings.nvidia_api_key),
+            ):
+                r_put = client.put(f"/api/providers/{prov}/key", json={"api_key": key_val})
+>               assert r_put.status_code == 200
+E               assert 400 == 200
+E                +  where 400 = <Response [400 Bad Request]>.status_code
+
+tests/test_stage9_models_eval.py:181: AssertionError
+----------------------------- Captured stdout call -----------------------------
+2026-12-19 10:55:00.388 | INFO | a0f545f0 | [API PUT /api/providers/anthropic/key]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-19 10:55:00.736 | WARNING | a0f545f0 | [provider.fetch.error]: input={provider='anthropic'}, output={status_code=401, body_preview='{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_011CiAL8buw3YExKVxud62m2"}'}, elapsed=288.8ms
+2026-12-19 10:55:00.738 | INFO | a0f545f0 | [API PUT /api/providers/anthropic/key]: input={query={}}, output={status_code=400}, elapsed=349.5ms
+2026-12-19 10:55:00.760 | INFO | ff00a693 | [API POST /api/models/9/activate]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-19 10:55:00.793 | INFO | ff00a693 | [db update model]: input={pk=9}, output={status='ok'}, elapsed=0ms
+2026-12-19 10:55:00.795 | INFO | ff00a693 | [service.models.activate]: input={model_id=9, kind='chat', name='claude-haiku-5-5'}, output={is_active=True}, elapsed=32.2ms
+2026-12-19 10:55:00.797 | INFO | ff00a693 | [API POST /api/models/9/activate]: input={query={}}, output={status_code=200}, elapsed=36.7ms
+2026-12-19 10:55:00.808 | INFO | 82ff9db4 | [API DELETE /api/providers/google/key]: input={query={}}, output={phase='enter'}, elapsed=0ms
+2026-12-19 10:55:00.821 | INFO | 82ff9db4 | [API DELETE /api/providers/google/key]: input={query={}}, output={status_code=400}, elapsed=12.9ms
+------------------------------ Captured log call -------------------------------
+INFO     part_inspector:applog.py:205 [API PUT /api/providers/anthropic/key]: input={query={}}, output={phase='enter'}, elapsed=0ms
+WARNING  part_inspector:applog.py:205 [provider.fetch.error]: input={provider='anthropic'}, output={status_code=401, body_preview='{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_011CiAL8buw3YExKVxud62m2"}'}, elapsed=288.8ms
+INFO     part_inspector:applog.py:205 [API PUT /api/providers/anthropic/key]: input={query={}}, output={status_code=400}, elapsed=349.5ms
+INFO     part_inspector:applog.py:205 [API POST /api/models/9/activate]: input={query={}}, output={phase='enter'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [db update model]: input={pk=9}, output={status='ok'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [service.models.activate]: input={model_id=9, kind='chat', name='claude-haiku-5-5'}, output={is_active=True}, elapsed=32.2ms
+INFO     part_inspector:applog.py:205 [API POST /api/models/9/activate]: input={query={}}, output={status_code=200}, elapsed=36.7ms
+INFO     part_inspector:applog.py:205 [API DELETE /api/providers/google/key]: input={query={}}, output={phase='enter'}, elapsed=0ms
+INFO     part_inspector:applog.py:205 [API DELETE /api/providers/google/key]: input={query={}}, output={status_code=400}, elapsed=12.9ms
+=============================== warnings summary ===============================
+.venv/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/timm/models/layers/__init__.py:48: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+    warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_5m_224 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_5m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_11m_224 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_11m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_21m_224 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_21m_224. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_21m_384 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_21m_384. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/modeling/tiny_vit_sam.py:656: UserWarning: Overwriting tiny_vit_21m_512 in registry with mobile_sam.modeling.tiny_vit_sam.tiny_vit_21m_512. This is because the name being registered conflicts with an existing name. Please check if this is not expected.
+    return register_model(fn_wrapper)
+
+tests/test_concurrency_regressions.py::test_segment_boxes_serializes_concurrent_calls
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/.venv/lib/python3.11/site-packages/mobile_sam/build_sam.py:91: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+    state_dict = torch.load(f)
+
+tests/test_dataset_import.py::test_zip_import_end_to_end_scope_and_delete
+  /home/martin/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+    warnings.warn("xFormers is not available (SwiGLU)")
+
+tests/test_dataset_import.py::test_zip_import_end_to_end_scope_and_delete
+  /home/martin/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+    warnings.warn("xFormers is not available (Attention)")
+
+tests/test_dataset_import.py::test_zip_import_end_to_end_scope_and_delete
+  /home/martin/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+    warnings.warn("xFormers is not available (Block)")
+
+tests/test_stage5_mcp.py::test_all_nine_failure_cases_and_downscale_retry
+  /mnt/c/Users/martin/smart-process-system-2026fall-final/backend/tests/test_stage5_mcp.py:209: SAWarning: transaction already deassociated from connection
+    tx.rollback()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_stage5_mcp_approval.py::test_disabled_tool_retry_cap_and_redaction
+FAILED tests/test_stage9_models_eval.py::test_live_providers_keys_listing_delete_guard_and_eval_empty
+2 failed, 338 passed, 13 warnings in 332.78s (0:05:32)
