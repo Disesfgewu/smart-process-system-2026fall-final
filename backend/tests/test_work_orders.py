@@ -61,6 +61,14 @@ def test_service_crud_and_validation(tless) -> None:
         assert made == {
             "code": code, "dataset_id": ds_id, "dataset_name": "T-LESS", "total_quantity": 3,
             "items": [{"class_id": c1, "quantity": 1}, {"class_id": c2, "quantity": 2}], "inspection_count": 0,
+            "progress": {
+                "status": "none", "missing_total": 3, "extra": [],
+                "lines": [
+                    {"class_id": c1, "quantity": 1, "received": 0, "missing": 1},
+                    {"class_id": c2, "quantity": 2, "received": 0, "missing": 2},
+                ],
+                "confirmed_photo_count": 0, "unconfirmed_photo_count": 0,
+            },
         }
         assert get_work_order_service(db, code.lower())["code"] == code
         assert code in [o["code"] for o in list_work_orders_service(db, dataset_id=ds_id)["items"]]
@@ -149,3 +157,41 @@ def test_work_order_api_endpoints(tless) -> None:
     assert up.status_code == 200 and up.json() == {"created": 1, "codes": [csv_code]}
     deleted = client.delete(f"/api/expected-lists/{code}")
     assert deleted.status_code == 200 and deleted.json() == {"deleted": True, "code": code}
+
+
+def test_progress_sums_latest_confirmation_per_photo(tless) -> None:
+    """還差幾個：每張照片只採最後一次人工確認；未確認的照片不算數；多出的類別另列。"""
+    ds_id, (c1, c2) = tless
+    code = _code("PROG")
+    with get_session_factory()() as db:
+        create_work_order_service(db, code, ds_id, [{"class_id": c1, "quantity": 3}, {"class_id": c2, "quantity": 1}])
+        list_id = db.execute(select(ExpectedList.list_id).where(ExpectedList.code == code)).scalar_one()
+        imgs = [UploadedImage(file_path=f"pytest_wo/{uuid4().hex}.png", width=10, height=10) for _ in range(3)]
+        db.add_all(imgs)
+        db.flush()
+        now = func.now()
+        db.add_all([
+            # Photo 0 compared twice: the older confirmation must be replaced by the newer one.
+            Inspection(image_id=imgs[0].image_id, list_id=list_id, result="mismatch",
+                       confirmed_at=now, confirmed_counts={str(c1): 5}),
+            Inspection(image_id=imgs[0].image_id, list_id=list_id, result="mismatch",
+                       confirmed_at=now, confirmed_counts={str(c1): 1, "999999": 2}),
+            Inspection(image_id=imgs[1].image_id, list_id=list_id, result="match",
+                       confirmed_at=now, confirmed_counts={str(c1): 1}),
+            Inspection(image_id=imgs[2].image_id, list_id=list_id, result="match"),  # not confirmed
+        ])
+        db.commit()
+        prog = get_work_order_service(db, code)["progress"]
+        assert prog["status"] == "partial" and prog["missing_total"] == 2
+        assert prog["lines"] == [
+            {"class_id": c1, "quantity": 3, "received": 2, "missing": 1},
+            {"class_id": c2, "quantity": 1, "received": 0, "missing": 1},
+        ]
+        assert prog["extra"] == [{"class_id": 999999, "quantity": 2}]
+        assert prog["confirmed_photo_count"] == 2 and prog["unconfirmed_photo_count"] == 1
+
+        db.add(Inspection(image_id=imgs[2].image_id, list_id=list_id, result="match",
+                          confirmed_at=now, confirmed_counts={str(c1): 1, str(c2): 1}))
+        db.commit()
+        done = get_work_order_service(db, code)["progress"]
+        assert done["status"] == "complete" and done["missing_total"] == 0

@@ -160,3 +160,28 @@
 }
 .inspection-count-fields input { width: 100px; }
 .low-sample-tip { padding: 12px; color: var(--color-warn-soft); background: var(--color-warn-bg); border-radius: 8px; }
+
+/* Work order hand-over progress */
+.order-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order-progress-missing {
+  color: var(--color-error-soft);
+  font-weight: 600;
+}
+
+.order-progress-extra {
+  color: var(--color-warn-soft);
+}
+
+.order-progress-table {
+  min-width: 0;
+}
+
+.order-list-table th {
+  white-space: nowrap;
+}

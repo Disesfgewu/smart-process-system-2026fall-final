@@ -3,6 +3,7 @@ import { HealthStatus } from "../api/client";
 import { OrderCsvImport } from "../components/OrderCsvImport";
 import { OrderEditor } from "../components/OrderEditor";
 import { OrderList } from "../components/OrderList";
+import { OrderProgressCard } from "../components/OrderProgressCard";
 import { useOrders } from "../hooks/useOrders";
 import { ZH_TW } from "../i18n/zh-TW";
 
@@ -109,6 +110,7 @@ export function OrdersPage({ onRetryHealth }: OrdersPageProps) {
         </section>
 
         <div className="orders-side">
+          {target !== "new" && selectedOrder ? <OrderProgressCard order={selectedOrder} /> : null}
           {target === "new" || selectedOrder ? (
             <OrderEditor
               key={target === "new" ? "new" : selectedOrder?.code}

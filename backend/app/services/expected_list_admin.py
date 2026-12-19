@@ -21,6 +21,7 @@ from app.errors_catalog import (
 from app.services.dataset_scope import dataset_name_map
 from app.services.expected_list import get_expected_list_service
 from app.services.inspection_classify import commit_and_log
+from app.services.order_progress import order_progress_map
 
 MAX_CODE_LENGTH = 40
 
@@ -100,6 +101,7 @@ def serialize_orders(db: Session, lists: list[ExpectedList]) -> list[dict[str, A
             ).all()
         }
     names = dataset_name_map(db)
+    progress = order_progress_map(db, {lid: by_list.get(lid, []) for lid in ids})
     return [
         {
             "code": str(el.code),
@@ -108,6 +110,7 @@ def serialize_orders(db: Session, lists: list[ExpectedList]) -> list[dict[str, A
             "total_quantity": sum(i["quantity"] for i in by_list.get(int(el.list_id), [])),
             "items": by_list.get(int(el.list_id), []),
             "inspection_count": insp_counts.get(int(el.list_id), 0),
+            "progress": progress[int(el.list_id)],
         }
         for el in lists
     ]

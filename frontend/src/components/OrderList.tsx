@@ -1,5 +1,6 @@
 import { WorkOrder } from "../api/orders";
 import { ZH_TW } from "../i18n/zh-TW";
+import { OrderProgressPill } from "./OrderProgressCard";
 
 interface OrderListProps {
   orders: WorkOrder[];
@@ -16,7 +17,7 @@ export function OrderList({ orders, selectedCode, onSelect }: OrderListProps) {
 
   return (
     <div className="table-scroll">
-      <table className="data-table">
+      <table className="data-table order-list-table">
         <thead>
           <tr>
             <th scope="col">{copy.columns.code}</th>
@@ -24,6 +25,7 @@ export function OrderList({ orders, selectedCode, onSelect }: OrderListProps) {
             <th scope="col">{copy.columns.total}</th>
             <th scope="col">{copy.columns.items}</th>
             <th scope="col">{copy.columns.inspections}</th>
+            <th scope="col">{copy.columns.progress}</th>
           </tr>
         </thead>
         <tbody>
@@ -45,6 +47,9 @@ export function OrderList({ orders, selectedCode, onSelect }: OrderListProps) {
                 <td className="cell-mono-nowrap">{order.total_quantity}</td>
                 <td className="cell-note">{copy.formatItems(order.items)}</td>
                 <td className="cell-mono-nowrap">{order.inspection_count}</td>
+                <td className="cell-mono-nowrap">
+                  <OrderProgressPill progress={order.progress} />
+                </td>
               </tr>
             );
           })}
